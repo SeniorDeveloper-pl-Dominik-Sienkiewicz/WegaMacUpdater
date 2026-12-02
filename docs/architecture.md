@@ -237,10 +237,13 @@ MacUpdaterCore (library target — no SwiftUI dependency)
 ├── BinaryLocator        — resolves brew + mas executable paths
 ├── RunningProcessService — terminate (`killall`) and relaunch (`open -a`) running apps for the restart-after-update and quit-before-migrate flows; routed through the `ProcessRunning` seam (one implementation shared by UpdateView + MigrationView, unit-tested with a fake instead of spawning real processes)
 ├── RunningCaskDetector   — REL-15: which upgraded casks own an app running right now, matched **generically by bundle URL** (`WorkspaceRunningApplicationInspector`) so it covers the whole catalog, not 16 hardcoded tokens; `restartMap` is consulted only as an override for atypically-named processes
+└── Models               — ApplicationInfo, ManualOutdatedApp, UpdateSource…
+
+WegaSudoPolicy (minimal sudo-gate & authorization policy; WegaAskpass and WegaSudoShim link THIS instead of MacUpdaterCore)
 ├── AuthorizationComponentResolver — resolves compiled askpass and sudo-shim executables exclusively from the root-owned PKG installation under `/Library/Application Support/WegaMacUpdater/Authorization`; it validates the complete path and code signatures (including Mach-O page hashes and pinned Team ID/signing identifiers) before every environment attachment
 ├── AuthorizationEnvironment — finite environment allowlist shared by brew, mas and the compiled sudo shim; inherited loader/shell injection variables, `PATH`, `SUDO_ASKPASS` and `WEGA_SUDO_REAL` are dropped, while trusted `PATH`/`SUDO_ASKPASS` values can be attached only as explicit verified overrides
 ├── TouchIDDisablePreflight / SudoPasswordPromptGate — the app's read-only look at what `sudo` reads (`/etc/pam.d`, `sudo_local`, its template, `/etc/pam.d/sudo`) and the Touch ID card's recoveryOS-only rule over it (`SudoPolicyDistrust`); the gate keeps the last look and a helper's −4/−5, and every route that could ask for the administrator password asks it first — the window run, the brew environment, `mas`'s `sudo -v`, and (reading the settings themselves) the askpass and the sudo shim
-└── Models               — ApplicationInfo, ManualOutdatedApp, UpdateSource…
+└── SudoShimPolicy       — builds the `-A`/`-n` arguments and verified `SUDO_ASKPASS` overrides for `WegaSudoShim`
 
 WegaHelperKit (SEC-10 — minimal contract + helper-security library; the root daemon links THIS, not MacUpdaterCore)
 ├── WegaHelperProtocol   — the XPC contract: the finite `WegaPrivilegedOps` verb whitelist + `WegaHelper` identity/requirement constants (Team ID, Mach service, code-signing requirements, protocol `version`, currently 9). The verbs: `helperVersion` (handshake), `enableTouchIDForSudoChecked`, `disableTouchIDForSudo`, `beginPackageInstallation` / `packageInstallationStatus` (self-update), `replaceBundle` (rollback) and `stageApplicationBundleForTrash` (Uninstall). Each verb has its own minimum helper version, `WegaHelper.minimumHelperVersion(for:)`: 9 for every verb that acts and 6 for the read-only `packageInstallationStatus` (`helperVersion`, the handshake, has none), because only a helper from protocol 9 on refuses to serve from a bundle that fails `HelperBundleGate`; a new verb or a change to a verb's arguments, reply or semantics raises that verb's minimum, and a changed reply shape gets a new selector, so an older helper fails instead of decoding another shape. Both code requirements (`clientRequirement()` for the app the helper accepts, `helperRequirement()` for the helper the app trusts) require a Developer ID signature, the intermediate certificate marker `1.2.840.113635.100.6.2.6` and the leaf marker `1.2.840.113635.100.6.1.13`, besides the Team ID and the identifier; `scripts/verify-bundle.sh` step 7 checks the signed app and helper against both strings. `stageApplicationBundleForTrash` serves only an administrator at the console. Its pure lexical and facts gates are `WegaHelper.bundleStagingRejection`. It moves a root-owned top-level `/Applications` bundle whose bundle identifier matches the one the user saw into a fresh slot under `UninstallStaging.root`, and hands the bundle and its slot to the caller. The app then puts it in the user's own Trash; root never writes into a home folder
@@ -270,11 +273,4 @@ Privileged operations beyond that go through a signed XPC helper with typed, all
 
 ### Standalone release API contracts
 
-The read-only response fields consumed by standalone release checks are described in
-[GitHub releases](api/github-releases.openapi.json),
-[Firefox product details](api/firefox-product-details.openapi.yaml),
-[Thunderbird product details](api/thunderbird-product-details.openapi.yaml) and
-[Zed releases](api/zed-releases.openapi.yaml). These describe Wega's consumed subset;
-Wega does not install applications through these APIs. Bruno and UTM use built-in defaults
-without changing the signed catalog. Catalog entries and explicitly injected repository
-maps retain precedence; UTM additionally requires the macOS `UTM.dmg` artifact.
+See [architecture/release-api-contracts.md](architecture/release-api-contracts.md).

@@ -74,6 +74,8 @@ DerivedData/
 /.claude/*
 !/.claude/skills/
 /docs/*
+!/docs/architecture/
+!/docs/features/
 
 # Ed25519 catalog signing key — NIGDY w repo
 wega-catalog.pem

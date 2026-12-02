@@ -22,6 +22,15 @@ import Testing
 @Suite("QA-04 — README counts track the code")
 struct QA04CheckerCountDriftTests {
 
+    @Test func publishedDocumentsAreAvailableInTheCheckout() {
+        let root = packageRoot()
+        let missing = Self.publishedDocuments.filter {
+            !FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path)
+        }
+
+        #expect(missing.isEmpty, "Commit the published documentation files missing from this checkout.")
+    }
+
     /// The prose number and the number of sources scheduled in the app-checking fan-out.
     ///
     /// Red before the fix: the scanner instantiated 13 checkers while README said *"all nine

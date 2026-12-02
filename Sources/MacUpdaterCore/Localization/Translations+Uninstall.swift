@@ -27,7 +27,6 @@ extension Translations {
         "Te aplikacje nie chcą się zamknąć": "These apps will not quit",
         "Wymuszenie zamknięcia może spowodować utratę niezapisanej pracy.": "Forcing an app to quit can lose unsaved work.",
         "Pomiń te aplikacje": "Skip these apps",
-        "Wymuś zamknięcie": "Force quit",
         "pominięta, bo nadal działa.": "skipped because it is still running.",
         "pominięta, bo nie da się jednoznacznie wskazać jej procesu.": "skipped because its process cannot be identified.",
         "została w katalogu tymczasowym: %@": "left in a staging folder: %@",

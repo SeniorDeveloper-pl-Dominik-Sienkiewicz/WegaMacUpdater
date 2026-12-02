@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// LT-01 — the durable, per-phase journal of one update operation.
 ///
@@ -337,7 +338,7 @@ public enum UpdateOperationRecoveryPlan {
 /// Writes are *synchronous and immediate* on purpose — a phase that only exists in
 /// memory is exactly what a crash erases. The files are a few hundred bytes, so the
 /// cost of durability here is noise.
-public final class UpdateOperationStore: @unchecked Sendable {
+public final class UpdateOperationStore: Sendable {
     public static let shared = UpdateOperationStore()
 
     /// How long a committed snapshot survives for a possible manual undo (LT-01:
@@ -346,7 +347,7 @@ public final class UpdateOperationStore: @unchecked Sendable {
     public static let retentionInterval: TimeInterval = 7 * 24 * 60 * 60
 
     private let rootDirectory: URL
-    private let lock = NSLock()
+    private let mutex = Mutex(())
     private let writeJournal: (@Sendable (Data, URL) throws -> Void)?
 
     /// `rootDirectory` is injectable so tests run against a throwaway tree instead of
@@ -383,8 +384,7 @@ public final class UpdateOperationStore: @unchecked Sendable {
     /// Every operation on disk, oldest first. Corrupt or unreadable journals are
     /// preserved and skipped; their snapshots are never pruned without a readable journal.
     public func operations() -> [UpdateOperation] {
-        lock.lock(); defer { lock.unlock() }
-        return loadAllOperations()
+        mutex.withLock { _ in loadAllOperations() }
     }
 
     /// Updates the user can still undo right now: committed items whose snapshot is
@@ -392,33 +392,34 @@ public final class UpdateOperationStore: @unchecked Sendable {
     /// app, so the destination offers one step back per app rather than one row per
     /// retained snapshot (see ``UndoableUpdate/newestPerToken(_:)``).
     public func undoableUpdates(now: Date = Date()) -> [UndoableUpdate] {
-        lock.lock(); defer { lock.unlock() }
-        var result: [UndoableUpdate] = []
-        for operation in loadAllOperations() {
-            let committedAt = operation.items
-                .flatMap(\.history)
-                .filter { $0.phase == .committed }
-                .map(\.at)
-                .max() ?? operation.startedAt
-            for item in operation.items where item.phase == .committed {
-                guard let snapshotName = item.snapshotName,
-                      FileManager.default.fileExists(
-                        atPath: snapshotURL(operationID: operation.id, name: snapshotName).path
-                      ) else { continue }
-                let updatedAt = item.history.last(where: { $0.phase == .committed })?.at ?? committedAt
-                let expiresAt = updatedAt.addingTimeInterval(Self.retentionInterval)
-                guard expiresAt >= now else { continue }
-                result.append(UndoableUpdate(
-                    operationID: operation.id,
-                    token: item.token,
-                    appPath: item.appPath,
-                    restoredVersion: item.preUpgradeVersion,
-                    updatedAt: updatedAt,
-                    expiresAt: expiresAt
-                ))
+        mutex.withLock { _ in
+            var result: [UndoableUpdate] = []
+            for operation in loadAllOperations() {
+                let committedAt = operation.items
+                    .flatMap(\.history)
+                    .filter { $0.phase == .committed }
+                    .map(\.at)
+                    .max() ?? operation.startedAt
+                for item in operation.items where item.phase == .committed {
+                    guard let snapshotName = item.snapshotName,
+                          FileManager.default.fileExists(
+                            atPath: snapshotURL(operationID: operation.id, name: snapshotName).path
+                          ) else { continue }
+                    let updatedAt = item.history.last(where: { $0.phase == .committed })?.at ?? committedAt
+                    let expiresAt = updatedAt.addingTimeInterval(Self.retentionInterval)
+                    guard expiresAt >= now else { continue }
+                    result.append(UndoableUpdate(
+                        operationID: operation.id,
+                        token: item.token,
+                        appPath: item.appPath,
+                        restoredVersion: item.preUpgradeVersion,
+                        updatedAt: updatedAt,
+                        expiresAt: expiresAt
+                    ))
+                }
             }
+            return UndoableUpdate.newestPerToken(result)
         }
-        return UndoableUpdate.newestPerToken(result)
     }
 
     /// Reopens the session for an operation that is already on disk — how crash recovery
@@ -430,21 +431,23 @@ public final class UpdateOperationStore: @unchecked Sendable {
 
     /// Loads one operation together with the recorded item, for the manual undo.
     public func operationAndItem(operationID: UUID, token: String) -> (UpdateOperation, UpdateOperationItem)? {
-        lock.lock(); defer { lock.unlock() }
-        guard let operation = loadOperationLocked(id: operationID),
-              let item = operation.items.first(where: { $0.token == token }) else { return nil }
-        return (operation, item)
+        mutex.withLock { _ in
+            guard let operation = loadOperationLocked(id: operationID),
+                  let item = operation.items.first(where: { $0.token == token }) else { return nil }
+            return (operation, item)
+        }
     }
 
     /// Marks an item as rolled back by the user's own request. The snapshot itself is
     /// consumed by the restore (moved into place) before this is called.
     public func markUndoneByUser(operationID: UUID, token: String, now: Date = Date()) {
-        lock.lock(); defer { lock.unlock() }
-        guard var operation = loadOperationLocked(id: operationID),
-              let index = operation.items.firstIndex(where: { $0.token == token }) else { return }
-        Self.transition(&operation.items[index], to: .rolledBack, at: now)
-        operation.items[index].rolledBackByUser = true
-        persistLocked(operation)
+        mutex.withLock { _ in
+            guard var operation = loadOperationLocked(id: operationID),
+                  let index = operation.items.firstIndex(where: { $0.token == token }) else { return }
+            Self.transition(&operation.items[index], to: .rolledBack, at: now)
+            operation.items[index].rolledBackByUser = true
+            persistLocked(operation)
+        }
     }
 
     /// The retention sweep, run at launch and after each operation: expire snapshots past
@@ -457,36 +460,38 @@ public final class UpdateOperationStore: @unchecked Sendable {
     /// agree about when the window closes.
     @discardableResult
     public func pruneExpired(now: Date = Date()) -> Int {
-        lock.lock(); defer { lock.unlock() }
-        var removed = 0
-        for operation in loadAllOperations() {
-            let directory = operationDirectory(id: operation.id)
-            guard operation.isFinished else { continue }
-            var snapshotsRemain = false
-            for item in operation.items {
-                guard let snapshotName = item.snapshotName else { continue }
-                let url = snapshotURL(operationID: operation.id, name: snapshotName)
-                guard FileManager.default.fileExists(atPath: url.path) else { continue }
-                let lastPhaseAt = item.history.map(\.at).max() ?? operation.startedAt
-                if now.timeIntervalSince(lastPhaseAt) > Self.retentionInterval {
-                    try? FileManager.default.removeItem(at: url)
-                    removed += 1
-                } else {
-                    snapshotsRemain = true
+        mutex.withLock { _ in
+            var removed = 0
+            for operation in loadAllOperations() {
+                let directory = operationDirectory(id: operation.id)
+                guard operation.isFinished else { continue }
+                var snapshotsRemain = false
+                for item in operation.items {
+                    guard let snapshotName = item.snapshotName else { continue }
+                    let url = snapshotURL(operationID: operation.id, name: snapshotName)
+                    guard FileManager.default.fileExists(atPath: url.path) else { continue }
+                    let lastPhaseAt = item.history.map(\.at).max() ?? operation.startedAt
+                    if now.timeIntervalSince(lastPhaseAt) > Self.retentionInterval {
+                        try? FileManager.default.removeItem(at: url)
+                        removed += 1
+                    } else {
+                        snapshotsRemain = true
+                    }
+                }
+                if !snapshotsRemain {
+                    try? FileManager.default.removeItem(at: directory)
                 }
             }
-            if !snapshotsRemain {
-                try? FileManager.default.removeItem(at: directory)
-            }
+            return removed
         }
-        return removed
     }
 
     /// Removes the operation directory entirely — used when a blocked or aborted run
     /// leaves nothing worth retaining.
     public func removeOperation(id: UUID) {
-        lock.lock(); defer { lock.unlock() }
-        try? FileManager.default.removeItem(at: operationDirectory(id: id))
+        mutex.withLock { _ in
+            try? FileManager.default.removeItem(at: operationDirectory(id: id))
+        }
     }
 
     // MARK: - Paths (also used by the session and the guard)
@@ -507,13 +512,11 @@ public final class UpdateOperationStore: @unchecked Sendable {
 
     @discardableResult
     func persist(_ operation: UpdateOperation) -> UpdateOperationPersistenceError? {
-        lock.lock(); defer { lock.unlock() }
-        return persistLocked(operation)
+        mutex.withLock { _ in persistLocked(operation) }
     }
 
     func loadOperation(id: UUID) -> UpdateOperation? {
-        lock.lock(); defer { lock.unlock() }
-        return loadOperationLocked(id: id)
+        mutex.withLock { _ in loadOperationLocked(id: id) }
     }
 
     // MARK: - Locked internals

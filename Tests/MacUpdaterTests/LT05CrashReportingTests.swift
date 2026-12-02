@@ -396,9 +396,9 @@ struct LT05CrashReportingTests {
     @Test("Crash reporting contains no path off the Mac")
     func crashReportingNeverUploadsAnything() throws {
         let files = [
-            "Sources/MacUpdaterCore/CrashDiagnostics.swift",
-            "Sources/MacUpdaterCore/CrashDiagnosticStore.swift",
-            "Sources/MacUpdaterCore/CrashReporting.swift",
+            "Sources/MacUpdaterCore/Diagnostics/CrashDiagnostics.swift",
+            "Sources/MacUpdaterCore/Diagnostics/CrashDiagnosticStore.swift",
+            "Sources/MacUpdaterCore/Diagnostics/CrashReporting.swift",
             "Sources/MacUpdater/MetricKitCrashDiagnosticSource.swift",
             "Sources/MacUpdater/CrashReportingSettingsCard.swift",
         ]

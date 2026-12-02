@@ -85,7 +85,7 @@ struct WindowRunResourceDecisionTests {
     /// The app's store keeps the live gate: network, battery, heat and disk. Only a store that
     /// says otherwise, a test's, skips it.
     @Test func theAppsStoreAsksTheLivePreflight() throws {
-        let store = try source("Sources/MacUpdater/ScanStore.swift")
+        let store = try source("Sources/MacUpdater/ScanStoreDependencies.swift")
         let declaration = try #require(store.range(of: "var resourceDecision: @MainActor ("))
         #expect(store[declaration.upperBound...].prefix(260).contains(
             "= { await DownloadResourcePreflight.decision(tokens: $0, downloadSizes: $1, appPaths: $2) }"

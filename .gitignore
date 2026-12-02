@@ -69,11 +69,11 @@ DerivedData/
 *.xcuserstate
 *.swp
 /build/
+/scripts/build/
 /.idea/
 /.claude/*
 !/.claude/skills/
-# Local project concepts; maintained documentation in docs/ stays tracked.
-/docs/concepts/
+/docs/*
 
 # Ed25519 catalog signing key — NIGDY w repo
 wega-catalog.pem

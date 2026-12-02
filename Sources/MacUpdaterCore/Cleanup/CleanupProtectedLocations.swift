@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Synchronization
 
 /// The mount points currently known to the kernel, read without touching any candidate path.
 public protocol MountTableReading: Sendable {
@@ -10,12 +11,12 @@ public protocol MountTableReading: Sendable {
 /// statistics and `statfs` is never called on a candidate path.
 public struct LiveMountTable: MountTableReading {
     /// `getmntinfo` hands back a buffer that the C library reuses on the next call.
-    private static let lock = NSLock()
+    private static let mutex = Mutex(())
 
     public init() {}
 
     public func mountPoints() -> [String] {
-        Self.lock.withLock {
+        Self.mutex.withLock { _ in
             var table: UnsafeMutablePointer<statfs>?
             let count = Int(getmntinfo(&table, MNT_NOWAIT))
             guard count > 0, let table else { return [] }

@@ -86,7 +86,7 @@ struct UpdateUrgencyGroupingTests {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let view = try String(contentsOf: root.appendingPathComponent("Sources/MacUpdater/UpdateView.swift"), encoding: .utf8)
-        let shared = try String(contentsOf: root.appendingPathComponent("Sources/MacUpdater/SharedViews.swift"), encoding: .utf8)
+        let shared = try String(contentsOf: root.appendingPathComponent("Sources/MacUpdater/PackageRow.swift"), encoding: .utf8)
 
         #expect(view.contains("@AppStorage(UpdateGrouping.storageKey)"))
         #expect(view.contains("urgencyGroupedSections"))
@@ -127,7 +127,7 @@ struct UpdateUrgencyGroupingTests {
         }
         let header = try source("UpdateGroupHeader.swift")
         let support = try source("UpdateViewSupport.swift")
-        let view = try source("UpdateView.swift")
+        let view = try source("UpdateView+ListGroupings.swift")
 
         #expect(header.contains(".textCase(.uppercase)"))
         #expect(header.contains("monospaced: true"))

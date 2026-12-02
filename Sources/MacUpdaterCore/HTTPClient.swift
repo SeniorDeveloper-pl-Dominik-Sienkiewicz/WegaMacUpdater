@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import WegaHelperKit
 
 // MARK: - Request / Response
@@ -65,30 +66,31 @@ extension URLSession: HTTPTransport {}
 /// The cached body is a cache, not a trust anchor: on a 304 it is handed back for
 /// convenience, and every consumer that cares about authenticity — the catalog refresher —
 /// re-verifies a signature before anything reaches disk or the app.
-final class ETagStore: @unchecked Sendable {
+final class ETagStore: Sendable {
     struct Entry: Sendable, Codable { let etag: String; let data: Data }
 
-    private let lock = NSLock()
-    private var storage: [String: Entry] = [:]
+    private let storage: Mutex<[String: Entry]>
     /// `nil` keeps the store in memory, which is what every test and every non-catalog
     /// caller wants.
     private let fileURL: URL?
 
     init(persistingTo fileURL: URL? = nil) {
         self.fileURL = fileURL
-        guard let fileURL,
-              let data = try? Data(contentsOf: fileURL),
-              let decoded = try? JSONDecoder().decode([String: Entry].self, from: data)
-        else { return }
-        storage = decoded
+        if let fileURL,
+           let data = try? Data(contentsOf: fileURL),
+           let decoded = try? JSONDecoder().decode([String: Entry].self, from: data) {
+            self.storage = Mutex(decoded)
+        } else {
+            self.storage = Mutex([:])
+        }
     }
 
     func entry(for url: URL) -> Entry? {
-        lock.withLock { storage[url.absoluteString] }
+        storage.withLock { $0[url.absoluteString] }
     }
 
     func store(_ entry: Entry, for url: URL) {
-        let snapshot: [String: Entry] = lock.withLock {
+        let snapshot: [String: Entry] = storage.withLock { storage in
             storage[url.absoluteString] = entry
             return storage
         }

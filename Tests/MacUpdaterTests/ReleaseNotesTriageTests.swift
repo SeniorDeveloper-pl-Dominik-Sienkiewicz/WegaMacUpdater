@@ -19,7 +19,7 @@ struct ReleaseNotesTriageTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         return try String(
-            contentsOf: root.appendingPathComponent("Sources/MacUpdaterCore/ReleaseNotesTriage.swift"),
+            contentsOf: root.appendingPathComponent("Sources/MacUpdaterCore/ReleaseNotes/ReleaseNotesTriage.swift"),
             encoding: .utf8
         )
     }

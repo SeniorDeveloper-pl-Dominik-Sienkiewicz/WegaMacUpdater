@@ -1,4 +1,5 @@
 import Foundation
+import WegaSudoPolicy
 import XCTest
 @testable import MacUpdaterCore
 

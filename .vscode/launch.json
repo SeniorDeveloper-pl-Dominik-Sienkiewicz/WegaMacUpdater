@@ -1,0 +1,84 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:WegaMacUpdater}",
+            "name": "Debug WegaMacUpdater",
+            "target": "WegaMacUpdater",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug WegaMacUpdater"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:WegaMacUpdater}",
+            "name": "Release WegaMacUpdater",
+            "target": "WegaMacUpdater",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release WegaMacUpdater"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:WegaMacUpdater}",
+            "name": "Debug WegaAskpass",
+            "target": "WegaAskpass",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug WegaAskpass"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:WegaMacUpdater}",
+            "name": "Release WegaAskpass",
+            "target": "WegaAskpass",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release WegaAskpass"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:WegaMacUpdater}",
+            "name": "Debug WegaSudoShim",
+            "target": "WegaSudoShim",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug WegaSudoShim"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:WegaMacUpdater}",
+            "name": "Release WegaSudoShim",
+            "target": "WegaSudoShim",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release WegaSudoShim"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:WegaMacUpdater}",
+            "name": "Debug WegaPrivilegedHelper",
+            "target": "WegaPrivilegedHelper",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug WegaPrivilegedHelper"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:WegaMacUpdater}",
+            "name": "Release WegaPrivilegedHelper",
+            "target": "WegaPrivilegedHelper",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release WegaPrivilegedHelper"
+        }
+    ]
+}

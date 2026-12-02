@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WegaSudoPolicy
 @testable import MacUpdaterCore
 
 @Suite("SEC-05 final authorization regressions")

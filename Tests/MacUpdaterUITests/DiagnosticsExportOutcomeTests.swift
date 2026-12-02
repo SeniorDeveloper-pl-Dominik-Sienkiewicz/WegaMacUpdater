@@ -74,7 +74,7 @@ struct DiagnosticsExportOutcomeTests {
     @Test func everyReportEntryPointOpensTheSameSheet() throws {
         let logs = try source("Sources/MacUpdater/LogsView.swift")
         #expect(logs.contains("DiagnosticsExportStatusRow(controller: diagnosticsExport)"))
-        let info = try source("Sources/MacUpdater/InfoView.swift")
+        let info = try source("Sources/MacUpdater/InfoView.swift") + "\n" + (try source("Sources/MacUpdater/InfoView+Sections.swift"))
         #expect(!info.contains("Link(tr(\"Zgłoś błąd\"), destination:"))
         #expect(info.contains("BugReportController(entries: [])"))
         #expect(info.contains("DiagnosticsExportStatusRow(controller: diagnosticsExport)"))

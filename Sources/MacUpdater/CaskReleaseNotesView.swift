@@ -1,13 +1,15 @@
+import Observation
 import SwiftUI
 import MacUpdaterCore
 
 @MainActor
-final class CaskReleaseNotesLoader: ObservableObject {
+@Observable
+final class CaskReleaseNotesLoader {
     enum State: Equatable {
         case idle, loading, unavailable, failed
         case loaded(ReleaseNotes)
     }
-    @Published private(set) var state: State = .idle
+    private(set) var state: State = .idle
     private let fetch: (CaskReleaseNotesRequest) async -> CaskReleaseNotesProvider.Outcome
 
     init(fetch: @escaping (CaskReleaseNotesRequest) async -> CaskReleaseNotesProvider.Outcome = {
@@ -40,7 +42,7 @@ final class CaskReleaseNotesLoader: ObservableObject {
 
 struct CaskReleaseNotesView: View {
     let request: CaskReleaseNotesRequest
-    @StateObject private var loader = CaskReleaseNotesLoader()
+    @State private var loader = CaskReleaseNotesLoader()
     @State private var requestNumber = 0
 
     var body: some View {

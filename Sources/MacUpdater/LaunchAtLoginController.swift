@@ -1,5 +1,6 @@
 import Foundation
 import MacUpdaterCore
+import Observation
 
 /// BG-02 — drives the "Uruchamiaj przy logowaniu" toggle. Registers / unregisters the app
 /// as a login item and, after every action, re-reads the **real** `SMAppService` status so
@@ -7,9 +8,10 @@ import MacUpdaterCore
 /// dependency is injected so the register/unregister/refresh logic is unit-tested against a
 /// fake instead of the tester's real login items.
 @MainActor
-final class LaunchAtLoginController: ObservableObject {
-    @Published private(set) var state: LoginItemState
-    @Published private(set) var errorMessage: String?
+@Observable
+final class LaunchAtLoginController {
+    private(set) var state: LoginItemState
+    private(set) var errorMessage: String?
 
     private let service: LoginItemManaging
 

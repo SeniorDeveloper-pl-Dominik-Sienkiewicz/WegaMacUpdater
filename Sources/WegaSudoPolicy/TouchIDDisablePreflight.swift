@@ -69,6 +69,22 @@ public struct TouchIDDisablePreflight: Equatable, Sendable {
     /// when it read nothing. The disable command is offered only for `.remove`.
     public var removalPlan: TouchIDSudoDisablePlan?
 
+    public init(
+        refusal: TouchIDSudoDisableRefusal? = nil,
+        unsafeLocalDirectory: String? = nil,
+        fallbackPath: String? = nil,
+        commandsAreSafe: Bool = false,
+        sudoPolicyIsUnsafe: Bool = false,
+        removalPlan: TouchIDSudoDisablePlan? = nil
+    ) {
+        self.refusal = refusal
+        self.unsafeLocalDirectory = unsafeLocalDirectory
+        self.fallbackPath = fallbackPath
+        self.commandsAreSafe = commandsAreSafe
+        self.sudoPolicyIsUnsafe = sudoPolicyIsUnsafe
+        self.removalPlan = removalPlan
+    }
+
     /// Everything looked at and safe, with nothing to name.
     public static let clear = TouchIDDisablePreflight(refusal: nil, unsafeLocalDirectory: nil, fallbackPath: nil, commandsAreSafe: true)
 

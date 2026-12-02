@@ -1,4 +1,5 @@
 import Foundation
+import WegaSudoPolicy
 import WegaHelperKit
 
 public enum MasServiceError: Error, Equatable, LocalizedError {

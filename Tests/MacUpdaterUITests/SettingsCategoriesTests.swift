@@ -111,13 +111,15 @@ struct SettingsCategoriesTests {
 
     @Test func aCardThatHelpsSaysSoUnderItsOwnButton() throws {
         let info = try source("Sources/MacUpdater/InfoView.swift")
+        let sections = try source("Sources/MacUpdater/InfoView+Sections.swift")
+        let combined = info + "\n" + sections
         for card in ["helper", "selfUpdate", "touchID"] {
-            #expect(info.contains("relay(.\(card))"), "\(card)")
-            #expect(info.contains("SettingsCardHint(text: cardHints[.\(card)])"), "\(card)")
+            #expect(combined.contains("relay(.\(card))"), "\(card)")
+            #expect(combined.contains("SettingsCardHint(text: cardHints[.\(card)])"), "\(card)")
         }
         try expectOrder(in: try slice(info, from: "private var privilegedHelperCard", to: "private var helperStatusBadge"),
                         "helperActions", "SettingsCardHint(text: cardHints[.helper])")
-        try expectOrder(in: try slice(info, from: "private var appCard", to: "selfUpdateNotes"),
+        try expectOrder(in: try slice(sections, from: "var appCard: some View", to: "selfUpdateNotes"),
                         "selfUpdateRow", "SettingsCardHint(text: cardHints[.selfUpdate])")
         try expectOrder(in: try slice(info, from: "private var touchIDCard", to: "// MARK: - GitHub token"),
                         "tr(\"Używaj Touch ID zamiast hasła administratora\")", "SettingsCardHint(text: cardHints[.touchID])")
@@ -276,7 +278,7 @@ struct SettingsCategoriesTests {
 
 /// Two Settings pages the way `InfoView` draws them; the Touch ID card sits far down its page.
 private struct TwoPages: View {
-    @ObservedObject var route: SettingsRoute
+    @Bindable var route: SettingsRoute
 
     var body: some View {
         TabView(selection: $route.tab) {

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Decides when the root helper may exit because nothing needs it (R2-4).
 ///
@@ -10,19 +11,27 @@ import Foundation
 /// each activity bump, is the one it was armed with. The decision and the exit hold the lock
 /// `begin()` takes, so a connection the delegate accepts is either counted before the decision or
 /// never meets a live process.
-public final class HelperIdleMonitor: @unchecked Sendable {
+public final class HelperIdleMonitor: Sendable {
     /// Runs `check` once, `delay` from now, and returns before it runs.
     public typealias Schedule = @Sendable (_ delay: Duration, _ check: @escaping @Sendable () -> Void) -> Void
 
-    /// Guards every field below; `begin()`, `end()` and the expiry check all take it.
-    let lock = NSLock()
+    struct State: Sendable {
+        var openTokens: Set<UInt64> = []
+        var lastToken: UInt64 = 0
+        var generation: UInt64 = 0
+        var isStarted = false
+
+        /// The generation a check should be armed with now, or nil when none is due.
+        func generationToArm() -> UInt64? {
+            isStarted && openTokens.isEmpty ? generation : nil
+        }
+    }
+
+    /// Guards every mutable field below; `begin()`, `end()` and the expiry check all take it.
+    let state = Mutex(State())
     private let idleInterval: Duration
     private let schedule: Schedule
     private let exitProcess: @Sendable () -> Void
-    private var openTokens: Set<UInt64> = []
-    private var lastToken: UInt64 = 0
-    private var generation: UInt64 = 0
-    private var isStarted = false
 
     /// - Parameters:
     ///   - idleInterval: how long the helper waits with nothing open before it exits.
@@ -37,36 +46,31 @@ public final class HelperIdleMonitor: @unchecked Sendable {
     /// Arms the first check: launchd may have started the helper for a connection that never arrived.
     /// Nothing is armed before this; a second call changes nothing.
     public func start() {
-        let armed: UInt64? = lock.withLock {
-            guard !isStarted else { return nil }
-            isStarted = true
-            return generationToArm()
+        let armed: UInt64? = state.withLock { state in
+            guard !state.isStarted else { return nil }
+            state.isStarted = true
+            return state.generationToArm()
         }
         arm(armed)
     }
 
     /// One more open connection or piece of work: the helper does not exit before its `end()`.
     public func begin() -> Activity {
-        lock.withLock {
-            lastToken += 1
-            openTokens.insert(lastToken)
-            generation += 1
-            return Activity(monitor: self, token: lastToken)
+        state.withLock { state in
+            state.lastToken += 1
+            state.openTokens.insert(state.lastToken)
+            state.generation += 1
+            return Activity(monitor: self, token: state.lastToken)
         }
     }
 
     private func end(_ token: UInt64) {
-        let armed: UInt64? = lock.withLock {
-            guard openTokens.remove(token) != nil else { return nil }
-            generation += 1
-            return generationToArm()
+        let armed: UInt64? = state.withLock { state in
+            guard state.openTokens.remove(token) != nil else { return nil }
+            state.generation += 1
+            return state.generationToArm()
         }
         arm(armed)
-    }
-
-    /// The generation a check should be armed with now, or nil when none is due. Caller holds `lock`.
-    private func generationToArm() -> UInt64? {
-        isStarted && openTokens.isEmpty ? generation : nil
     }
 
     private func arm(_ armed: UInt64?) {
@@ -75,8 +79,8 @@ public final class HelperIdleMonitor: @unchecked Sendable {
     }
 
     private func expire(armedAt armed: UInt64) {
-        lock.withLock {
-            guard openTokens.isEmpty, generation == armed else { return }
+        state.withLock { state in
+            guard state.openTokens.isEmpty, state.generation == armed else { return }
             exitProcess()
         }
     }

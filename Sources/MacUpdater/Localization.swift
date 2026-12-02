@@ -1,17 +1,15 @@
 import Foundation
-import Combine
 import MacUpdaterCore
+import Observation
+import Synchronization
 
 /// Backing store read by the free `tr(_:)` function from any context. Mirrors the
 /// manager's current language so string lookup needs no actor hop. Written only on
 /// the main thread (from the manager), read on the main thread (view bodies).
 enum LocalizedStrings {
-    // DEBT-04: język trzymany za zamkiem zamiast `nonisolated(unsafe)` — bezpieczny
-    // odczyt/zapis z dowolnego kontekstu (uncontended NSLock ~ns, bez wpływu na tr()).
-    private final class Storage: @unchecked Sendable {
-        let lock = NSLock()
-        var current: AppLanguage
-        init(_ language: AppLanguage) { current = language }
+    private final class Storage: Sendable {
+        let current: Mutex<AppLanguage>
+        init(_ language: AppLanguage) { current = Mutex(language) }
     }
     private static let storage = Storage(.pl)
 
@@ -21,8 +19,8 @@ enum LocalizedStrings {
     private static var activeStorage: Storage { scopedStorage ?? storage }
 
     static var current: AppLanguage {
-        get { let active = activeStorage; return active.lock.withLock { active.current } }
-        set { let active = activeStorage; active.lock.withLock { active.current = newValue } }
+        get { activeStorage.current.withLock { $0 } }
+        set { activeStorage.current.withLock { $0 = newValue } }
     }
 
     /// Runs `body` with `language` active for the calling task and the child tasks it creates.
@@ -72,14 +70,15 @@ public func trp(_ base: String, _ count: Int) -> String {
 /// Observable language selection, persisted across launches. With nothing persisted the
 /// system locale decides — see `defaultLanguage(preferredLanguages:)`.
 @MainActor
-public final class LocalizationManager: ObservableObject {
+@Observable
+public final class LocalizationManager {
     public static let shared = LocalizationManager()
 
     private static let defaultsKey = "wega.language"
 
     private let defaults: UserDefaults
 
-    @Published public var language: AppLanguage {
+    public var language: AppLanguage {
         didSet {
             LocalizedStrings.current = language
             defaults.set(language.rawValue, forKey: Self.defaultsKey)

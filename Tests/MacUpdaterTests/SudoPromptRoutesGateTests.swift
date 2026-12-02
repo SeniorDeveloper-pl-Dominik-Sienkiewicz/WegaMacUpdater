@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WegaSudoPolicy
 @testable import MacUpdaterCore
 
 /// Owner decision 2026-11-21: while the settings `sudo` reads cannot be trusted, none of Wega's

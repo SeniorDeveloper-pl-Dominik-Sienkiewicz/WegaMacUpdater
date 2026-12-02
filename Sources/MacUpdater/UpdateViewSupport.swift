@@ -852,7 +852,7 @@ struct ReleaseNotesDisclosure: View {
     let notes: ReleaseNotes
 
     @State private var expanded = false
-    @StateObject private var loader = ReleaseNotesLoader()
+    @State private var loader = ReleaseNotesLoader()
 
     init(notes: ReleaseNotes, expanded: Bool = false) {
         self.notes = notes

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 import MacUpdaterCore
+import WegaSudoPolicy
 @testable import WegaMacUpdater
 
 @Suite("Readiness card") @MainActor

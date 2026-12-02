@@ -167,7 +167,12 @@ struct PublisherBaselineProtectionTests {
         "README.md",
         "docs/how-it-works.md",
         "docs/features.md",
+        "docs/features/updates.md",
+        "docs/features/cleanup-and-uninstall.md",
+        "docs/features/inventory-and-migration.md",
+        "docs/features/settings-logs-and-menubar.md",
         "docs/architecture.md",
+        "docs/architecture/release-api-contracts.md",
         "docs/building.md",
         "docs/distribution.md",
     ]

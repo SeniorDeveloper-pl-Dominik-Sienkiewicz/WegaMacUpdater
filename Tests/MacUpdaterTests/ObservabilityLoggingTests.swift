@@ -34,8 +34,8 @@ struct ObservabilityLoggingTests {
 
     @Test func appFailuresDoNotBypassWegaLog() throws {
         let allowedInfrastructure = [
-            "Sources/MacUpdaterCore/AppLogger.swift",
-            "Sources/MacUpdaterCore/WegaLog.swift",
+            "Sources/MacUpdaterCore/Diagnostics/AppLogger.swift",
+            "Sources/MacUpdaterCore/Diagnostics/WegaLog.swift",
         ]
         let sources = try swiftSources(under: "Sources/MacUpdaterCore")
             + swiftSources(under: "Sources/MacUpdater")

@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import MacUpdaterCore
+import Observation
 
 /// OBS-02 — the app-side half of the diagnostics export: it reads the running system into
 /// a ``DiagnosticsSnapshot`` and hands the resulting bytes to a save panel.
@@ -14,10 +15,11 @@ import MacUpdaterCore
 /// destination: the user picks a location in `NSSavePanel` every time, and the file is
 /// written exactly there.
 @MainActor
-final class DiagnosticsExportController: ObservableObject {
-    @Published private(set) var isExporting = false
+@Observable
+final class DiagnosticsExportController {
+    private(set) var isExporting = false
     /// What the last export ended in, so the UI can say it instead of staying silent.
-    @Published private(set) var outcome: DiagnosticsExportOutcome?
+    private(set) var outcome: DiagnosticsExportOutcome?
 
     /// The file the user last saved, so the UI can offer "reveal in Finder" instead of
     /// making them go looking for it.

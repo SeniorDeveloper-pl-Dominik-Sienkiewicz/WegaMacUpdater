@@ -1,5 +1,6 @@
 import Foundation
 import MacUpdaterCore
+import Observation
 import SwiftUI
 
 /// Model okna „Zgłoś błąd": trzyma zaznaczone wpisy i opis użytkownika, dociąga metryczkę
@@ -12,7 +13,8 @@ import SwiftUI
 /// To wywołanie odpytuje `brew --version` i podobne z pięciosekundowym limitem, więc okno
 /// otwiera się natychmiast z wpisami i polem opisu, a metryczka dopina się asynchronicznie.
 @MainActor
-final class BugReportController: ObservableObject {
+@Observable
+final class BugReportController {
 
     enum Outcome: Equatable {
         case idle
@@ -30,9 +32,9 @@ final class BugReportController: ObservableObject {
 
     let entries: [LogEntry]
 
-    @Published var userDescription: String = ""
-    @Published private(set) var environment: [ReportField]?
-    @Published private(set) var outcome: Outcome = .idle
+    var userDescription: String = ""
+    private(set) var environment: [ReportField]?
+    private(set) var outcome: Outcome = .idle
 
     private let opener: URLOpening
     private let gatherEnvironment: @Sendable () async -> [ReportField]

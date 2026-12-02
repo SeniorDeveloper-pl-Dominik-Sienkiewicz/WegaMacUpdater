@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WegaSudoPolicy
 @testable import MacUpdaterCore
 
 @Suite("Authorization component resolver")

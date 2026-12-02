@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// The installer is monitored to completion, never killed merely because its XPC client left.
 /// Run on a worker queue: status queries must remain available while it is running.
@@ -39,18 +40,17 @@ public enum InstallerProcess {
     }
 }
 
-private final class InstallerOutputTail: @unchecked Sendable {
-    private let lock = NSLock()
+private final class InstallerOutputTail: Sendable {
+    private let data = Mutex(Data())
     private let limit: Int
-    private var data = Data()
     init(limit: Int) { self.limit = limit }
 
     func append(_ bytes: Data) {
-        lock.withLock {
+        data.withLock { data in
             data.append(bytes)
             if data.count > limit { data.removeFirst(data.count - limit) }
         }
     }
 
-    var string: String { lock.withLock { String(decoding: data, as: UTF8.self) } }
+    var string: String { data.withLock { String(decoding: $0, as: UTF8.self) } }
 }

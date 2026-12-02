@@ -36,7 +36,7 @@ struct LogsView: View {
     @FocusState private var searchFocused: Bool
     // OBS-02 — "Kopiuj" hands over the 2000 lines currently on screen. The export hands over
     // both log files plus the environment they were produced in, redacted.
-    @StateObject private var diagnosticsExport = DiagnosticsExportController()
+    @State private var diagnosticsExport = DiagnosticsExportController()
 
     private var visible: [LogEntry] {
         // Najnowsze na górze.

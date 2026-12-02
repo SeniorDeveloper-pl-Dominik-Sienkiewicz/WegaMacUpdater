@@ -2,18 +2,23 @@ import Darwin
 import Foundation
 import WegaHelperKit
 
-struct AuthorizationComponents: Equatable, Sendable {
-    let askpassExecutable: URL
-    let sudoShimDirectory: URL
+public struct AuthorizationComponents: Equatable, Sendable {
+    public let askpassExecutable: URL
+    public let sudoShimDirectory: URL
+
+    public init(askpassExecutable: URL, sudoShimDirectory: URL) {
+        self.askpassExecutable = askpassExecutable
+        self.sudoShimDirectory = sudoShimDirectory
+    }
 }
 
-enum AuthorizationComponentError: Error, LocalizedError {
+public enum AuthorizationComponentError: Error, LocalizedError {
     case missingExecutable(String)
     case unsafeExecutable(String)
     case untrustedLocation(String)
     case locationInspectionFailed(String)
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .missingExecutable(let name):
             return "Brak komponentu autoryzacji \(name) w podpisanym bundle."
@@ -27,25 +32,37 @@ enum AuthorizationComponentError: Error, LocalizedError {
     }
 }
 
-struct AuthorizationPathMetadata: Equatable, Sendable {
-    let ownerID: UInt32
-    let permissions: Int
-    let isSymbolicLink: Bool
-    let isWritableByCurrentUser: Bool
+public struct AuthorizationPathMetadata: Equatable, Sendable {
+    public let ownerID: UInt32
+    public let permissions: Int
+    public let isSymbolicLink: Bool
+    public let isWritableByCurrentUser: Bool
+
+    public init(
+        ownerID: UInt32,
+        permissions: Int,
+        isSymbolicLink: Bool,
+        isWritableByCurrentUser: Bool
+    ) {
+        self.ownerID = ownerID
+        self.permissions = permissions
+        self.isSymbolicLink = isSymbolicLink
+        self.isWritableByCurrentUser = isWritableByCurrentUser
+    }
 }
 
 /// Establishes a location invariant that remains true after code-signature validation.
 /// A same-user process cannot replace a component when every path element is root-owned
 /// and not group/world-writable. A genuinely read-only mounted filesystem provides the
 /// equivalent guarantee even when its archived numeric ownership differs.
-struct AuthorizationPathTrustValidator {
-    typealias MetadataProvider = (URL) throws -> AuthorizationPathMetadata
-    typealias ReadOnlyVolumeProvider = (URL) throws -> Bool
+public struct AuthorizationPathTrustValidator {
+    public typealias MetadataProvider = (URL) throws -> AuthorizationPathMetadata
+    public typealias ReadOnlyVolumeProvider = (URL) throws -> Bool
 
     private let metadataAt: MetadataProvider
     private let volumeIsReadOnly: ReadOnlyVolumeProvider
 
-    init(
+    public init(
         metadataAt: @escaping MetadataProvider = Self.liveMetadata,
         volumeIsReadOnly: @escaping ReadOnlyVolumeProvider = Self.liveVolumeIsReadOnly
     ) {
@@ -53,7 +70,7 @@ struct AuthorizationPathTrustValidator {
         self.volumeIsReadOnly = volumeIsReadOnly
     }
 
-    func validate(_ executable: URL) throws {
+    public func validate(_ executable: URL) throws {
         let standardized = executable.standardizedFileURL
         guard standardized.isFileURL, standardized.path.hasPrefix("/") else {
             throw AuthorizationComponentError.untrustedLocation(executable.path)
@@ -90,7 +107,7 @@ struct AuthorizationPathTrustValidator {
         return result
     }
 
-    private static func liveMetadata(at url: URL) throws -> AuthorizationPathMetadata {
+    public static func liveMetadata(at url: URL) throws -> AuthorizationPathMetadata {
         var information = stat()
         guard Darwin.lstat(url.path, &information) == 0 else {
             throw AuthorizationComponentError.locationInspectionFailed(url.path)
@@ -104,7 +121,7 @@ struct AuthorizationPathTrustValidator {
         )
     }
 
-    private static func liveVolumeIsReadOnly(at url: URL) throws -> Bool {
+    public static func liveVolumeIsReadOnly(at url: URL) throws -> Bool {
         let values = try url.resourceValues(forKeys: [.volumeIsReadOnlyKey])
         guard let isReadOnly = values.volumeIsReadOnly else {
             throw AuthorizationComponentError.locationInspectionFailed(url.path)
@@ -116,9 +133,9 @@ struct AuthorizationPathTrustValidator {
 /// Locates the two compiled authorization helpers in the immutable system installation.
 /// Every resolution validates that invariant and their code signatures before the paths are
 /// attached to a child process environment.
-struct AuthorizationComponentResolver {
-    typealias CodeVerifier = (URL, String) throws -> Void
-    typealias LocationValidator = (URL) throws -> Void
+public struct AuthorizationComponentResolver {
+    public typealias CodeVerifier = (URL, String) throws -> Void
+    public typealias LocationValidator = (URL) throws -> Void
 
     private static let installedHelpersDirectory = SystemPaths.systemApplicationSupportDirectory
         .appendingPathComponent("WegaMacUpdater", isDirectory: true)
@@ -129,7 +146,7 @@ struct AuthorizationComponentResolver {
     private let verifyCode: CodeVerifier
     private let validateLocation: LocationValidator
 
-    init(fileManager: FileManager = .default) {
+    public init(fileManager: FileManager = .default) {
         self.init(
             helperDirectories: [Self.installedHelpersDirectory],
             fileManager: fileManager,
@@ -146,7 +163,7 @@ struct AuthorizationComponentResolver {
         )
     }
 
-    init(
+    public init(
         helpersDirectory: URL,
         fileManager: FileManager = .default
     ) {
@@ -168,7 +185,7 @@ struct AuthorizationComponentResolver {
 
     /// Signature-focused test seam. Production uses the initializer above, which also
     /// enforces the immutable-location invariant before returning any executable path.
-    init(
+    public init(
         helpersDirectory: URL,
         fileManager: FileManager = .default,
         verifyCode: @escaping CodeVerifier
@@ -183,7 +200,7 @@ struct AuthorizationComponentResolver {
         )
     }
 
-    init(
+    public init(
         helperDirectories: [URL],
         fileManager: FileManager,
         verifyCode: @escaping CodeVerifier,
@@ -195,7 +212,7 @@ struct AuthorizationComponentResolver {
         self.validateLocation = validateLocation
     }
 
-    func resolveAndVerify() throws -> AuthorizationComponents {
+    public func resolveAndVerify() throws -> AuthorizationComponents {
         var lastError: Error?
         for directory in helperDirectories {
             do {

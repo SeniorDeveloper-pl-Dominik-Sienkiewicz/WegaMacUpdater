@@ -24,13 +24,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 LIB="$ROOT/scripts/sign-with-retry.sh"
 BUILD_SCRIPT="$ROOT/scripts/build-pkg.sh"
-failures=0
-
-record_pass() { printf '  ✓ %s\n' "$1"; }
-record_fail() {
-    printf '  ✗ %s\n' "$1" >&2
-    failures=$((failures + 1))
-}
+# shellcheck source=scripts/lib/guard-helpers.sh
+source "$ROOT/scripts/lib/guard-helpers.sh"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/test-sign-retry.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT

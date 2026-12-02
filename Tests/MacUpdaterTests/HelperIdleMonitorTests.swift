@@ -185,8 +185,7 @@ private final class ExitRecorder: @unchecked Sendable {
     func record() {
         let watched = lock.withLock { monitor }
         var held = true
-        if let watched, watched.lock.try() {
-            watched.lock.unlock()
+        if let watched, watched.state.withLockIfAvailable({ _ in }) != nil {
             held = false
         }
         lock.withLock { exitsHeldLock.append(held) }

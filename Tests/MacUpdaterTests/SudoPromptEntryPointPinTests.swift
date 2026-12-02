@@ -12,7 +12,7 @@ struct SudoPromptEntryPointPinTests {
 
     /// Every file with a marker, and why it is not a route of its own.
     private static let notRoutes: [String: String] = [
-        "Sources/MacUpdaterCore/AuthorizationComponents.swift": "resolves and verifies the askpass; the sanitiser's allowlist",
+        "Sources/WegaSudoPolicy/AuthorizationComponents.swift": "resolves and verifies the askpass; the sanitiser's allowlist",
         "Sources/WegaHelperKit/SystemPaths.swift": "defines the path",
         "Sources/WegaHelperKit/TouchIDSudoConfigurator.swift": "the Terminal commands, shown only while recoveryOnlyReason is nil",
         "Sources/MacUpdaterCore/AskpassHelper.swift": "the legacy script writer, unused by the app",
@@ -21,9 +21,11 @@ struct SudoPromptEntryPointPinTests {
 
     /// Every route, and the code that shows it asks the gate.
     private static let routes: [String: [String]] = [
-        "Sources/MacUpdaterCore/HomebrewEnvironment.swift": [
+        "Sources/MacUpdaterCore/Homebrew/HomebrewEnvironment.swift": [
             "return passwordPromptsAllowed ? resolved : withoutPasswordPrompts(resolved)",
             "return SudoPasswordPromptGate.shared.allowsPasswordPrompts",
+        ],
+        "Sources/WegaSudoPolicy/SudoShimPolicy.swift": [
             "if promptsAllowed, let components = try? AuthorizationComponentResolver().resolveAndVerify() {",
             "[promptsAllowed ? \"-A\" : \"-n\"] + arguments",
         ],
@@ -34,7 +36,7 @@ struct SudoPromptEntryPointPinTests {
         "Sources/WegaSudoShim/main.swift": [
             "let promptsAllowed = SudoPasswordPromptGate.liveReason() == nil",
             "forwarding: Array(CommandLine.arguments.dropFirst()), promptsAllowed: promptsAllowed",
-            "overrides: HomebrewEnvironment.trustedSudoShimOverrides(promptsAllowed: promptsAllowed)",
+            "overrides: SudoShimPolicy.trustedOverrides(promptsAllowed: promptsAllowed)",
         ],
         "Sources/WegaAskpass/main.swift": [
             "if SudoPasswordPromptGate.liveReason() != nil {",
@@ -63,7 +65,9 @@ struct SudoPromptEntryPointPinTests {
         let field = try #require(askpass.range(of: "NSSecureTextField("))
         let exit = try #require(askpass.range(of: "exit(EXIT_FAILURE)"))
         #expect(gate.lowerBound < exit.lowerBound && exit.lowerBound < field.lowerBound)
-        #expect(try source("Package.swift").contains("name: \"WegaAskpass\",\n            dependencies: [\"MacUpdaterCore\"],"))
+        let package = try source("Package.swift")
+        #expect(package.contains("name: \"WegaAskpass\",\n            dependencies: [\"WegaSudoPolicy\"],"))
+        #expect(package.contains("name: \"WegaSudoShim\",\n            dependencies: [\"WegaSudoPolicy\", \"WegaHelperKit\"],"))
     }
 
     @Test func theLegacyScriptWritersStayUnused() throws {
@@ -78,7 +82,8 @@ struct SudoPromptEntryPointPinTests {
     /// The window run: a start check, a check before each cask that may ask, and the App Store batch.
     @Test func theRunAsksTheGateAtItsStartAndBeforeEachCaskThatMayAsk() throws {
         let store = try source("Sources/MacUpdater/ScanStore.swift")
-        let live = try slice(store, from: "static let live = ScanStoreDependencies(", to: "\n    )\n")
+        let deps = try source("Sources/MacUpdater/ScanStoreDependencies.swift")
+        let live = try slice(deps, from: "static let live = ScanStoreDependencies(", to: "\n    )\n")
         #expect(live.contains("sudoPolicyDistrust: { SudoPasswordPromptGate.shared.check() }"))
         let updating = try source("Sources/MacUpdater/ScanStore+Updating.swift")
         #expect(updating.contains("beginPasswordHold(plannedCaskNames: plannedCaskNames, planned: packageItems)"))

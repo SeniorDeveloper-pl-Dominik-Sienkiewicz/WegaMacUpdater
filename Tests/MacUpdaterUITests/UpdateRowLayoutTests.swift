@@ -14,7 +14,7 @@ import Testing
 struct UpdateRowLayoutTests {
     @Test func bothRowKindsShareTheColumns() throws {
         let packageRow = try slice(
-            try source("Sources/MacUpdater/SharedViews.swift"),
+            try source("Sources/MacUpdater/PackageRow.swift"),
             from: "struct PackageRow: View", to: "// MARK: - Rollback badge"
         )
         let manualRows = try slice(
@@ -50,7 +50,7 @@ struct UpdateRowLayoutTests {
 
         let arrow = try slice(
             try source("Sources/MacUpdater/SharedViews.swift"),
-            from: "struct VersionArrow: View", to: "// MARK: - PackageRow"
+            from: "struct VersionArrow: View", to: "// MARK: - EmptyHero"
         )
         #expect(arrow.contains(".help("), "the full versions stay reachable as a tooltip")
         #expect(arrow.contains(".truncationMode(.middle)"))
@@ -139,7 +139,7 @@ struct UpdateRowLayoutTests {
 
     @Test func theInspectedRowHasAnInkOutlineAndQueuedRowsStayUntinted() throws {
         let packageRow = try slice(
-            try source("Sources/MacUpdater/SharedViews.swift"),
+            try source("Sources/MacUpdater/PackageRow.swift"),
             from: "struct PackageRow: View", to: "// MARK: - Rollback badge"
         )
         let manualRows = try slice(

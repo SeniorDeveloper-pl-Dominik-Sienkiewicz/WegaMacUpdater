@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 public enum LogLevel: String, Sendable, CaseIterable {
     case debug, info, warning, error
@@ -44,17 +45,13 @@ public struct LogEntry: Identifiable, Equatable, Sendable {
         self.detail = detail
     }
 
-    nonisolated(unsafe) private static let isoFormatter: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.timeZone = TimeZone(identifier: "UTC")
-        return f
-    }()
+    private static let isoFormat = Date.ISO8601FormatStyle(timeZone: .gmt)
 
     /// Linia pliku: `2026-06-09T17:34:01Z [ERROR] [Homebrew] message`
     public var fileLine: String {
         let flat = message.replacingOccurrences(of: "\n", with: " ")
                           .replacingOccurrences(of: "\r", with: " ")
-        return "\(Self.isoFormatter.string(from: date)) [\(level.rawValue.uppercased())] [\(category.label)] \(flat)"
+        return "\(date.formatted(Self.isoFormat)) [\(level.rawValue.uppercased())] [\(category.label)] \(flat)"
     }
 
     /// Wszystko, co ten wpis zapisuje do pliku: linia nagłówka plus linie detalu.
@@ -106,7 +103,7 @@ public struct LogEntry: Identifiable, Equatable, Sendable {
               let lvlR = Range(m.range(at: 2), in: line),
               let catR = Range(m.range(at: 3), in: line),
               let msgR = Range(m.range(at: 4), in: line) else { return nil }
-        guard let date = isoFormatter.date(from: String(line[isoR])),
+        guard let date = try? Self.isoFormat.parse(String(line[isoR])),
               let level = LogLevel(rawValue: String(line[lvlR]).lowercased()),
               let category = LogCategory.from(label: String(line[catR])) else { return nil }
         return LogEntry(date: date, level: level, category: category,
@@ -280,24 +277,26 @@ public final class LogStore: ObservableObject {
 /// SEC-09 — a thread-safe tally of log-write failures. ``LogStore/append(_:)`` does its file
 /// I/O on a background queue; a failure there used to vanish behind `try?`. This gives the
 /// failure somewhere to land, off the main actor, so it can be signalled rather than ignored.
-final class LogWriteFailureLog: @unchecked Sendable {
-    private let lock = NSLock()
-    private var countValue = 0
-    private var lastMessage: String?
+final class LogWriteFailureLog: Sendable {
+    private struct State: Sendable {
+        var countValue = 0
+        var lastMessage: String?
+    }
+
+    private let state = Mutex(State())
 
     func record(_ message: String) {
-        lock.lock(); defer { lock.unlock() }
-        countValue += 1
-        lastMessage = message
+        state.withLock { state in
+            state.countValue += 1
+            state.lastMessage = message
+        }
     }
 
     var count: Int {
-        lock.lock(); defer { lock.unlock() }
-        return countValue
+        state.withLock { $0.countValue }
     }
 
     var last: String? {
-        lock.lock(); defer { lock.unlock() }
-        return lastMessage
+        state.withLock { $0.lastMessage }
     }
 }

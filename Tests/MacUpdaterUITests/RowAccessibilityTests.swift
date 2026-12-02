@@ -149,7 +149,7 @@ struct RowAccessibilityTests {
             #expect(!UpdateRowFocus.isTabStop(key, in: ["a", "b"], focused: key, onScreen: false), "a disabled list hands the gate false")
         }
 
-        let shared = try source("Sources/MacUpdater/SharedViews.swift")
+        let shared = try source("Sources/MacUpdater/PackageRow.swift")
         let row = try #require(shared.range(of: "struct PackageRow: View")).lowerBound
         let rowEnd = try #require(shared.range(of: "// MARK: - Rollback badge", range: row..<shared.endIndex)).lowerBound
         let packageRow = shared[row..<rowEnd]
@@ -185,7 +185,7 @@ struct RowAccessibilityTests {
     }
 
     @Test func theRowIsWiredForKeyboardAndVoiceOver() throws {
-        let shared = try source("Sources/MacUpdater/SharedViews.swift")
+        let shared = try source("Sources/MacUpdater/PackageRow.swift")
         let row = try #require(shared.range(of: "struct PackageRow: View")).lowerBound
         let end = try #require(shared.range(of: "// MARK: - Rollback badge")).lowerBound
         let body = shared[row..<end]
@@ -213,7 +213,7 @@ struct RowAccessibilityTests {
 
     /// Space on a focused ⋯ opens the menu; it must not bubble to the row and queue it.
     @Test func spaceOnTheMenuNeverQueuesTheRow() throws {
-        let shared = try source("Sources/MacUpdater/SharedViews.swift")
+        let shared = try source("Sources/MacUpdater/PackageRow.swift")
         let row = try #require(shared.range(of: "struct PackageRow: View")).lowerBound
         let end = try #require(shared.range(of: "// MARK: - Rollback badge")).lowerBound
         let body = shared[row..<end]

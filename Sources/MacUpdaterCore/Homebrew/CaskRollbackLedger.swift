@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Why an auto-rollback happened, kept alongside the durable mark so a log line or a future
 /// surface can tell a failed canary apart from a caught publisher swap (REL-07).
@@ -33,7 +34,7 @@ public final class CaskRollbackLedger: @unchecked Sendable {
 
     private let defaultsKey = "wega.caskRollbackLedger.v1"
     private let defaults: UserDefaults
-    private let lock = NSLock()
+    private let mutex = Mutex(())
 
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
@@ -67,17 +68,19 @@ public final class CaskRollbackLedger: @unchecked Sendable {
     }
 
     public func recordRollback(token: String, reason: CaskRollbackReason) {
-        lock.lock(); defer { lock.unlock() }
-        var map = stored()
-        map[token] = reason.rawValue
-        defaults.set(map, forKey: defaultsKey)
+        mutex.withLock { _ in
+            var map = stored()
+            map[token] = reason.rawValue
+            defaults.set(map, forKey: defaultsKey)
+        }
     }
 
     public func clear(token: String) {
-        lock.lock(); defer { lock.unlock() }
-        var map = stored()
-        guard map.removeValue(forKey: token) != nil else { return }
-        defaults.set(map, forKey: defaultsKey)
+        mutex.withLock { _ in
+            var map = stored()
+            guard map.removeValue(forKey: token) != nil else { return }
+            defaults.set(map, forKey: defaultsKey)
+        }
     }
 
     /// REL-07 follow-up — forget marks for casks that are no longer installed.
@@ -91,11 +94,12 @@ public final class CaskRollbackLedger: @unchecked Sendable {
     /// Caskroom — recording the *new* version, which is precisely why `brew outdated` goes
     /// quiet about it — so a token missing from that list was genuinely uninstalled.
     public func prune(installedCaskTokens: Set<String>) {
-        lock.lock(); defer { lock.unlock() }
-        let map = stored()
-        let prunable = Self.prunableTokens(rolledBack: Set(map.keys), installedCaskTokens: installedCaskTokens)
-        guard !prunable.isEmpty else { return }
-        defaults.set(map.filter { !prunable.contains($0.key) }, forKey: defaultsKey)
+        mutex.withLock { _ in
+            let map = stored()
+            let prunable = Self.prunableTokens(rolledBack: Set(map.keys), installedCaskTokens: installedCaskTokens)
+            guard !prunable.isEmpty else { return }
+            defaults.set(map.filter { !prunable.contains($0.key) }, forKey: defaultsKey)
+        }
     }
 
     /// The decision, separated from the store so it can be read without one.
@@ -110,23 +114,22 @@ public final class CaskRollbackLedger: @unchecked Sendable {
     }
 
     public func isRolledBack(token: String) -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        return stored()[token] != nil
+        mutex.withLock { _ in stored()[token] != nil }
     }
 
     public func rolledBackTokens() -> Set<String> {
-        lock.lock(); defer { lock.unlock() }
-        return Set(stored().keys)
+        mutex.withLock { _ in Set(stored().keys) }
     }
 
     public func reason(forToken token: String) -> CaskRollbackReason? {
-        lock.lock(); defer { lock.unlock() }
-        guard let raw = stored()[token] else { return nil }
-        return CaskRollbackReason(rawValue: raw)
+        mutex.withLock { _ in
+            guard let raw = stored()[token] else { return nil }
+            return CaskRollbackReason(rawValue: raw)
+        }
     }
 
-    /// Reads the backing dict. Callers hold `lock`; this never locks, so it can be reused from
-    /// the mutating methods without a re-entrant (non-recursive) `NSLock` deadlock.
+    /// Reads the backing dict. Callers hold `mutex`; this never locks, so it can be reused from
+    /// the mutating methods without a re-entrant (non-recursive) `Mutex` deadlock.
     private func stored() -> [String: String] {
         (defaults.dictionary(forKey: defaultsKey) as? [String: String]) ?? [:]
     }

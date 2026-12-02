@@ -18,13 +18,8 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 WORKFLOW="${1:-$ROOT/.github/workflows/release.yml}"
-failures=0
-
-record_pass() { printf '  ✓ %s\n' "$1"; }
-record_fail() {
-    printf '  ✗ %s\n' "$1" >&2
-    failures=$((failures + 1))
-}
+# shellcheck source=scripts/lib/guard-helpers.sh
+source "$ROOT/scripts/lib/guard-helpers.sh"
 
 echo "→ podpisywanie wydania nie wymaga człowieka przy keychainie"
 

@@ -1,5 +1,6 @@
 import Foundation
 import MacUpdaterCore
+import WegaSudoPolicy
 
 /// Owns Touch ID setup state and privileged/process side effects outside SwiftUI views.
 @MainActor

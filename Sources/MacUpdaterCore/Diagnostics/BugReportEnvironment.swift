@@ -38,13 +38,9 @@ public enum BugReportEnvironment {
 
     private static func lastScan(_ snapshot: DiagnosticsSnapshot) -> String {
         guard let date = snapshot.lastScanAt else { return "never" }
-        let stamp = iso.string(from: date)
+        let stamp = date.formatted(isoFormat)
         return snapshot.lastScanComplete ? "\(stamp) (complete)" : "\(stamp) (incomplete)"
     }
 
-    nonisolated(unsafe) private static let iso: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        return formatter
-    }()
+    private static let isoFormat = Date.ISO8601FormatStyle(timeZone: .gmt)
 }

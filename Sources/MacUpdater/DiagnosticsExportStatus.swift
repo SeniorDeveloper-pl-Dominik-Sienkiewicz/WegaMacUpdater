@@ -39,7 +39,7 @@ enum BugReportCopy {
 }
 
 struct DiagnosticsExportStatusRow: View {
-    @ObservedObject var controller: DiagnosticsExportController
+    var controller: DiagnosticsExportController
 
     var body: some View {
         switch controller.outcome {

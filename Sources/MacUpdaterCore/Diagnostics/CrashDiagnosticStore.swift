@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// LT-05 — the local, bounded home of the crash and hang reports MetricKit hands Wega about
 /// itself.
@@ -23,7 +24,7 @@ public final class CrashDiagnosticStore: @unchecked Sendable {
     private let maxRecords: Int
     private let maxAge: TimeInterval
     private let now: () -> Date
-    private let lock = NSLock()
+    private let mutex = Mutex(())
 
     /// Writes next to `wega.log`, which means the test-only redirect ``LogStore/defaultDirectory``
     /// applies here too: `swift test` can never touch the user's real diagnostics.
@@ -43,8 +44,7 @@ public final class CrashDiagnosticStore: @unchecked Sendable {
 
     /// Stored reports, newest first, already pruned by age.
     public func records() -> [CrashDiagnosticRecord] {
-        lock.lock(); defer { lock.unlock() }
-        return retained(loaded())
+        mutex.withLock { _ in retained(loaded()) }
     }
 
     /// Folds newly delivered reports into the store and returns the ones that were genuinely
@@ -52,23 +52,25 @@ public final class CrashDiagnosticStore: @unchecked Sendable {
     /// disk is a no-op: MetricKit may hand the same diagnostic over more than once.
     @discardableResult
     public func ingest(_ incoming: [CrashDiagnosticRecord]) -> [CrashDiagnosticRecord] {
-        lock.lock(); defer { lock.unlock() }
-        let existing = loaded()
-        var known = Set(existing.map(\.id))
-        var added: [CrashDiagnosticRecord] = []
-        for record in incoming where !known.contains(record.id) {
-            known.insert(record.id)
-            added.append(record)
+        mutex.withLock { _ in
+            let existing = loaded()
+            var known = Set(existing.map(\.id))
+            var added: [CrashDiagnosticRecord] = []
+            for record in incoming where !known.contains(record.id) {
+                known.insert(record.id)
+                added.append(record)
+            }
+            guard !added.isEmpty else { return [] }
+            persist(retained(existing + added))
+            return added
         }
-        guard !added.isEmpty else { return [] }
-        persist(retained(existing + added))
-        return added
     }
 
     /// Deletes every stored report and the file itself — the user's "forget this" button.
     public func clear() {
-        lock.lock(); defer { lock.unlock() }
-        try? FileManager.default.removeItem(at: fileURL)
+        mutex.withLock { _ in
+            try? FileManager.default.removeItem(at: fileURL)
+        }
     }
 
     /// The whole store as the text a user copies out of Settings. Redacted by construction:

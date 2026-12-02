@@ -1,5 +1,6 @@
 import Foundation
 import ServiceManagement
+import Synchronization
 import WegaHelperKit
 
 /// Client side of the privileged helper (**FEAT-01**): registers/unregisters the
@@ -478,8 +479,7 @@ public enum HelperVerbAvailability: Equatable, Sendable {
 /// into an unknown outcome that blocks every change. Checking a refusal again lets a transient one
 /// heal and picks up a pkg installed over a dragged copy.
 final class HelperBundleTrustCache: @unchecked Sendable {
-    private let lock = NSLock()
-    private var trusted = false
+    private let trusted = Mutex(false)
     private let evaluate: () -> HelperBundleTrust
 
     init(evaluate: @escaping () -> HelperBundleTrust) {
@@ -487,19 +487,17 @@ final class HelperBundleTrustCache: @unchecked Sendable {
     }
 
     var current: HelperBundleTrust {
-        lock.lock()
-        defer { lock.unlock() }
-        if trusted { return .trusted }
-        let answer = evaluate()
-        trusted = answer == .trusted
-        return answer
+        trusted.withLock { trusted in
+            if trusted { return .trusted }
+            let answer = evaluate()
+            trusted = answer == .trusted
+            return answer
+        }
     }
 
     /// A fresh answer that leaves the kept one alone, for a decision that must not rest on it.
     func evaluateAgain() -> HelperBundleTrust {
-        lock.lock()
-        defer { lock.unlock() }
-        return evaluate()
+        evaluate()
     }
 }
 
@@ -514,18 +512,20 @@ private final class ConnectionBox: @unchecked Sendable {
 /// crash, and XPC can fire both a reply and an invalidation. `resume` reports
 /// whether *this* call was the one that resumed, so the deadline race can cancel
 /// the loser (SEC-10).
-private final class Once<T>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var done = false
+private final class Once<T: Sendable>: Sendable {
+    private let done = Mutex(false)
     private let continuation: CheckedContinuation<T, Error>
 
     init(_ continuation: CheckedContinuation<T, Error>) { self.continuation = continuation }
 
     @discardableResult
     func resume(_ result: sending Result<T, Error>) -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        guard !done else { return false }
-        done = true
+        let shouldResume = done.withLock { done in
+            guard !done else { return false }
+            done = true
+            return true
+        }
+        guard shouldResume else { return false }
         continuation.resume(with: result)
         return true
     }

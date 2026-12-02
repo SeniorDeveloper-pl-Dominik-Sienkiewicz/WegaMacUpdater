@@ -1,7 +1,7 @@
 import AppKit
 import Darwin
 import Foundation
-import MacUpdaterCore
+import WegaSudoPolicy
 
 let english = !(Locale.preferredLanguages.first ?? "en").hasPrefix("pl")
 

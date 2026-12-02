@@ -1,5 +1,7 @@
 import Foundation
+import Synchronization
 import WegaHelperKit
+import WegaSudoPolicy
 
 public enum HomebrewEnvironment {
     public static let processPath = SystemPaths.homebrewProcessPath
@@ -19,11 +21,7 @@ public enum HomebrewEnvironment {
         return AuthorizationEnvironment.sanitized(inherited: [:], overrides: overrides)
     }
 
-    /// DEBT-04: shared process-wide state lives behind a lock instead of
-    /// `nonisolated(unsafe)` (which silenced Swift 6 concurrency checking). The
-    /// public surface is unchanged — `static var` get/set forwards to the holder.
-    private final class Storage: @unchecked Sendable {
-        let lock = NSLock()
+    private struct State: Sendable {
         var askpassPath: String?
         var sudoShimDirectory: String?
         var touchIDStateOverride: TouchIDSudoConfigurator.State?
@@ -37,15 +35,15 @@ public enum HomebrewEnvironment {
         /// regression can prove a series of spawns computes the environment once.
         var computeCount = 0
     }
-    private static let storage = Storage()
+    private static let state = Mutex(State())
 
     /// Path to the compiled SUDO_ASKPASS helper, if it has been verified. Set via
     /// `bootstrapAskpass()`; sudo will then run this bundle-sealed executable
     /// instead of failing when brew's cask hooks invoke `sudo` from a
     /// terminal-less GUI process.
     static var askpassPath: String? {
-        get { storage.lock.withLock { storage.askpassPath } }
-        set { storage.lock.withLock { storage.askpassPath = newValue; storage.cachedEnvironment = nil } }
+        get { state.withLock { $0.askpassPath } }
+        set { state.withLock { $0.askpassPath = newValue; $0.cachedEnvironment = nil } }
     }
 
     /// Directory containing the compiled `sudo` PATH-shim that injects `-A`.
@@ -53,8 +51,8 @@ public enum HomebrewEnvironment {
     /// don't pass `-A` themselves (notably `mas upgrade`) still trigger the
     /// askpass dialog instead of failing on a missing TTY.
     static var sudoShimDirectory: String? {
-        get { storage.lock.withLock { storage.sudoShimDirectory } }
-        set { storage.lock.withLock { storage.sudoShimDirectory = newValue; storage.cachedEnvironment = nil } }
+        get { state.withLock { $0.sudoShimDirectory } }
+        set { state.withLock { $0.sudoShimDirectory = newValue; $0.cachedEnvironment = nil } }
     }
 
     /// Test seam — when non-nil, `environment` uses this instead of probing
@@ -64,29 +62,29 @@ public enum HomebrewEnvironment {
     /// Touch ID from InfoView; `invalidateCache()` then drops the cached copy so
     /// the next brew call rebuilds it and immediately respects the new state).
     static var touchIDStateOverride: TouchIDSudoConfigurator.State? {
-        get { storage.lock.withLock { storage.touchIDStateOverride } }
-        set { storage.lock.withLock { storage.touchIDStateOverride = newValue; storage.cachedEnvironment = nil } }
+        get { state.withLock { $0.touchIDStateOverride } }
+        set { state.withLock { $0.touchIDStateOverride = newValue; $0.cachedEnvironment = nil } }
     }
 
     /// Test seam — when non-nil, `environment` uses this instead of `SudoPasswordPromptGate.shared`.
     /// Production code must leave this nil.
     static var passwordPromptsOverride: Bool? {
-        get { storage.lock.withLock { storage.passwordPromptsOverride } }
-        set { storage.lock.withLock { storage.passwordPromptsOverride = newValue } }
+        get { state.withLock { $0.passwordPromptsOverride } }
+        set { state.withLock { $0.passwordPromptsOverride = newValue } }
     }
 
     /// Test seam (ARCH-08a): number of times `environment` was rebuilt from
     /// scratch. Reused reads never advance it; a cache miss does.
     static var environmentComputeCount: Int {
-        get { storage.lock.withLock { storage.computeCount } }
-        set { storage.lock.withLock { storage.computeCount = newValue } }
+        get { state.withLock { $0.computeCount } }
+        set { state.withLock { $0.computeCount = newValue } }
     }
 
     /// Drops the memoised environment so the next spawn re-reads the live state.
     /// The app calls this whenever it re-checks Touch ID (`TouchIDSetupController`),
     /// which is the one moment the sudo/askpass wiring can change mid-session.
     public static func invalidateCache() {
-        storage.lock.withLock { storage.cachedEnvironment = nil }
+        state.withLock { $0.cachedEnvironment = nil }
     }
 
     /// Why this is dynamic, not bootstrap-time: the sudo shim doesn't merely
@@ -119,13 +117,13 @@ public enum HomebrewEnvironment {
     }
 
     private static var resolvedEnvironment: [String: String] {
-        if let cached = storage.lock.withLock({ storage.cachedEnvironment }) {
+        if let cached = state.withLock({ $0.cachedEnvironment }) {
             return cached
         }
         let computed = resolveEnvironment()
-        storage.lock.withLock {
-            storage.cachedEnvironment = computed
-            storage.computeCount += 1
+        state.withLock {
+            $0.cachedEnvironment = computed
+            $0.computeCount += 1
         }
         return computed
     }
@@ -177,19 +175,13 @@ public enum HomebrewEnvironment {
     /// The shim's arguments to `/usr/bin/sudo`: `-A` while it may ask through the askpass, `-n`
     /// otherwise, so `sudo` asks for nothing and fails instead.
     public static func sudoShimArguments(forwarding arguments: [String], promptsAllowed: Bool) -> [String] {
-        [promptsAllowed ? "-A" : "-n"] + arguments
+        SudoShimPolicy.arguments(forwarding: arguments, promptsAllowed: promptsAllowed)
     }
 
-    /// Builds the trusted overrides used by the compiled sudo shim. It deliberately ignores
-    /// the shim's inherited environment and resolves the root-owned system helper again, and
-    /// names it only while `promptsAllowed`. `AuthorizationEnvironment.sanitized` takes
-    /// `SUDO_ASKPASS` from overrides alone, so an inherited one never reaches `sudo`.
+    /// Builds the trusted overrides used by the compiled sudo shim. Delegates to `SudoShimPolicy`
+    /// so `WegaSudoShim` does not have to link `MacUpdaterCore`.
     public static func trustedSudoShimOverrides(promptsAllowed: Bool) -> [String: String] {
-        var overrides = ["PATH": processPath]
-        if promptsAllowed, let components = try? AuthorizationComponentResolver().resolveAndVerify() {
-            overrides["SUDO_ASKPASS"] = components.askpassExecutable.path
-        }
-        return overrides
+        SudoShimPolicy.trustedOverrides(promptsAllowed: promptsAllowed)
     }
 
     /// Resolves and verifies the compiled askpass and sudo shim from the system installation.

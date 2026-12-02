@@ -249,7 +249,7 @@ struct CaskMetadataDriftRowsTests {
     /// Red before the fix: nothing in `Sources/` called `caskMetadataDriftRows`.
     @Test func theScanFeedsTheDetectorTheAppsItAlreadyGathered() throws {
         let source = try String(
-            contentsOf: packageRoot().appendingPathComponent("Sources/MacUpdaterCore/ManualUpdateScanner.swift"),
+            contentsOf: packageRoot().appendingPathComponent("Sources/MacUpdaterCore/Updates/ManualUpdateScanner.swift"),
             encoding: .utf8
         )
 

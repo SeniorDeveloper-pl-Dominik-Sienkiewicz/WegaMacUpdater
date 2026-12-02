@@ -7,7 +7,7 @@ import SwiftUI
 /// The rows come from the durable consent ledger, never from the current outdated list.
 struct BackgroundUpdateConsentSettingsCard: View {
   @Environment(\.scenePhase) private var scenePhase
-  @EnvironmentObject private var localization: LocalizationManager
+  @Environment(LocalizationManager.self) private var localization
   @EnvironmentObject private var policies: UpdatePolicyStore
   @ObservedObject private var store = BackgroundUpdateOptInStore.shared
   @State private var qualifications: [String: BackgroundUpdateConsentQualification] = [:]

@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Synchronization
 
 public struct PackageInstallationStatus: Codable, Equatable, Sendable {
     public enum Phase: String, Codable, Sendable {
@@ -21,7 +22,7 @@ public struct PackageInstallationStatus: Codable, Equatable, Sendable {
 
 /// One durable registry for every XPC connection. A missing request is tombstoned before
 /// reporting "not started", so a delayed delivery cannot start after the client releases its gate.
-public final class PackageInstallationRegistry: @unchecked Sendable {
+public final class PackageInstallationRegistry: Sendable {
     public enum Failure: Error, LocalizedError {
         case anotherInstallationUnresolved
         case missingOperation
@@ -36,32 +37,33 @@ public final class PackageInstallationRegistry: @unchecked Sendable {
         }
     }
 
-    private struct Record: Codable {
+    private struct Record: Codable, Sendable {
         var status: PackageInstallationStatus
         let bootID: String
     }
 
-    private let lock = NSLock()
+    private let records: Mutex<[String: Record]>
     private let fileURL: URL
     private let bootID: String
-    private var records: [String: Record]
 
     public init(fileURL: URL, bootID: String) throws {
         self.fileURL = fileURL
         self.bootID = bootID
+        var initial: [String: Record]
         if FileManager.default.fileExists(atPath: fileURL.path) {
-            records = try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: fileURL))
+            initial = try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: fileURL))
         } else {
-            records = [:]
+            initial = [:]
         }
-        for key in Array(records.keys) {
-            guard var record = records[key], !record.status.phase.isTerminal else { continue }
+        for key in Array(initial.keys) {
+            guard var record = initial[key], !record.status.phase.isTerminal else { continue }
             record.status.phase = record.bootID == bootID ? .unknown : .failed
             record.status.message = record.bootID == bootID
                 ? "Helper został uruchomiony ponownie. Stan wcześniejszego instalatora jest nieznany."
                 : "System został uruchomiony ponownie przed potwierdzeniem instalacji. Sprawdź zainstalowaną aplikację."
-            records[key] = record
+            initial[key] = record
         }
+        self.records = Mutex(initial)
     }
 
     public static func currentBootID() throws -> String {
@@ -78,44 +80,44 @@ public final class PackageInstallationRegistry: @unchecked Sendable {
 
     /// `true` gives exactly one caller permission to launch. Retries return the existing status.
     public func begin(_ id: UUID) throws -> Bool {
-        try lock.withLock {
+        try records.withLock { records in
             guard records[id.uuidString] == nil else { return false }
             guard !records.values.contains(where: { !$0.status.phase.isTerminal }) else {
                 throw Failure.anotherInstallationUnresolved
             }
-            try save(Record(status: .init(operationID: id, phase: .running), bootID: bootID))
+            try save(Record(status: .init(operationID: id, phase: .running), bootID: bootID), into: &records)
             return true
         }
     }
 
     public func status(_ id: UUID) throws -> PackageInstallationStatus {
-        try lock.withLock {
+        try records.withLock { records in
             if let record = records[id.uuidString] { return record.status }
             let status = PackageInstallationStatus(operationID: id, phase: .notStarted, message: "Instalacja nie została rozpoczęta. Możesz ponowić aktualizację.")
-            try save(Record(status: status, bootID: bootID))
+            try save(Record(status: status, bootID: bootID), into: &records)
             return status
         }
     }
 
     public func finish(_ id: UUID, succeeded: Bool, message: String?) throws {
-        try lock.withLock {
+        try records.withLock { records in
             guard let record = records[id.uuidString], record.status.phase == .running else {
                 throw Failure.missingOperation
             }
             let status = PackageInstallationStatus(operationID: id, phase: succeeded ? .succeeded : .failed, message: message)
-            try save(Record(status: status, bootID: bootID))
+            try save(Record(status: status, bootID: bootID), into: &records)
         }
     }
 
     public func requireNoUnresolvedInstallation() throws {
-        try lock.withLock {
+        try records.withLock { records in
             if records.values.contains(where: { !$0.status.phase.isTerminal }) {
                 throw Failure.anotherInstallationUnresolved
             }
         }
     }
 
-    private func save(_ record: Record) throws {
+    private func save(_ record: Record, into records: inout [String: Record]) throws {
         var updated = records
         updated[record.status.operationID.uuidString] = record
         let directory = fileURL.deletingLastPathComponent()

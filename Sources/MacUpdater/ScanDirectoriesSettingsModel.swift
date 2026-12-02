@@ -1,15 +1,17 @@
 import Foundation
 import MacUpdaterCore
+import Observation
 import SwiftUI
 
 /// UX-16 — observable state for configurable scan directories, exclusions and recursion
 /// depth. It edits `UserDefaults` through `ScanConfigurationStore`; scan seams read the same
 /// keys, so a change takes effect on the next scan.
 @MainActor
-final class ScanDirectoriesSettingsModel: ObservableObject {
-    @Published private(set) var userDirectories: [URL] = []
-    @Published private(set) var exclusions: [URL] = []
-    @Published private(set) var recursionDepth: Int = ScanConfiguration.defaultRecursionDepth
+@Observable
+final class ScanDirectoriesSettingsModel {
+    private(set) var userDirectories: [URL] = []
+    private(set) var exclusions: [URL] = []
+    private(set) var recursionDepth: Int = ScanConfiguration.defaultRecursionDepth
 
     private let defaults: UserDefaults
 

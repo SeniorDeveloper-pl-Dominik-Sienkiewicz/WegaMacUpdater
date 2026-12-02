@@ -1,7 +1,8 @@
 import Foundation
+import Synchronization
 
 /// Explicitly retained by pipe callbacks; TaskLocal context does not follow Foundation callbacks.
-final class ProcessDiagnostics: @unchecked Sendable {
+final class ProcessDiagnostics: Sendable {
     private static let credentialOptions: Set<String> = [
         "--token", "--secret", "--password", "--passwd", "--passphrase", "--api-key", "--api_key", "--apikey",
         "--access-key", "--access_key", "--client-secret", "--client_secret", "--access-token", "--auth-token",
@@ -12,10 +13,9 @@ final class ProcessDiagnostics: @unchecked Sendable {
     private let run: DiagnosticRun
     private let processID = UUID()
     private let started = DispatchTime.now()
-    private let lock = NSLock()
+    private let finished = Mutex(false)
     private let stdout: DiagnosticOutputCapture
     private let stderr: DiagnosticOutputCapture
-    private var finished = false
 
     init(run: DiagnosticRun, request: ProcessRequest) {
         self.run = run
@@ -53,7 +53,7 @@ final class ProcessDiagnostics: @unchecked Sendable {
     }
 
     func finish(outcome: String, process: Process? = nil, error: Error? = nil) {
-        let shouldFinish = lock.withLock {
+        let shouldFinish = finished.withLock { finished in
             guard !finished else { return false }
             finished = true
             return true

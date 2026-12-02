@@ -62,7 +62,7 @@ final class SEC09LogPrivacyTests: XCTestCase {
     }
 
     func testWegaLogMarksTheMessageFieldPrivateAndRedactsIt() throws {
-        let src = try source("Sources/MacUpdaterCore/WegaLog.swift")
+        let src = try source("Sources/MacUpdaterCore/Diagnostics/WegaLog.swift")
         XCTAssertTrue(src.contains("privacy: .private"),
                       "SEC-09: the user-data message must be logged privacy: .private")
         XCTAssertFalse(src.contains("message, privacy: .public"),

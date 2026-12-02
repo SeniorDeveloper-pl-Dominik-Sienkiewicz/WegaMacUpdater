@@ -1,4 +1,5 @@
 import Foundation
+import WegaSudoPolicy
 
 /// Whether this installation carries the system-level askpass payload that only the `.pkg`
 /// installs. A copy without it cannot ask for the administrator password.

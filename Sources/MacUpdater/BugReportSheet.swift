@@ -13,7 +13,7 @@ import SwiftUI
 /// przyciski — e-mail i GitHub mają różne limity długości URL-a i różnie przycinają
 /// wpisy, więc podgląd musi zawsze pokazywać dokładnie to, co pójdzie po kliknięciu.
 struct BugReportSheet: View {
-    @ObservedObject var controller: BugReportController
+    @Bindable var controller: BugReportController
     var onClose: () -> Void
 
     @State private var selectedChannel: BugReportChannel

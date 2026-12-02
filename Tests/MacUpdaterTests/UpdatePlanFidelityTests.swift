@@ -44,7 +44,7 @@ struct UpdatePlanFidelityTests {
     /// And it is gone rather than merely unreferenced: an unused `cleanup()` on the service
     /// is an invitation to wire it back in somewhere the preview again cannot see it.
     @Test func theServiceNoLongerOffersAnUnexplainedCleanup() throws {
-        #expect(!(try source("MacUpdaterCore/BrewService.swift").contains("func cleanup(")),
+        #expect(!(try source("MacUpdaterCore/Homebrew/BrewService.swift").contains("func cleanup(")),
                 "REL-04: no caller is left for `BrewService.cleanup()`; reintroduce it only behind an explicit, previewed action")
     }
 

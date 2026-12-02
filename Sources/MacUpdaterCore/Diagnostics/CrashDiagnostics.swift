@@ -188,7 +188,7 @@ public struct CrashDiagnosticRecord: Codable, Equatable, Identifiable, Sendable 
     /// decide to hand a crash over. Already redacted: it is built from stored fields, and
     /// every stored string went through ``LogRedaction`` at construction.
     public var reportText: String {
-        var lines: [String] = ["[\(Self.stampFormatter.string(from: occurredAt))] \(headline)"]
+        var lines: [String] = ["[\(occurredAt.formatted(Self.stampFormat))] \(headline)"]
         appendIfPresent("build", appBuildVersion, to: &lines)
         appendIfPresent("arch", platformArchitecture, to: &lines)
         if let exceptionType { lines.append("  exceptionType: \(exceptionType)") }
@@ -206,11 +206,7 @@ public struct CrashDiagnosticRecord: Codable, Equatable, Identifiable, Sendable 
         lines.append("  \(label): \(value)")
     }
 
-    nonisolated(unsafe) private static let stampFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        return formatter
-    }()
+    private static let stampFormat = Date.ISO8601FormatStyle(timeZone: .gmt)
 }
 
 /// LT-05 — turns a MetricKit `MXDiagnosticPayload` JSON document into ``CrashDiagnosticRecord``s.

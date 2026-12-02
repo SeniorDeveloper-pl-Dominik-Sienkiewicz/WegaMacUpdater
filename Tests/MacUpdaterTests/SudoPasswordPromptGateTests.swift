@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import WegaHelperKit
+import WegaSudoPolicy
 @testable import MacUpdaterCore
 
 /// Owner decision 2026-11-21 (Z12): while the Touch ID card's checks say the settings `sudo` reads

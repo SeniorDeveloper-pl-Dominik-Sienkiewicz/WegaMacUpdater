@@ -379,6 +379,6 @@ final class CleanupFileSystemTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appending(path: "Sources/MacUpdaterCore/\(name)")
+            .appending(path: "Sources/MacUpdaterCore/Cleanup/\(name)")
     }
 }

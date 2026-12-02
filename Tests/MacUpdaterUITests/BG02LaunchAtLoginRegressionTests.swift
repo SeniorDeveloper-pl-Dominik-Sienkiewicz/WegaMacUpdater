@@ -12,7 +12,7 @@ import MacUpdaterCore
 @Suite("BG-02 launch-at-login regressions")
 struct BG02LaunchAtLoginRegressionTests {
     @Test func sourcesRegisterTheMainAppAsALoginItemViaSMAppService() throws {
-        let service = try executableSource(source("Sources/MacUpdaterCore/LoginItemService.swift"))
+        let service = try executableSource(source("Sources/MacUpdaterCore/Diagnostics/LoginItemService.swift"))
         #expect(
             service.contains("SMAppService.mainApp"),
             "the login item must be driven by SMAppService.mainApp (BG-02), not a legacy login-item API"

@@ -1,4 +1,5 @@
 import Testing
+import WegaSudoPolicy
 @testable import MacUpdaterCore
 
 @Suite("Password prompt availability")

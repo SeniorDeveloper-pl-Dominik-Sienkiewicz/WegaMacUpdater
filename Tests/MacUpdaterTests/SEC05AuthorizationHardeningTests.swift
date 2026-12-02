@@ -53,7 +53,7 @@ struct SEC05AuthorizationHardeningTests {
     }
 
     @Test func productionWiringUsesVerifiedBundleExecutablesInsteadOfUserScripts() throws {
-        let source = try contents(of: "Sources/MacUpdaterCore/HomebrewEnvironment.swift")
+        let source = try contents(of: "Sources/MacUpdaterCore/Homebrew/HomebrewEnvironment.swift")
         let infoView = try contents(of: "Sources/MacUpdater/InfoView.swift")
 
         #expect(source.contains("AuthorizationComponentResolver"))
@@ -64,7 +64,7 @@ struct SEC05AuthorizationHardeningTests {
     }
 
     @Test func brewAndMasDoNotReinheritTheUnsanitizedParentEnvironment() throws {
-        let sources = try contents(of: "Sources/MacUpdaterCore/BrewService.swift")
+        let sources = try contents(of: "Sources/MacUpdaterCore/Homebrew/BrewService.swift")
             + contents(of: "Sources/MacUpdaterCore/MasService.swift")
 
         #expect(sources.contains("inheritParentEnvironment: false"))

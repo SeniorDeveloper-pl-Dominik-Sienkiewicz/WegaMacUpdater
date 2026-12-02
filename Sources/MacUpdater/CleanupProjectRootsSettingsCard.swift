@@ -1,13 +1,15 @@
 import AppKit
 import MacUpdaterCore
+import Observation
 import SwiftUI
 
 /// Observable state for the folders Cleanup reads project version files from. It edits
 /// `UserDefaults` through `CleanupProjectRoots`; a refused folder is reported in `rejection`.
 @MainActor
-final class CleanupProjectRootsSettingsModel: ObservableObject {
-    @Published private(set) var roots: [URL] = []
-    @Published private(set) var rejection: CleanupProjectRootRejection?
+@Observable
+final class CleanupProjectRootsSettingsModel {
+    private(set) var roots: [URL] = []
+    private(set) var rejection: CleanupProjectRootRejection?
 
     private let defaults: UserDefaults
     private let home: URL
@@ -41,7 +43,7 @@ final class CleanupProjectRootsSettingsModel: ObservableObject {
 }
 
 struct CleanupProjectRootsSettingsCard: View {
-    @StateObject private var model = CleanupProjectRootsSettingsModel()
+    @State private var model = CleanupProjectRootsSettingsModel()
 
     var body: some View {
         WegaCard {

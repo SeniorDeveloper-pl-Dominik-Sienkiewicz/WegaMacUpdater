@@ -1,6 +1,7 @@
 import Foundation
 import MacUpdaterCore
 import MetricKit
+import Synchronization
 
 /// LT-05 — the entire system-facing half of crash reporting: subscribe to MetricKit, hand the
 /// payload's JSON to Core, unsubscribe. Every decision about what that JSON becomes lives in
@@ -31,21 +32,25 @@ import MetricKit
 /// (async sequences), which is macOS 27+ and therefore unavailable at this project's macOS 26
 /// deployment target. `MXMetricManager` is the correct call today and emits no deprecation
 /// warning; the swap becomes possible when the floor rises.
-final class MetricKitCrashDiagnosticSource: NSObject, CrashDiagnosticSource, MXMetricManagerSubscriber, @unchecked Sendable {
+final class MetricKitCrashDiagnosticSource: NSObject, CrashDiagnosticSource, MXMetricManagerSubscriber, Sendable {
+    private struct State: Sendable {
+        var handler: (@MainActor @Sendable (Data) -> Void)?
+        var isSubscribed = false
+    }
+
     /// MetricKit invokes subscriber callbacks on a background queue, so the handler is read
-    /// and written under a lock rather than assumed to be main-thread-confined.
-    private let lock = NSLock()
-    private var handler: (@MainActor @Sendable (Data) -> Void)?
-    private var isSubscribed = false
+    /// and written under a mutex rather than assumed to be main-thread-confined.
+    private let state = Mutex(State())
 
     // MARK: - CrashDiagnosticSource
 
     func startDelivering(to handler: @escaping @MainActor @Sendable (Data) -> Void) {
-        lock.lock()
-        self.handler = handler
-        let alreadySubscribed = isSubscribed
-        isSubscribed = true
-        lock.unlock()
+        let alreadySubscribed = state.withLock { state in
+            state.handler = handler
+            let was = state.isSubscribed
+            state.isSubscribed = true
+            return was
+        }
 
         guard !alreadySubscribed else { return }
         MXMetricManager.shared.add(self)
@@ -55,11 +60,12 @@ final class MetricKitCrashDiagnosticSource: NSObject, CrashDiagnosticSource, MXM
     }
 
     func stopDelivering() {
-        lock.lock()
-        handler = nil
-        let wasSubscribed = isSubscribed
-        isSubscribed = false
-        lock.unlock()
+        let wasSubscribed = state.withLock { state in
+            state.handler = nil
+            let was = state.isSubscribed
+            state.isSubscribed = false
+            return was
+        }
 
         guard wasSubscribed else { return }
         MXMetricManager.shared.remove(self)
@@ -69,9 +75,7 @@ final class MetricKitCrashDiagnosticSource: NSObject, CrashDiagnosticSource, MXM
 
     func didReceive(_ payloads: [MXDiagnosticPayload]) {
         let documents = payloads.map { $0.jsonRepresentation() }
-        lock.lock()
-        let handler = self.handler
-        lock.unlock()
+        let handler = state.withLock { $0.handler }
 
         guard let handler, !documents.isEmpty else { return }
         Task { @MainActor in

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import WegaHelperKit
 
 /// Why the Touch ID card offers no `sudo` route, only recoveryOS advice, and, by the owner's
@@ -33,14 +34,17 @@ extension TouchIDDisablePreflight {
 
 /// One answer for every route on which Wega could ask for the administrator password: the window's
 /// update run, the brew environment, `mas`'s `sudo -v`, the askpass and the sudo shim.
-public final class SudoPasswordPromptGate: @unchecked Sendable {
+public final class SudoPasswordPromptGate: Sendable {
     /// The app's gate. The Touch ID card records what it reads here, and the run asks it.
     public static let shared = SudoPasswordPromptGate()
 
-    private let lock = NSLock()
+    private struct State: Sendable {
+        var lastPreflight: TouchIDDisablePreflight?
+        var helperReported: TouchIDSudoDisableRefusal?
+    }
+
+    private let state = Mutex(State())
     private let readPreflight: @Sendable () -> TouchIDDisablePreflight
-    private var lastPreflight: TouchIDDisablePreflight?
-    private var helperReported: TouchIDSudoDisableRefusal?
 
     public init(readPreflight: @escaping @Sendable () -> TouchIDDisablePreflight = { TouchIDDisablePreflight.live() }) {
         self.readPreflight = readPreflight
@@ -55,23 +59,23 @@ public final class SudoPasswordPromptGate: @unchecked Sendable {
     /// Keeps a preflight the Touch ID card has just read, so the card and the prompts never disagree.
     @discardableResult
     public func record(_ preflight: TouchIDDisablePreflight) -> SudoPolicyDistrust? {
-        lock.withLock {
-            lastPreflight = preflight
-            return preflight.recoveryOnlyReason(helperReported: helperReported)
+        state.withLock { state in
+            state.lastPreflight = preflight
+            return preflight.recoveryOnlyReason(helperReported: state.helperReported)
         }
     }
 
     /// −4 or −5 a helper call reported. Root may see what the app cannot, so it holds until a helper
     /// call succeeds, which sets `nil` (RC2-7).
     public var helperReportedUnsafePolicy: TouchIDSudoDisableRefusal? {
-        get { lock.withLock { helperReported } }
-        set { lock.withLock { helperReported = newValue } }
+        get { state.withLock { $0.helperReported } }
+        set { state.withLock { $0.helperReported = newValue } }
     }
 
     /// The last answer, without reading again; the first question reads.
     public var reason: SudoPolicyDistrust? {
-        let known: SudoPolicyDistrust?? = lock.withLock {
-            lastPreflight.map { $0.recoveryOnlyReason(helperReported: helperReported) }
+        let known: SudoPolicyDistrust?? = state.withLock { state in
+            state.lastPreflight.map { $0.recoveryOnlyReason(helperReported: state.helperReported) }
         }
         return known ?? check()
     }

@@ -24,15 +24,19 @@ let package = Package(
             name: "WegaHelperKit"
         ),
         .target(
+            name: "WegaSudoPolicy",
+            dependencies: ["WegaHelperKit"]
+        ),
+        .target(
             name: "MacUpdaterCore",
-            dependencies: ["WegaHelperKit"],
+            dependencies: ["WegaHelperKit", "WegaSudoPolicy"],
             resources: [
                 .process("Resources")
             ]
         ),
         .executableTarget(
             name: "WegaMacUpdater",
-            dependencies: ["MacUpdaterCore"],
+            dependencies: ["MacUpdaterCore", "WegaSudoPolicy"],
             path: "Sources/MacUpdater",
             resources: [.process("Resources")]
         ),
@@ -45,16 +49,17 @@ let package = Package(
             path: "Sources/WegaPrivilegedHelper",
             exclude: ["com.wega.WegaMacUpdater.helper.plist"]
         ),
-        // The askpass asks the same sudo-settings gate as the app before it shows a password
-        // field, so it links the Core read of those settings.
+        // The askpass and sudo shim ask the same sudo-settings gate as the app before
+        // showing a password field or passing `-A`, so they link WegaSudoPolicy instead of
+        // the full MacUpdaterCore.
         .executableTarget(
             name: "WegaAskpass",
-            dependencies: ["MacUpdaterCore"],
+            dependencies: ["WegaSudoPolicy"],
             path: "Sources/WegaAskpass"
         ),
         .executableTarget(
             name: "WegaSudoShim",
-            dependencies: ["MacUpdaterCore"],
+            dependencies: ["WegaSudoPolicy", "WegaHelperKit"],
             path: "Sources/WegaSudoShim"
         ),
         // Shared settings fixtures keep unit-test values out of persistent preferences.
@@ -64,14 +69,14 @@ let package = Package(
         ),
         .testTarget(
             name: "MacUpdaterTests",
-            dependencies: ["MacUpdaterCore", "WegaHelperKit", "WegaTestSupport"],
+            dependencies: ["MacUpdaterCore", "WegaHelperKit", "WegaSudoPolicy", "WegaTestSupport"],
             resources: [
                 .process("Fixtures")
             ]
         ),
         .testTarget(
             name: "MacUpdaterUITests",
-            dependencies: ["WegaMacUpdater", "WegaTestSupport"]
+            dependencies: ["WegaMacUpdater", "WegaSudoPolicy", "WegaTestSupport"]
         )
     ]
 )

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 public struct PendingHelperInstallation: Codable, Equatable, Sendable {
     public let operationID: UUID
@@ -12,7 +13,7 @@ public struct PendingHelperInstallation: Codable, Equatable, Sendable {
 
 /// This receipt is saved before sending XPC. Its existence blocks further mutations even
 /// after a client restart or when a damaged receipt cannot be decoded.
-public final class PendingHelperInstallationStore: @unchecked Sendable {
+public final class PendingHelperInstallationStore: Sendable {
     public static let shared: PendingHelperInstallationStore = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
@@ -20,7 +21,7 @@ public final class PendingHelperInstallationStore: @unchecked Sendable {
     }()
 
     public enum Failure: Error { case alreadyPending, identityMismatch }
-    private let lock = NSLock()
+    private let mutex = Mutex(())
     private let fileURL: URL
 
     public init(fileURL: URL) { self.fileURL = fileURL }
@@ -30,10 +31,10 @@ public final class PendingHelperInstallationStore: @unchecked Sendable {
         catch { return true }
     }
 
-    public func load() throws -> PendingHelperInstallation? { try lock.withLock { try loadUnlocked() } }
+    public func load() throws -> PendingHelperInstallation? { try mutex.withLock { _ in try loadUnlocked() } }
 
     public func reserve(_ pending: PendingHelperInstallation) throws {
-        try lock.withLock {
+        try mutex.withLock { _ in
             guard !hasPending else { throw Failure.alreadyPending }
             try FileManager.default.createDirectory(
                 at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
@@ -44,7 +45,7 @@ public final class PendingHelperInstallationStore: @unchecked Sendable {
     }
 
     public func clear(matching id: UUID) throws {
-        try lock.withLock {
+        try mutex.withLock { _ in
             guard let pending = try loadUnlocked() else { return }
             guard pending.operationID == id else { throw Failure.identityMismatch }
             try FileManager.default.removeItem(at: fileURL)

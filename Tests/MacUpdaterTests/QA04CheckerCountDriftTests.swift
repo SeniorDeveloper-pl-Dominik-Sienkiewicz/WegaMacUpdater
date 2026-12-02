@@ -213,7 +213,12 @@ struct QA04CheckerCountDriftTests {
         "README.md",
         "docs/how-it-works.md",
         "docs/features.md",
+        "docs/features/updates.md",
+        "docs/features/cleanup-and-uninstall.md",
+        "docs/features/inventory-and-migration.md",
+        "docs/features/settings-logs-and-menubar.md",
         "docs/architecture.md",
+        "docs/architecture/release-api-contracts.md",
         "docs/building.md",
         "docs/distribution.md",
     ]
@@ -221,8 +226,8 @@ struct QA04CheckerCountDriftTests {
     private func readme() throws -> String {
         try Self.publishedDocuments.map { try read($0) }.joined(separator: "\n")
     }
-    private func scannerSource() throws -> String { try read("Sources/MacUpdaterCore/ManualUpdateScanner.swift") }
-    private func actionSource() throws -> String { try read("Sources/MacUpdaterCore/VendorUpdateAction.swift") }
+    private func scannerSource() throws -> String { try read("Sources/MacUpdaterCore/Updates/ManualUpdateScanner.swift") }
+    private func actionSource() throws -> String { try read("Sources/MacUpdaterCore/Updates/VendorUpdateAction.swift") }
 
     private func slice(_ text: String, from: String, to: String) throws -> String {
         let start = try #require(text.range(of: from))

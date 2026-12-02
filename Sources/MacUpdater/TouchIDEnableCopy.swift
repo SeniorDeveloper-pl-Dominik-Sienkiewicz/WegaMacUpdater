@@ -1,5 +1,6 @@
 import Foundation
 import MacUpdaterCore
+import WegaSudoPolicy
 
 /// What Wega says after asking the helper to turn Touch ID for sudo on: calm, first person, and always
 /// the next step. `isEnabled` is the state read from the file after the helper answered, not the

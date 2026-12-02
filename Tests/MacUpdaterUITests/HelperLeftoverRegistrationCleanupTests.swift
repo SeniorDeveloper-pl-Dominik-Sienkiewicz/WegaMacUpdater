@@ -117,7 +117,7 @@ struct HelperLeftoverRegistrationCleanupTests {
         }
         let app = try source("Sources/MacUpdater/MacUpdaterApp.swift")
         #expect(app.contains("Task{@MainActorinawaitHelperLeftoverRegistrationCleanup.shared.run()}"))
-        #expect(app.contains(".onReceive(HelperLeftoverRegistrationCleanup.shared.$removedRegistration){removedin"
+        #expect(app.contains(".onChange(of:HelperLeftoverRegistrationCleanup.shared.removedRegistration){_,removedin"
             + "ifremoved,HelperLeftoverRegistrationCleanup.shared.consumeNotice(){HelperLeftoverRegistrationCleanup.showBanner(on:scan)}}"))
         let host = try source("Sources/MacUpdater/ScanBannerHost.swift")
         #expect(host.contains("case.openHelperSettings:SettingsRoute.shared.open(.helper,with:openSettings)"))

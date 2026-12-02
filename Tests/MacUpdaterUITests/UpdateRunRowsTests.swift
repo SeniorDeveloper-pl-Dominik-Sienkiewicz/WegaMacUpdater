@@ -102,14 +102,14 @@ struct UpdateRunRowsTests {
         let manual = try slice(support, from: "struct ManualUpdateSection: View", to: "struct ManualUpdateActionView: View")
         #expect(manual.contains("note: run != nil && queueableKeys.isDisjoint(with: keys) ? tr(\"u producenta\") : subtitle"))
         withLanguage(.en) { #expect(tr("u producenta") == "with the vendor") }
-        let row = try slice(try source("Sources/MacUpdater/SharedViews.swift"), from: "struct PackageRow: View", to: "// MARK: - Rollback badge")
+        let row = try slice(try source("Sources/MacUpdater/PackageRow.swift"), from: "struct PackageRow: View", to: "// MARK: - Rollback badge")
         #expect(row.contains("UpdateRunStatusChip(status: runStatus, isStopping: runIsStopping)"))
     }
 
     /// Final review (Task 4) — the row's one-sentence label already speaks the run status, so the
     /// chip's text, glyph name or spinner must not be a second VoiceOver child of the row.
     @Test func theChipIsNotASecondVoiceOverChild() throws {
-        let row = try slice(try source("Sources/MacUpdater/SharedViews.swift"), from: "private var versionDetails: some View", to: "private var versionContent: some View")
+        let row = try slice(try source("Sources/MacUpdater/PackageRow.swift"), from: "private var versionDetails: some View", to: "private var versionContent: some View")
         let chip = try #require(row.range(of: "UpdateRunStatusChip(status: runStatus, isStopping: runIsStopping)"))
         #expect(row[chip.upperBound...].prefix(80).contains(".accessibilityHidden(true)"))
     }

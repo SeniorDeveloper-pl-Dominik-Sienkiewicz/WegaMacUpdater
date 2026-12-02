@@ -1,5 +1,6 @@
 import Foundation
 import MacUpdaterCore
+import WegaSudoPolicy
 
 @testable import WegaMacUpdater
 

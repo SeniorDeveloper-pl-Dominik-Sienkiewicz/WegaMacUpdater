@@ -38,14 +38,8 @@ OUTSIDE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sec06-guard-test.XXXXXX")"
 cleanup() { rm -rf "$IN_REPO_DIR" "$OUTSIDE_DIR"; }
 trap cleanup EXIT
 
-failures=0
-
-record_pass() { printf '  ✓ %s\n' "$1"; }
-record_fail() {
-    printf '  ✗ %s\n' "$1" >&2
-    printf '      %s\n' "$2" >&2
-    failures=$((failures + 1))
-}
+# shellcheck source=scripts/lib/guard-helpers.sh
+source "$ROOT/scripts/lib/guard-helpers.sh"
 
 # Uruchamia sign-catalog.sh w podpowłoce z podmienionym HOME i zwraca status w
 # RUN_STATUS, a połączone wyjście w RUN_OUTPUT. HOME jest parametrem, bo tylko tak

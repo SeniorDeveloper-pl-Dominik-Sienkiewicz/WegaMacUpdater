@@ -65,7 +65,7 @@ struct ContentView: View {
 
     /// Drives the toolbar's globe menu. Injected at the scene root (`MacUpdaterApp.swift`),
     /// which also re-keys this tree on change — so the switch takes effect everywhere at once.
-    @EnvironmentObject private var localization: LocalizationManager
+    @Environment(LocalizationManager.self) private var localization
     @Environment(\.openWindow) private var openWindow
 
     @State private var wegaState:         WegaState       = .forTab(.update)
@@ -151,6 +151,7 @@ struct ContentView: View {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
+                        @Bindable var localization = localization
                         Picker(tr("Język interfejsu"), selection: $localization.language) {
                             ForEach(AppLanguage.allCases) { lang in
                                 Text("\(lang.flag)  \(lang.displayName)").tag(lang)

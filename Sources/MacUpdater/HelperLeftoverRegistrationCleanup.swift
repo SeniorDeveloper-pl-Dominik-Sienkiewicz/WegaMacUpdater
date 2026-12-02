@@ -1,13 +1,15 @@
 import AppKit
 import Foundation
 import MacUpdaterCore
+import Observation
 
 /// Z14, review RC2: removes a helper registration left from a copy Wega may not use, once at launch
 /// (`HelperLeftoverRegistration`), and raises one sticky banner when the registration is gone. Nothing
 /// happens while a helper installation is pending. A failed removal, or one after which the
 /// registration is still there, is logged and claims nothing; the card still offers **Remove Helper**.
 @MainActor
-final class HelperLeftoverRegistrationCleanup: ObservableObject {
+@Observable
+final class HelperLeftoverRegistrationCleanup {
     struct Dependencies {
         var status: @MainActor () -> PrivilegedHelperClient.Status
         var ownTrust: @MainActor () -> HelperBundleTrust
@@ -35,7 +37,7 @@ final class HelperLeftoverRegistrationCleanup: ObservableObject {
     static let shared = HelperLeftoverRegistrationCleanup(dependencies: .live)
 
     /// Set when a removal happened and its banner is still to be shown.
-    @Published private(set) var removedRegistration = false
+    private(set) var removedRegistration = false
     private let dependencies: Dependencies
 
     init(dependencies: Dependencies) {

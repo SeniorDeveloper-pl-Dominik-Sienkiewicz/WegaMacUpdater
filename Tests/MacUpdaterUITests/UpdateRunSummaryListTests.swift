@@ -370,7 +370,8 @@ struct UpdateRunSummaryListTests {
         #expect(group.contains("ForEach(scan.unresolvedDockerItems) { item in\n            UnresolvedDockerUpdateRow(item: item) { scan.inspectedKey = item.key }"))
         #expect(group.contains("ForEach(scan.unresolvedServiceItems) { item in\n            UnresolvedServiceUpdateRow(item: item) { scan.inspectedKey = item.key }"))
         #expect(group.contains("title: tr(\"Do dokończenia u producenta\"), tint: .wegaToffee,"))
-        let urgency = try slice(view, from: "items: groups.needsYou, busyToken: scan.manualBusy,", to: "if updateFilter == .all || updateFilter == .apps {")
+        let groupings = try source("Sources/MacUpdater/UpdateView+ListGroupings.swift")
+        let urgency = try slice(groupings, from: "items: groups.needsYou, busyToken: scan.manualBusy,", to: "if updateFilter == .all || updateFilter == .apps {")
         for closure in ["onInstall: { token in Task { await scan.installManual(token: token) } },",
                         "inspectedKey: scan.inspectedKey, onIgnore: scan.ignoreManual,",
                         "onSkip: scan.skipManual,", "onInspect: { scan.inspectedKey = \"m:\" + $0.path.path }"] {

@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 import MacUpdaterCore
 
@@ -49,11 +50,12 @@ enum SettingsCard: String {
 /// separate Settings scene; the tab it remembers survives the window closing and the language
 /// changing.
 @MainActor
-final class SettingsRoute: ObservableObject {
+@Observable
+final class SettingsRoute {
     static let shared = SettingsRoute()
 
-    @Published var tab: SettingsTab = .general
-    @Published private(set) var focusedCard: SettingsCard?
+    var tab: SettingsTab = .general
+    private(set) var focusedCard: SettingsCard?
 
     /// Tests make their own instance; the app uses `shared`.
     init() {}

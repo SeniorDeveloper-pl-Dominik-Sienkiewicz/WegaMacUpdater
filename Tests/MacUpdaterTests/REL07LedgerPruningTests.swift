@@ -91,7 +91,7 @@ struct REL07LedgerPruningTests {
     /// Red before the fix: nothing in `Sources/` called `prune`.
     @Test func theScanPrunesFromBrewsOwnInstalledList() throws {
         let source = try String(
-            contentsOf: packageRoot().appendingPathComponent("Sources/MacUpdaterCore/ManualUpdateScanner.swift"),
+            contentsOf: packageRoot().appendingPathComponent("Sources/MacUpdaterCore/Updates/ManualUpdateScanner.swift"),
             encoding: .utf8
         )
 

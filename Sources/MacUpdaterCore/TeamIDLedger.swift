@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Result of recording an app's signing Team ID against its history (**FEAT-04 / I-1**).
 public enum TeamIDAudit: Equatable, Sendable {
@@ -24,7 +25,7 @@ public final class TeamIDLedger: @unchecked Sendable {
 
     private let defaultsKey = "wega.teamIDLedger.v1"
     private let defaults: UserDefaults
-    private let lock = NSLock()
+    private let mutex = Mutex(())
 
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
@@ -71,15 +72,16 @@ public final class TeamIDLedger: @unchecked Sendable {
     /// (non-nil) IDs are required, so an unreadable signature cannot erase it either.
     @discardableResult
     public func record(bundleID: String, teamID: String?) -> TeamIDAudit {
-        lock.lock(); defer { lock.unlock() }
-        var map = (defaults.dictionary(forKey: defaultsKey) as? [String: String]) ?? [:]
-        let audit = Self.classify(stored: map[bundleID], new: teamID)
-        if case .changed = audit {
+        mutex.withLock { _ in
+            var map = (defaults.dictionary(forKey: defaultsKey) as? [String: String]) ?? [:]
+            let audit = Self.classify(stored: map[bundleID], new: teamID)
+            if case .changed = audit {
+                return audit
+            }
+            if let teamID, !teamID.isEmpty { map[bundleID] = teamID }
+            defaults.set(map, forKey: defaultsKey)
             return audit
         }
-        if let teamID, !teamID.isEmpty { map[bundleID] = teamID }
-        defaults.set(map, forKey: defaultsKey)
-        return audit
     }
 
     /// Re-baselines every key in `keys` to `teamID`. The only path that may replace a known
@@ -88,15 +90,17 @@ public final class TeamIDLedger: @unchecked Sendable {
     /// is ignored, so acceptance cannot erase a baseline.
     public func acceptPublisherChange(keys: [String], teamID: String) {
         guard !teamID.isEmpty else { return }
-        lock.lock(); defer { lock.unlock() }
-        var map = (defaults.dictionary(forKey: defaultsKey) as? [String: String]) ?? [:]
-        for key in keys { map[key] = teamID }
-        defaults.set(map, forKey: defaultsKey)
+        mutex.withLock { _ in
+            var map = (defaults.dictionary(forKey: defaultsKey) as? [String: String]) ?? [:]
+            for key in keys { map[key] = teamID }
+            defaults.set(map, forKey: defaultsKey)
+        }
     }
 
     /// Last known Team ID for a bundle id (feeds FEAT-02 corroboration).
     public func teamID(forBundleID bundleID: String) -> String? {
-        lock.lock(); defer { lock.unlock() }
-        return (defaults.dictionary(forKey: defaultsKey) as? [String: String])?[bundleID]
+        mutex.withLock { _ in
+            (defaults.dictionary(forKey: defaultsKey) as? [String: String])?[bundleID]
+        }
     }
 }

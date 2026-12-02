@@ -1,6 +1,7 @@
 import AppKit
 import MacUpdaterCore
 import SwiftUI
+import WegaSudoPolicy
 
 // MARK: - Presentation (UXP-06)
 

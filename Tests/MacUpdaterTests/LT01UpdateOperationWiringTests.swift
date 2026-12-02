@@ -86,7 +86,7 @@ struct LT01UpdateOperationWiringTests {
     /// Sources Wega cannot roll back say so in the UI, instead of letting the cask
     /// shield imply a net the other sections do not have.
     @Test func sourcesWithoutRollbackDiscloseTheLimitation() throws {
-        let view = try source("UpdateView.swift")
+        let view = try source("UpdateView+ListGroupings.swift")
         #expect(view.contains("Bez automatycznego cofnięcia — Homebrew nie zachowuje poprzednich wersji formuł."))
         #expect(view.contains("Bez automatycznego cofnięcia — App Store nie pozwala wrócić do poprzedniej wersji."))
         #expect(view.contains("Bez automatycznego cofnięcia — npm nie zachowuje poprzednich wersji pakietów."))

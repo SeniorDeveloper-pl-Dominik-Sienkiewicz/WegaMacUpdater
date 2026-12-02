@@ -36,7 +36,7 @@ struct DestructiveConsentTests {
     }
 
     @Test func returnNeverConfirmsADestructiveUninstall() throws {
-        let view = try source("Sources/MacUpdater/UninstallView.swift")
+        let view = try source("Sources/MacUpdater/UninstallDialog.swift")
         let destructive = try #require(view.range(of: "Button(confirmLabel, role: .destructive)"))
         let tail = view[destructive.upperBound...].prefix(200)
         #expect(!tail.contains(".keyboardShortcut(.defaultAction)"))

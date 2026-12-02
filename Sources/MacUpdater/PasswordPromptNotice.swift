@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import MacUpdaterCore
+import WegaSudoPolicy
 
 /// UXP-07 — when a queued cask needs the administrator password and nothing in this
 /// installation can ask for it, the user hears it before the update fails.

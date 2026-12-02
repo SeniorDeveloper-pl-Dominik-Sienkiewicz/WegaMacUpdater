@@ -16,7 +16,7 @@ final class AccessibilityInteractionTests: XCTestCase {
     /// system control rather than through a hand-rolled key handler. The label still has to
     /// come from the call site (the row's own name), and the gesture still has to be gone.
     func testSelectionControlsExposeCheckboxRoleLabelAndValue() throws {
-        let sharedViews = try source("Sources/MacUpdater/SharedViews.swift")
+        let sharedViews = try source("Sources/MacUpdater/PackageRow.swift")
         let packageRow = try section(
             in: sharedViews,
             startingAt: "struct PackageRow: View",
@@ -122,7 +122,7 @@ final class AccessibilityInteractionTests: XCTestCase {
                 earlier, later, "Sidebar source order defines native keyboard focus order")
         }
 
-        let sharedViews = try source("Sources/MacUpdater/SharedViews.swift")
+        let sharedViews = try source("Sources/MacUpdater/PackageRow.swift")
         let packageRow = try section(
             in: sharedViews,
             startingAt: "struct PackageRow: View",
@@ -190,12 +190,13 @@ final class AccessibilityInteractionTests: XCTestCase {
 
     func testUninstallConfirmationIsNativeDestructiveAndKeyboardOperable() throws {
         let uninstall = try source("Sources/MacUpdater/UninstallView.swift")
+        let dialog = try source("Sources/MacUpdater/UninstallDialog.swift")
 
         XCTAssertTrue(uninstall.contains(".sheet(isPresented: $showDialog)"))
-        XCTAssertTrue(uninstall.contains("Button(tr(\"Anuluj\"), role: .cancel"))
-        XCTAssertTrue(uninstall.contains("Button(confirmLabel, role: .destructive)"))
-        XCTAssertTrue(uninstall.contains(".keyboardShortcut(.cancelAction)"))
-        XCTAssertTrue(uninstall.contains(".keyboardShortcut(.defaultAction)"))
+        XCTAssertTrue(dialog.contains("Button(tr(\"Anuluj\"), role: .cancel"))
+        XCTAssertTrue(dialog.contains("Button(confirmLabel, role: .destructive)"))
+        XCTAssertTrue(dialog.contains(".keyboardShortcut(.cancelAction)"))
+        XCTAssertTrue(dialog.contains(".keyboardShortcut(.defaultAction)"))
         XCTAssertFalse(uninstall.contains("// MARK: - Custom uninstall dialog (ZStack overlay)"))
     }
 

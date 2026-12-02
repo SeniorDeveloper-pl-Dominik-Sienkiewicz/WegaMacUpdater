@@ -1,5 +1,6 @@
 import Foundation
 import MacUpdaterCore
+import Observation
 
 /// The state behind a row's "Co nowego" when the feed published a link instead of a body.
 ///
@@ -7,7 +8,8 @@ import MacUpdaterCore
 /// is testable without SwiftUI. A row nobody expands makes no request at all, which is the
 /// whole reason the fetch is here and not in `ManualUpdateScanner`.
 @MainActor
-final class ReleaseNotesLoader: ObservableObject {
+@Observable
+final class ReleaseNotesLoader {
     enum State: Equatable {
         case idle
         case loading
@@ -15,7 +17,7 @@ final class ReleaseNotesLoader: ObservableObject {
         case failed
     }
 
-    @Published private(set) var state: State = .idle
+    private(set) var state: State = .idle
 
     // Not `@Sendable`: the class is already `@MainActor`, so the closure is main-actor
     // isolated and needs no extra guarantee. Marking it `@Sendable` would also forbid the

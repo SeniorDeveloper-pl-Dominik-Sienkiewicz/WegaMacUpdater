@@ -43,7 +43,7 @@ struct ContrastAndTargetsTests {
         let header = try #require(view.range(of: "private var listHeader: some View", range: results..<view.endIndex)).lowerBound
         #expect(view[results..<header].contains("ScanListVeil(mode: .updating)"))
         #expect(try source("Sources/MacUpdater/ScanListVeil.swift").contains(".allowsHitTesting(false)"))
-        let shared = try source("Sources/MacUpdater/SharedViews.swift")
+        let shared = try source("Sources/MacUpdater/PackageRow.swift")
         let row = try #require(shared.range(of: "struct PackageRow: View")).lowerBound
         let rowEnd = try #require(shared.range(of: "// MARK: - Rollback badge", range: row..<shared.endIndex)).lowerBound
         #expect(shared[row..<rowEnd].contains(".accessibilityActions {\n            if isEnabled {"),

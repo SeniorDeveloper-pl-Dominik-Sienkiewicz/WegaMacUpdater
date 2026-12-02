@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import WegaHelperKit
 
 public struct DiagnosticEvent: Codable, Equatable, Sendable {
@@ -12,7 +13,7 @@ public struct DiagnosticEvent: Codable, Equatable, Sendable {
     public let output: String?
 }
 
-public final class DiagnosticTraceStore: @unchecked Sendable {
+public final class DiagnosticTraceStore: Sendable {
     public struct Limits: Sendable {
         public let maxFileBytes: Int
         public let maxTotalBytes: Int
@@ -31,13 +32,69 @@ public final class DiagnosticTraceStore: @unchecked Sendable {
     public static let shared = DiagnosticTraceStore(directory: LogStore.defaultDirectory.appendingPathComponent("traces"))
     public let directory: URL
     public let limits: Limits
-    private let lock = NSLock()
-    private var runs: [UUID: RunState] = [:]
-    private var failedWrites = 0
-    private var failedReads = 0
-    private var prunedFiles = 0
 
-    private struct RunState {
+    private struct State: Sendable {
+        let directory: URL
+        let limits: Limits
+        var runs: [UUID: RunState] = [:]
+        var failedWrites = 0
+        var failedReads = 0
+        var prunedFiles = 0
+
+        mutating func appendLocked(
+            runID: UUID, event: String, fields: [String: String], processID: UUID?, output: String?, terminal: Bool = false
+        ) {
+            guard var run = runs[runID], !run.finished else { return }
+            let redactedFields = fields.mapValues { DiagnosticTraceStore.bounded(LogRedaction.redact($0)) }
+            let entry = DiagnosticEvent(
+                schemaVersion: 1, timestamp: Date().ISO8601Format(Date.ISO8601FormatStyle(includingFractionalSeconds: true)),
+                sequence: run.sequence + 1, runID: runID, processID: processID,
+                event: String(event.prefix(128)), fields: redactedFields, output: output.map(LogRedaction.redact)
+            )
+            guard let data = DiagnosticTraceStore.encoded(entry) else { failedWrites += 1; return }
+            let fileBudget = max(2048, limits.maxFileBytes)
+            let ceiling = output != nil ? fileBudget * 3 / 4 : terminal ? fileBudget : fileBudget - 1024
+            if run.bytes + data.count > ceiling {
+                run.omittedOutputBytes += output?.utf8.count ?? 0
+                run.omittedEvents += 1
+                let announce = !run.announcedTruncation
+                run.announcedTruncation = true
+                runs[runID] = run
+                if announce {
+                    appendLocked(runID: runID, event: "trace.truncated", fields: [
+                        "reason": "per_run_byte_limit", "max_file_bytes": String(fileBudget),
+                        "meaning": "later output may be omitted; terminal counters describe the loss",
+                    ], processID: nil, output: nil)
+                }
+                return
+            }
+            do {
+                let manager = FileManager.default
+                try manager.createDirectory(at: directory, withIntermediateDirectories: true,
+                                            attributes: [.posixPermissions: 0o700])
+                try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+                let url = directory.appendingPathComponent("trace-\(runID.uuidString).jsonl")
+                if !manager.fileExists(atPath: url.path) {
+                    guard manager.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
+                        failedWrites += 1
+                        return
+                    }
+                }
+                let file = try FileHandle(forWritingTo: url)
+                defer { try? file.close() }
+                try file.seekToEnd()
+                try file.write(contentsOf: data)
+                if terminal || event == "trace.started" { try file.synchronize() }
+                run.sequence += 1
+                run.bytes += data.count
+                runs[runID] = run
+            } catch {
+                failedWrites += 1
+            }
+        }
+    }
+
+    private struct RunState: Sendable {
         var sequence: UInt64 = 0
         var bytes = 0
         var omittedOutputBytes = 0
@@ -46,46 +103,49 @@ public final class DiagnosticTraceStore: @unchecked Sendable {
         var finished = false
     }
 
-    public var writeFailureCount: Int { lock.withLock { failedWrites } }
+    private let state: Mutex<State>
+
+    public var writeFailureCount: Int { state.withLock { $0.failedWrites } }
 
     public init(directory: URL, limits: Limits = .init()) {
         self.directory = directory
         self.limits = limits
+        self.state = Mutex(State(directory: directory, limits: limits))
     }
 
     public func events(runID: UUID) -> [DiagnosticEvent] {
-        lock.withLock { readLocked(fileURL(runID)).events }
+        state.withLock { state in readLocked(fileURL(runID), state: &state).events }
     }
 
     public func exportFiles() -> [DiagnosticsSnapshot.LogFile] {
-        lock.withLock { exportLocked() }
+        state.withLock { state in exportLocked(state: &state) }
     }
 
     func begin(runID: UUID, fields: [String: String]) {
-        lock.withLock {
-            pruneLocked(reservingFiles: 1)
-            runs[runID] = RunState()
-            appendLocked(runID: runID, event: "trace.started", fields: fields, processID: nil, output: nil)
+        state.withLock { state in
+            pruneLocked(reservingFiles: 1, state: &state)
+            state.runs[runID] = RunState()
+            state.appendLocked(runID: runID, event: "trace.started", fields: fields, processID: nil, output: nil)
         }
     }
 
     func append(runID: UUID, event: String, fields: [String: String], processID: UUID?, output: String?) {
-        lock.withLock {
-            appendLocked(runID: runID, event: event, fields: fields, processID: processID, output: output)
+        state.withLock { state in
+            state.appendLocked(runID: runID, event: event, fields: fields, processID: processID, output: output)
         }
     }
 
     func finish(runID: UUID, elapsedSeconds: Double) {
-        lock.withLock {
-            guard let state = runs[runID], !state.finished else { return }
-            appendLocked(runID: runID, event: "trace.finished", fields: [
+        state.withLock { state in
+            guard let run = state.runs[runID], !run.finished else { return }
+            state.appendLocked(runID: runID, event: "trace.finished", fields: [
                 "elapsed_seconds": String(elapsedSeconds),
-                "omitted_output_bytes": String(state.omittedOutputBytes),
-                "omitted_events": String(state.omittedEvents),
+                "omitted_output_bytes": String(run.omittedOutputBytes),
+                "omitted_events": String(run.omittedEvents),
                 "meaning": "diagnostic scope ended; inspect stage outcomes",
             ], processID: nil, output: nil, terminal: true)
-            runs[runID]?.finished = true
-            pruneLocked()
+            state.runs[runID]?.finished = true
+            pruneLocked(state: &state)
         }
     }
 
@@ -93,64 +153,12 @@ public final class DiagnosticTraceStore: @unchecked Sendable {
         directory.appendingPathComponent("trace-\(id.uuidString).jsonl")
     }
 
-    private func appendLocked(
-        runID: UUID, event: String, fields: [String: String], processID: UUID?, output: String?, terminal: Bool = false
-    ) {
-        guard var state = runs[runID], !state.finished else { return }
-        let redactedFields = fields.mapValues { bounded(LogRedaction.redact($0)) }
-        let entry = DiagnosticEvent(
-            schemaVersion: 1, timestamp: Date().ISO8601Format(Date.ISO8601FormatStyle(includingFractionalSeconds: true)),
-            sequence: state.sequence + 1, runID: runID, processID: processID,
-            event: String(event.prefix(128)), fields: redactedFields, output: output.map(LogRedaction.redact)
-        )
-        guard let data = encoded(entry) else { failedWrites += 1; return }
-        let fileBudget = max(2048, limits.maxFileBytes)
-        let ceiling = output != nil ? fileBudget * 3 / 4 : terminal ? fileBudget : fileBudget - 1024
-        if state.bytes + data.count > ceiling {
-            state.omittedOutputBytes += output?.utf8.count ?? 0
-            state.omittedEvents += 1
-            let announce = !state.announcedTruncation
-            state.announcedTruncation = true
-            runs[runID] = state
-            if announce {
-                appendLocked(runID: runID, event: "trace.truncated", fields: [
-                    "reason": "per_run_byte_limit", "max_file_bytes": String(fileBudget),
-                    "meaning": "later output may be omitted; terminal counters describe the loss",
-                ], processID: nil, output: nil)
-            }
-            return
-        }
-        do {
-            let manager = FileManager.default
-            try manager.createDirectory(at: directory, withIntermediateDirectories: true,
-                                        attributes: [.posixPermissions: 0o700])
-            try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
-            let url = fileURL(runID)
-            if !manager.fileExists(atPath: url.path) {
-                guard manager.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
-                    failedWrites += 1
-                    return
-                }
-            }
-            let file = try FileHandle(forWritingTo: url)
-            defer { try? file.close() }
-            try file.seekToEnd()
-            try file.write(contentsOf: data)
-            if terminal || event == "trace.started" { try file.synchronize() }
-            state.sequence += 1
-            state.bytes += data.count
-            runs[runID] = state
-        } catch {
-            failedWrites += 1
-        }
-    }
-
-    private func bounded(_ value: String) -> String {
+    private static func bounded(_ value: String) -> String {
         guard value.utf8.count > 16_384 else { return value }
         return String(value.prefix(4096)) + " [field truncated]"
     }
 
-    private func encoded(_ event: DiagnosticEvent) -> Data? {
+    private static func encoded(_ event: DiagnosticEvent) -> Data? {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         guard var data = try? encoder.encode(event) else { return nil }
@@ -164,7 +172,7 @@ public final class DiagnosticTraceStore: @unchecked Sendable {
         var unreadable = false
     }
 
-    private func readLocked(_ url: URL) -> ReadResult {
+    private func readLocked(_ url: URL, state: inout State) -> ReadResult {
         guard FileManager.default.fileExists(atPath: url.path) else { return ReadResult() }
         do {
             let data = try Data(contentsOf: url)
@@ -179,7 +187,7 @@ public final class DiagnosticTraceStore: @unchecked Sendable {
             }
             return result
         } catch {
-            failedReads += 1
+            state.failedReads += 1
             return ReadResult(unreadable: true)
         }
     }
@@ -190,7 +198,7 @@ public final class DiagnosticTraceStore: @unchecked Sendable {
         let modified: Date
     }
 
-    private func filesLocked() -> [TraceFile] {
+    private func filesLocked(state: inout State) -> [TraceFile] {
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
         do {
             let urls = try FileManager.default.contentsOfDirectory(
@@ -202,39 +210,39 @@ public final class DiagnosticTraceStore: @unchecked Sendable {
                 return TraceFile(url: $0, bytes: values.fileSize ?? 0, modified: values.contentModificationDate ?? .distantPast)
             }.sorted { $0.modified < $1.modified }
         } catch {
-            failedReads += 1
+            state.failedReads += 1
             return []
         }
     }
 
-    private func pruneLocked(reservingFiles: Int = 0) {
-        let files = filesLocked()
+    private func pruneLocked(reservingFiles: Int = 0, state: inout State) {
+        let files = filesLocked(state: &state)
         var total = files.reduce(0) { $0 + $1.bytes }
         var count = files.count + reservingFiles
         let cutoff = Date().addingTimeInterval(-Double(max(1, limits.retentionDays)) * 86_400)
         for file in files {
             let id = UUID(uuidString: file.url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "trace-", with: ""))
-            if let id, let state = runs[id], !state.finished { continue }
+            if let id, let run = state.runs[id], !run.finished { continue }
             guard file.modified < cutoff || count > max(1, limits.maxFiles) || total > limits.maxTotalBytes else { continue }
             do {
                 try FileManager.default.removeItem(at: file.url)
                 total -= file.bytes
                 count -= 1
-                prunedFiles += 1
-                if let id { runs.removeValue(forKey: id) }
+                state.prunedFiles += 1
+                if let id { state.runs.removeValue(forKey: id) }
             } catch {
-                failedWrites += 1
+                state.failedWrites += 1
             }
         }
     }
 
-    private func exportLocked() -> [DiagnosticsSnapshot.LogFile] {
-        pruneLocked()
+    private func exportLocked(state: inout State) -> [DiagnosticsSnapshot.LogFile] {
+        pruneLocked(state: &state)
         var logs: [DiagnosticsSnapshot.LogFile] = []
         var traces: [[String: Any]] = []
         let userNames = LogRedaction.currentUserNames()
-        for file in filesLocked() {
-            let read = readLocked(file.url)
+        for file in filesLocked(state: &state) {
+            let read = readLocked(file.url, state: &state)
             var data = Data()
             for event in read.events {
                 let redacted = DiagnosticEvent(
@@ -243,14 +251,14 @@ public final class DiagnosticTraceStore: @unchecked Sendable {
                     fields: event.fields.mapValues { LogRedaction.redactForExport($0, userNames: userNames) },
                     output: event.output.map { LogRedaction.redactForExport($0, userNames: userNames) }
                 )
-                if let line = encoded(redacted) { data.append(line) }
+                if let line = Self.encoded(redacted) { data.append(line) }
             }
             logs.append(.init(name: file.url.lastPathComponent, contents: String(decoding: data, as: UTF8.self)))
             let finished = read.events.last?.event == "trace.finished"
             let id = read.events.first?.runID
             traces.append([
                 "file": file.url.lastPathComponent, "run_id": id?.uuidString ?? "unknown",
-                "state": finished ? "finished" : id.flatMap { runs[$0] }.map { !$0.finished } == true ? "active" : "unfinished",
+                "state": finished ? "finished" : id.flatMap { state.runs[$0] }.map { !$0.finished } == true ? "active" : "unfinished",
                 "cause": "unknown", "records": read.events.count, "invalid_records": read.invalidRecords,
                 "unreadable": read.unreadable,
                 "output_truncated": read.events.contains { $0.event == "trace.truncated" || $0.event == "process.output_truncated" },
@@ -258,7 +266,7 @@ public final class DiagnosticTraceStore: @unchecked Sendable {
         }
         let manifest: [String: Any] = [
             "schema_version": 1, "traces": traces,
-            "write_failures": failedWrites, "read_failures": failedReads, "pruned_files_this_session": prunedFiles,
+            "write_failures": state.failedWrites, "read_failures": state.failedReads, "pruned_files_this_session": state.prunedFiles,
             "retention_days": limits.retentionDays, "max_files": limits.maxFiles,
             "max_file_bytes": limits.maxFileBytes, "max_total_bytes": limits.maxTotalBytes,
             "redaction": "credentials and paths before storage; user names also removed for export",

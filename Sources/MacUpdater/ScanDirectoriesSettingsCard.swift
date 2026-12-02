@@ -3,7 +3,7 @@ import MacUpdaterCore
 import SwiftUI
 
 struct ScanDirectoriesSettingsCard: View {
-    @StateObject private var model = ScanDirectoriesSettingsModel()
+    @State private var model = ScanDirectoriesSettingsModel()
 
     private var depthBinding: Binding<Int> {
         Binding(get: { model.recursionDepth }, set: { model.setRecursionDepth($0) })

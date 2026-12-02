@@ -8,7 +8,7 @@ import SwiftUI
 /// so the background mode (schedule, badge, notifications, silent updates) keeps working
 /// after a restart of the Mac instead of dying at the first reboot.
 struct LaunchAtLoginSettingsCard: View {
-    @StateObject private var controller = LaunchAtLoginController()
+    @State private var controller = LaunchAtLoginController()
     @State private var isWorking = false
 
     var body: some View {

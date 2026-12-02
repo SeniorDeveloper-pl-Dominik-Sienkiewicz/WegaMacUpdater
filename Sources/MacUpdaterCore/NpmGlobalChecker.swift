@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import WegaHelperKit
 
 public struct NpmGlobalPackage: Equatable, Sendable {
@@ -102,8 +103,7 @@ public final class NpmLocator: @unchecked Sendable {
     private let fileManager: FileManager
     private let extraCandidates: [URL]
     private let runner: ProcessRunning
-    private let cacheLock = NSLock()
-    private var cachedURL: URL?
+    private let cachedURL = Mutex<URL?>(nil)
 
     public init(
         fileManager: FileManager = .default,
@@ -135,22 +135,16 @@ public final class NpmLocator: @unchecked Sendable {
     }
 
     private func validatedCachedURL() -> URL? {
-        cacheLock.lock()
-        let cached = cachedURL
-        cacheLock.unlock()
+        let cached = cachedURL.withLock { $0 }
         guard let cached else { return nil }
         if fileManager.isExecutableFile(atPath: cached.path) { return cached }
-        cacheLock.lock()
-        cachedURL = nil
-        cacheLock.unlock()
+        cachedURL.withLock { $0 = nil }
         return nil
     }
 
     private func cache(_ url: URL?) {
         guard let url else { return }
-        cacheLock.lock()
-        cachedURL = url
-        cacheLock.unlock()
+        cachedURL.withLock { $0 = url }
     }
 
     private func resolveUncached() async -> URL? {

@@ -10,7 +10,7 @@ import MacUpdaterCore
 /// without a sensor, leaves the page at its top.
 struct SettingsPage<Content: View>: View {
     let tab: SettingsTab
-    @ObservedObject var route: SettingsRoute
+    var route: SettingsRoute
     let content: Content
 
     init(tab: SettingsTab, route: SettingsRoute, @ViewBuilder content: () -> Content) {

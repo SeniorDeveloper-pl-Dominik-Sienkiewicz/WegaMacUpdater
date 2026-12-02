@@ -7,7 +7,7 @@ import MacUpdaterCore
 struct WegaMacUpdaterApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppViewModel()
-    @StateObject private var localization = LocalizationManager.shared
+    @State private var localization = LocalizationManager.shared
     @StateObject private var policies = UpdatePolicyStore.shared
     @StateObject private var menuBar = MenuBarAgent.shared
     /// UX-10 — bus for menu commands that must reach a not-yet-mounted view (⌘F and ⇧⌘F → a
@@ -39,7 +39,7 @@ struct WegaMacUpdaterApp: App {
         WindowGroup(id: "main") {
             ContentView(showInspector: $showInspector)
                 .environmentObject(model)
-                .environmentObject(localization)
+                .environment(localization)
                 .environmentObject(policies)
                 .environmentObject(scan)
                 .environmentObject(inventory)
@@ -54,7 +54,7 @@ struct WegaMacUpdaterApp: App {
                     if await scan.runLayoutRegressionScenarioIfRequested() { return }
 #endif
                 }
-                .onReceive(HelperLeftoverRegistrationCleanup.shared.$removedRegistration) { removed in
+                .onChange(of: HelperLeftoverRegistrationCleanup.shared.removedRegistration) { _, removed in
                     if removed, HelperLeftoverRegistrationCleanup.shared.consumeNotice() { HelperLeftoverRegistrationCleanup.showBanner(on: scan) }
                 }
         }
@@ -70,7 +70,7 @@ struct WegaMacUpdaterApp: App {
         Settings {
             SettingsView()
                 .environmentObject(model)
-                .environmentObject(localization)
+                .environment(localization)
                 .environmentObject(policies)
                 .id(localization.language)
         }
@@ -81,7 +81,7 @@ struct WegaMacUpdaterApp: App {
 
         MenuBarExtra {
             MenuBarContent(agent: menuBar)
-                .environmentObject(localization)
+                .environment(localization)
         } label: {
             MenuBarLabel(status: MenuBarStatusPresentation(
                 count: menuBar.updateCount, isChecking: menuBar.isChecking, failed: menuBar.lastCheckFailed,

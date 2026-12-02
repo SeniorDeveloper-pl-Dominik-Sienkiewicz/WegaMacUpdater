@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import WegaSudoPolicy
 @testable import MacUpdaterCore
 import Testing
 

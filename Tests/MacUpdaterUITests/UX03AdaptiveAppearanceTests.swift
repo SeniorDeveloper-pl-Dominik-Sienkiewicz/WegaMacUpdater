@@ -138,7 +138,7 @@ struct SemanticTypographyTests {
     /// went around the alias with `.caption.monospaced()`.
     @Test("The update row, the inspector and the undo list take every font from the alias")
     func theUpdateScreensTextGoesThroughTheAlias() throws {
-        let shared = try UX03Sources.text(ofFileNamed: "SharedViews.swift")
+        let shared = try UX03Sources.text(ofFileNamed: "PackageRow.swift")
         let row = try #require(shared.range(of: "struct PackageRow: View")).lowerBound
         let rowEnd = try #require(shared.range(of: "// MARK: - Rollback badge")).lowerBound
         let views: [(String, Substring)] = [

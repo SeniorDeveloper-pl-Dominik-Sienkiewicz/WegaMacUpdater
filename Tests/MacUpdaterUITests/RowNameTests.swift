@@ -13,7 +13,7 @@ struct RowNameTests {
         let body = support[section...].prefix(4000)
         #expect(body.contains("CaskDisplayName.name(token: item.name, appPath: iconPaths[item.name])"))
         #expect(body.contains("token:          item.kind == .cask ? item.name : nil"))
-        let shared = try source("Sources/MacUpdater/SharedViews.swift")
+        let shared = try source("Sources/MacUpdater/PackageRow.swift")
         let row = try #require(shared.range(of: "private var identity: some View")).upperBound
         #expect(shared[row...].prefix(700).contains("\"\\(token) · \\($0)\""))
     }

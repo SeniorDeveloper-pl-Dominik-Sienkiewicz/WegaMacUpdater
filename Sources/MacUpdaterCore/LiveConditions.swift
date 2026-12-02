@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import Synchronization
 #if canImport(IOKit)
 import IOKit.ps
 #endif
@@ -17,9 +18,14 @@ public enum LiveConditions {
     public static func network(timeout: TimeInterval = 1.5) async -> NetworkCondition {
         final class Box: @unchecked Sendable {
             let monitor = NWPathMonitor()
-            private let lock = NSLock()
-            private var done = false
-            func claim() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
+            private let done = Mutex(false)
+            func claim() -> Bool {
+                done.withLock { done in
+                    if done { return false }
+                    done = true
+                    return true
+                }
+            }
         }
         let box = Box()
         return await withCheckedContinuation { (continuation: CheckedContinuation<NetworkCondition, Never>) in

@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import WegaTestSupport
 @testable import MacUpdaterCore
 
 /// Guards the runtime localization system: every Polish base string passed to `tr(...)`
@@ -225,11 +226,7 @@ struct LocalizationCompletenessTests {
     }
 
     private func packageRoot(file: String = #filePath) -> URL {
-        // <root>/Tests/MacUpdaterTests/<thisFile>.swift → up 3 = <root>
-        URL(fileURLWithPath: file)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        PackageSourceLocator.packageRoot(from: file)
     }
 
     /// Unescape a Swift string literal body so it matches the real dictionary key,
@@ -308,5 +305,53 @@ struct LocalizationCompletenessTests {
             !used.contains("Reload"),
             #"UX-11a: no UI string may use the English base key "Reload"; use the Polish "Odśwież"."#
         )
+    }
+
+    @Test func noSectionRepeatsAKeyOfAnyOtherSection() {
+        var seenIn: [String: String] = [:]
+        var duplicates: [String] = []
+        for section in Translations.sections {
+            for key in section.entries.keys {
+                if let firstSection = seenIn[key] {
+                    duplicates.append("\(firstSection) & \(section.name): \(key)")
+                } else {
+                    seenIn[key] = section.name
+                }
+            }
+        }
+        let report = "Duplicate keys across Translations.sections:\n"
+            + duplicates.sorted().joined(separator: "\n")
+        #expect(duplicates.isEmpty, "\(report)")
+    }
+
+    @Test func noTranslationHasEmptyKeyOrValue() {
+        let emptyKeys = Translations.en.keys.filter { $0.isEmpty }
+        let emptyValues = Translations.en.filter { $0.value.isEmpty }.map(\.key).sorted()
+        #expect(emptyKeys.isEmpty)
+        #expect(emptyValues.isEmpty, "Empty English translations for: \(emptyValues)")
+    }
+
+    @Test func everyTranslationPreservesFormatSpecifiers() throws {
+        let regex = try NSRegularExpression(pattern: #"%%|%(?:[0-9]+\$)?(?:ll|l)?(?:\.[0-9]+)?[@duf]"#)
+        func specifiers(in text: String) -> [String] {
+            let range = NSRange(text.startIndex..., in: text)
+            return regex.matches(in: text, range: range).compactMap { match in
+                guard let r = Range(match.range, in: text) else { return nil }
+                let token = String(text[r])
+                return token == "%%" ? nil : token
+            }
+        }
+
+        var mismatches: [String] = []
+        for (pl, en) in Translations.en {
+            let plSpecs = specifiers(in: pl)
+            let enSpecs = specifiers(in: en)
+            if plSpecs != enSpecs {
+                mismatches.append("PL \(plSpecs) vs EN \(enSpecs): \(pl)")
+            }
+        }
+        let report = "Format specifier mismatches:\n"
+            + mismatches.sorted().joined(separator: "\n")
+        #expect(mismatches.isEmpty, "\(report)")
     }
 }

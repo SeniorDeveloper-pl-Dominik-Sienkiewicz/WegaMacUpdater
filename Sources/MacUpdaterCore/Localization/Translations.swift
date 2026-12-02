@@ -9,34 +9,50 @@ import Foundation
 /// Format strings (used via `trf`) keep their `%@` / `%d` placeholders in both
 /// languages so argument order is preserved.
 public enum Translations {
-    /// Composed from additive sections (`type_body_length`); keys never overlap.
-    public static let en: [String: String] = base.merging(operations) { first, _ in first }
-        .merging(vendorCompletion) { first, _ in first }
-        .merging(rollbackScope) { first, _ in first }
-        .merging(DockerRestartTranslations.english) { first, _ in first }
-        .merging(dockerShutdown) { first, _ in first }
-        .merging(dockerDesktop) { first, _ in first }
-        .merging(unconfirmedCaskAssociation) { first, _ in first }
-        .merging(serviceVendors) { first, _ in first }
-        .merging(cleanup.merging(cleanupHygiene) { first, _ in first }) { first, _ in first }
-        .merging(cleanupFileReview) { first, _ in first }
-        .merging(inventoryGrowth) { first, _ in first }
-        .merging(cleanupSpaceRecheck) { first, _ in first }
-        .merging(largeUnusedApps) { first, _ in first }
-        .merging(simulatorRuntimes) { first, _ in first }
-        .merging(MicrosoftAutoUpdateTranslations.english) { first, _ in first }
-        .merging(uninstallTexts) { first, _ in first }
-        .merging(updatesActionBar.merging(uxReview) { first, _ in first }) { first, _ in first }
-        .merging(uxReviewNext) { first, _ in first }
-        .merging(uninstallFileResults) { first, _ in first }
-        .merging(runSummary) { first, _ in first }
-        .merging(scanListVeil) { first, _ in first }
-        .merging(uxReviewRest) { first, _ in first }
-        .merging(uxNextBatch) { first, _ in first }
-        .merging(touchIDDisable) { first, _ in first }
-        .merging(helperBundle) { first, _ in first }
-        .merging(uxFollowup) { first, _ in first }
-        .merging(sudoPromptGate) { first, _ in first }
+    /// Canonical ordered list of all translation sections (`type_body_length`); keys never overlap.
+    static let sections: [(name: String, entries: [String: String])] = [
+        ("base", base),
+        ("operations", operations),
+        ("vendorCompletion", vendorCompletion),
+        ("rollbackScope", rollbackScope),
+        ("DockerRestartTranslations", DockerRestartTranslations.english),
+        ("dockerShutdown", dockerShutdown),
+        ("dockerDesktop", dockerDesktop),
+        ("unconfirmedCaskAssociation", unconfirmedCaskAssociation),
+        ("serviceVendors", serviceVendors),
+        ("cleanup", cleanup),
+        ("cleanupHygiene", cleanupHygiene),
+        ("cleanupFileReview", cleanupFileReview),
+        ("inventoryGrowth", inventoryGrowth),
+        ("cleanupSpaceRecheck", cleanupSpaceRecheck),
+        ("largeUnusedApps", largeUnusedApps),
+        ("simulatorRuntimes", simulatorRuntimes),
+        ("MicrosoftAutoUpdateTranslations", MicrosoftAutoUpdateTranslations.english),
+        ("uninstallTexts", uninstallTexts),
+        ("updatesActionBar", updatesActionBar),
+        ("uxReview", uxReview),
+        ("uxReviewNext", uxReviewNext),
+        ("uninstallFileResults", uninstallFileResults),
+        ("runSummary", runSummary),
+        ("scanListVeil", scanListVeil),
+        ("uxReviewRest", uxReviewRest),
+        ("uxNextBatch", uxNextBatch),
+        ("touchIDDisable", touchIDDisable),
+        ("helperBundle", helperBundle),
+        ("uxFollowup", uxFollowup),
+        ("sudoPromptGate", sudoPromptGate),
+    ]
+
+    public static let en: [String: String] = {
+        var merged: [String: String] = [:]
+        merged.reserveCapacity(sections.reduce(0) { $0 + $1.entries.count })
+        for section in sections {
+            for (key, value) in section.entries where merged[key] == nil {
+                merged[key] = value
+            }
+        }
+        return merged
+    }()
 }
 
 extension Translations {

@@ -99,7 +99,7 @@ struct ArchitectureReviewRegressionTests {
 
         // Every scan site that loads the cask catalog before walking the app directories.
         let scanSites = [
-            "Sources/MacUpdaterCore/ManualUpdateScanner.swift",
+            "Sources/MacUpdaterCore/Updates/ManualUpdateScanner.swift",
             "Sources/MacUpdater/InventoryStore.swift",
             "Sources/MacUpdater/MigrationStore.swift"
         ]
@@ -117,7 +117,7 @@ struct ArchitectureReviewRegressionTests {
 
         // The shared prologue is the one place the cache path becomes a catalog client.
         let prologue = executableSource(
-            try source("Sources/MacUpdaterCore/CaskDatabaseClient.swift", root: root)
+            try source("Sources/MacUpdaterCore/Homebrew/CaskDatabaseClient.swift", root: root)
         )
         #expect(
             prologue.contains("AppScanDirectories.caskDatabaseCacheURL"),
@@ -294,7 +294,7 @@ struct ArchitectureReviewRegressionTests {
         let root = packageRoot()
 
         let environment = executableSource(
-            try source("Sources/MacUpdaterCore/HomebrewEnvironment.swift", root: root)
+            try source("Sources/MacUpdaterCore/Homebrew/HomebrewEnvironment.swift", root: root)
         )
         #expect(
             environment.contains("cachedEnvironment"),
@@ -405,7 +405,7 @@ struct ArchitectureReviewRegressionTests {
     /// so a later edit cannot quietly turn a privacy read into a modification.
     @Test func cleanupTCCReaderIsReadOnly() throws {
         let root = packageRoot()
-        let code = executableSource(try source("Sources/MacUpdaterCore/CleanupTCCDatabase.swift", root: root))
+        let code = executableSource(try source("Sources/MacUpdaterCore/Cleanup/CleanupTCCDatabase.swift", root: root))
         let range = NSRange(code.startIndex..., in: code)
         #expect(code.contains("SQLITE_OPEN_READONLY"))
         let forbiddenNames = [

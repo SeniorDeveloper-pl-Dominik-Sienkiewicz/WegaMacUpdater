@@ -31,13 +31,8 @@ trap 'rm -rf "$SANDBOX"' EXIT
 # bo testy bywają uruchamiane na gałęzi z niezacommitowaną pracą.
 REPO_STATE_BEFORE="$(git -C "$ROOT" status --porcelain)"
 
-failures=0
-record_pass() { printf '  ✓ %s\n' "$1"; }
-record_fail() {
-    printf '  ✗ %s\n' "$1" >&2
-    printf '      %s\n' "$2" >&2
-    failures=$((failures + 1))
-}
+# shellcheck source=scripts/lib/guard-helpers.sh
+source "$ROOT/scripts/lib/guard-helpers.sh"
 
 # make_repo <nazwa> — repozytorium z gałęzią main, jednym commitem i kopią merge.sh.
 # Zwraca ścieżkę przez echo. Tożsamość ustawiana lokalnie, żeby test nie zależał od

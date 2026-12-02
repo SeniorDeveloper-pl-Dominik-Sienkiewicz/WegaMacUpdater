@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import Synchronization
 
 /// Where a child process reads its standard input from.
 public enum ProcessStandardInput: Equatable, Sendable {
@@ -610,20 +611,15 @@ public final class ProcessRunner: ProcessRunning, Sendable {
 /// Tracks when a process last produced output, so the inactivity timeout measures silence
 /// rather than total runtime (REL-12). Monotonic (`DispatchTime`) so a clock adjustment —
 /// or the machine sleeping mid-download — cannot make a healthy process look hung.
-private final class OutputActivity: @unchecked Sendable {
-    private let lock = NSLock()
-    private var lastOutput = DispatchTime.now()
+private final class OutputActivity: Sendable {
+    private let lastOutput = Mutex(DispatchTime.now())
 
     func touch() {
-        lock.lock()
-        lastOutput = DispatchTime.now()
-        lock.unlock()
+        lastOutput.withLock { $0 = DispatchTime.now() }
     }
 
     func secondsSinceLastOutput() -> TimeInterval {
-        lock.lock()
-        let last = lastOutput
-        lock.unlock()
+        let last = lastOutput.withLock { $0 }
         let elapsed = DispatchTime.now().uptimeNanoseconds &- last.uptimeNanoseconds
         return TimeInterval(elapsed) / 1_000_000_000
     }
@@ -639,34 +635,33 @@ private struct UncheckedSendableBox<Value>: @unchecked Sendable {
 /// One-shot async signal: `wait()` suspends on a checked continuation that `signal()`
 /// resumes exactly once, whichever happens first. Used to await a process's
 /// `terminationHandler` without parking a pool thread.
-private final class TerminationSignal: @unchecked Sendable {
-    private let lock = NSLock()
-    private var hasFired = false
-    private var continuation: CheckedContinuation<Void, Never>?
+private final class TerminationSignal: Sendable {
+    private struct State: Sendable {
+        var hasFired = false
+        var continuation: CheckedContinuation<Void, Never>?
+    }
+
+    private let state = Mutex(State())
 
     func signal() {
-        lock.lock()
-        if hasFired {
-            lock.unlock()
-            return
+        let pending = state.withLock { state -> CheckedContinuation<Void, Never>? in
+            guard !state.hasFired else { return nil }
+            state.hasFired = true
+            let pending = state.continuation
+            state.continuation = nil
+            return pending
         }
-        hasFired = true
-        let pending = continuation
-        continuation = nil
-        lock.unlock()
         pending?.resume()
     }
 
     func wait() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            lock.lock()
-            if hasFired {
-                lock.unlock()
-                continuation.resume()
-            } else {
-                self.continuation = continuation
-                lock.unlock()
+            let resumeNow = state.withLock { state -> Bool in
+                if state.hasFired { return true }
+                state.continuation = continuation
+                return false
             }
+            if resumeNow { continuation.resume() }
         }
     }
 }
@@ -681,34 +676,33 @@ private enum DrainOutcome: Sendable {
 /// Decides a bounded drain (M5): end-of-output, expiry or cancellation, whichever reports first.
 /// `wait()` suspends on a checked continuation that the first `finish(_:)` resumes; later calls
 /// find the race decided and do nothing, so the continuation is resumed exactly once.
-private final class DrainRace: @unchecked Sendable {
-    private let lock = NSLock()
-    private var decided: DrainOutcome?
-    private var continuation: CheckedContinuation<DrainOutcome, Never>?
+private final class DrainRace: Sendable {
+    private struct State: Sendable {
+        var decided: DrainOutcome?
+        var continuation: CheckedContinuation<DrainOutcome, Never>?
+    }
+
+    private let state = Mutex(State())
 
     func finish(_ outcome: DrainOutcome) {
-        lock.lock()
-        guard decided == nil else {
-            lock.unlock()
-            return
+        let pending = state.withLock { state -> CheckedContinuation<DrainOutcome, Never>? in
+            guard state.decided == nil else { return nil }
+            state.decided = outcome
+            let pending = state.continuation
+            state.continuation = nil
+            return pending
         }
-        decided = outcome
-        let pending = continuation
-        continuation = nil
-        lock.unlock()
         pending?.resume(returning: outcome)
     }
 
     func wait() async -> DrainOutcome {
         await withCheckedContinuation { (continuation: CheckedContinuation<DrainOutcome, Never>) in
-            lock.lock()
-            if let decided {
-                lock.unlock()
-                continuation.resume(returning: decided)
-            } else {
-                self.continuation = continuation
-                lock.unlock()
+            let decidedNow = state.withLock { state -> DrainOutcome? in
+                if let decided = state.decided { return decided }
+                state.continuation = continuation
+                return nil
             }
+            if let decidedNow { continuation.resume(returning: decidedNow) }
         }
     }
 }
@@ -717,21 +711,18 @@ private final class DrainRace: @unchecked Sendable {
 /// inside `record(_:)`, under the lock `stop()` takes, so once `stop()` returns no chunk can
 /// reach a buffer, the diagnostics or `onOutput` any more; the handler goes on reading and
 /// discarding until end-of-output.
-private final class OutputRecording: @unchecked Sendable {
-    private let lock = NSLock()
-    private var isStopped = false
+private final class OutputRecording: Sendable {
+    private let isStopped = Mutex(false)
 
     func record(_ body: () -> Void) {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !isStopped else { return }
-        body()
+        isStopped.withLock { stopped in
+            guard !stopped else { return }
+            body()
+        }
     }
 
     func stop() {
-        lock.lock()
-        isStopped = true
-        lock.unlock()
+        isStopped.withLock { $0 = true }
     }
 }
 
@@ -776,10 +767,9 @@ actor ProcessLimiter {
 /// A fixed-capacity capture buffer that keeps the most recent `capacity` bytes. Appends
 /// are amortised O(1): the backing store is trimmed only after it grows past twice the
 /// capacity, so the live footprint never exceeds `2 * capacity`.
-private final class RollingBuffer: @unchecked Sendable {
-    private let lock = NSLock()
+private final class RollingBuffer: Sendable {
+    private let storage = Mutex(Data())
     private let capacity: Int
-    private var storage = Data()
 
     init(capacity: Int) {
         self.capacity = max(0, capacity)
@@ -787,18 +777,18 @@ private final class RollingBuffer: @unchecked Sendable {
 
     func append(_ data: Data) {
         guard !data.isEmpty, capacity > 0 else { return }
-        lock.lock()
-        storage.append(data)
-        if storage.count > capacity * 2 {
-            storage.removeFirst(storage.count - capacity)
+        storage.withLock { storage in
+            storage.append(data)
+            if storage.count > capacity * 2 {
+                storage.removeFirst(storage.count - capacity)
+            }
         }
-        lock.unlock()
     }
 
     func string() -> String {
-        lock.lock()
-        defer { lock.unlock() }
-        let tail = storage.count > capacity ? storage.suffix(capacity) : storage[...]
-        return String(decoding: tail, as: UTF8.self)
+        storage.withLock { storage in
+            let tail = storage.count > capacity ? storage.suffix(capacity) : storage[...]
+            return String(decoding: tail, as: UTF8.self)
+        }
     }
 }

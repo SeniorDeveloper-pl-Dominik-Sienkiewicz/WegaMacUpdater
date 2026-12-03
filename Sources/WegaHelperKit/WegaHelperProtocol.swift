@@ -100,7 +100,8 @@ public enum WegaHelper {
     /// arguments, reply or semantics bumps `version` and raises THAT verb's minimum to it.
     /// A changed reply shape gets a new selector, so a helper that predates it fails instead of
     /// decoding the reply as another shape. A change that makes older helpers unsafe for every verb
-    /// raises every minimum.
+    /// raises every minimum. A stricter refusal of input the verb's contract already excludes, sent
+    /// through the existing error reply, is hardening and does not bump `version`.
     ///
     /// Protocol 9 (Z14) is such a change: a helper from 9 on serves no one when its own bundle fails
     /// `HelperBundleGate`, and an older one cannot tell, so every verb that acts needs 9. The status

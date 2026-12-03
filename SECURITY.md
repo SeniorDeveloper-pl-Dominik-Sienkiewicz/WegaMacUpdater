@@ -86,8 +86,12 @@ Security-relevant areas most worth a look include:
   snapshot → canary → auto-rollback chain that guards cask upgrades.
 - **Self-update identity** — package publisher, product identifier, promised version and
   signed app payload are checked before installation; the payload needs a Developer ID
-  signature that holds in every architecture and in its nested code. The helper repeats verification on
-  its private staged copy; success and recovery require the expected signed app on disk.
+  signature that holds in every architecture and in its nested code. The helper copies the package
+  from a descriptor opened without following links into a private folder that only root can open,
+  refusing symbolic links, hard links, non-regular files, files not owned by the caller and files
+  over 512 MiB. It repeats verification on that copy; success and recovery require the expected
+  signed app on disk. Helpers installed before this release keep copying by path until they are
+  reinstalled.
 - **Update/action execution** — anywhere Wega decides *what* to run against Homebrew,
   `mas`, npm, or an app's own updater.
 

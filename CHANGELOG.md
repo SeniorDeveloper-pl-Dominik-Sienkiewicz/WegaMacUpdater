@@ -14,6 +14,9 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ## [Unreleased]
 
+### Security
+- **Self-updates install only a private copy of the package:** The helper copies the downloaded package without following links, and it refuses links, hard links, files that are not regular files, files owned by another user and files over 512 MiB. The copy it installs cannot be swapped through a link. Each download also goes to its own private folder instead of a fixed path in the temporary folder. Helpers installed before this release keep copying by path until they are reinstalled.
+
 ## [0.10.2] — 2026-12-03
 
 ### Added

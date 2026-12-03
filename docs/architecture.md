@@ -122,11 +122,23 @@ expands the flat component package without running its scripts. It requires the 
 package identifier, version and root install location, then verifies the payload app's
 bundle identifier, signature and version. The signature check demands a Developer ID
 signature and also hashes every architecture and the nested code (the helper, askpass and
-sudo shim), which the default `SecStaticCode` check skips. The helper repeats this on its root-owned staged
-copy. After installer exit 0, both helper and client check the signed app at
+sudo shim), which the default `SecStaticCode` check skips. The helper copies the package from a
+descriptor opened without following links into a new `0700` slot that only root can open. It
+refuses symbolic links, hard links, non-regular files, files not owned by the calling user and
+files over 512 MiB, and it repeats verification on that copy, whose identity is taken from the
+copy's own descriptor. The slot is root-only, so the caller cannot replace the verified bytes before
+installation. After installer exit 0, both helper and client check the signed app at
 `/Applications/WegaMacUpdater.app`; recovery also checks that app before reporting success.
 A terminal failure clears the operation block without claiming that the update succeeded.
 Older helpers fail the version handshake and must be updated and re-registered. The check is per verb: since protocol 9 every acting verb needs a helper that refuses to serve from an unsafe bundle, so a running v5 or v6 helper (what released Wega ships: v5 up to 0.6.0, v6 since) or v7/v8 one reports an outdated helper for rollback, self-update, Trash and Touch ID until the Mac restarts or the helper is re-registered (v5, v6 and v7 have no idle exit). Settling a pending installation handshakes only for `packageInstallationStatus` (minimum 6), so an older helper can still report an installation it ran.
+
+The app downloads each self-update into its own `0700` `wega-selfupdate-<UUID>` folder under the
+temporary directory, so the package no longer sits at a fixed, predictable path there. It removes
+that folder after a failed verification, after the helper installs the package, and after a
+helper-failure fallback that opened nothing. It keeps the folder when the package goes to
+Installer.app, after an uncertain installation and after a cancelled write, because a reader may
+still need it. Helpers installed before this release keep copying by path until they are
+reinstalled; the protocol version stays 9, so the app cannot tell them apart.
 
 Manual scan deduplication uses `InstallationIdentity`, matching inventory and policy keys.
 Direct `.app` casks use `CaskAppPathResolver`; installer apps use `PackageCaskAttribution`

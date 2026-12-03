@@ -741,12 +741,16 @@ fi
 # i hook git-guard: bez usuniętych trybów i bez pushu w innej formie niż
 # `git push --atomic origin main vX.Y.Z` (hook wpuszcza tylko tę, bez łańcucha i bez -C).
 #
-# Wypisuje linie spoza bloków ```text, w których po `git` pada `push`, a które nie są
-# dokładnie tym pushem: w bloku kodu cała linia, w prozie każdy fragment w backtickach.
-# Bloki ```text to polecenia pokazywane właścicielowi do uruchomienia, nie przez skill.
+# Wypisuje linie spoza bloków ```text, w których `push` jest poleceniem gita (także po
+# opcjach gita, np. `-C <ścieżka>`), a które nie są dokładnie tym pushem: w bloku kodu
+# cała linia, w prozie każdy fragment w backtickach. Bloki ```text to polecenia
+# pokazywane właścicielowi do uruchomienia, nie przez skill.
 stray_pushes() {
     awk '
-        BEGIN { exact = "git push --atomic origin main vX.Y.Z"; open = 0 }
+        BEGIN {
+            exact = "git push --atomic origin main vX.Y.Z"; open = 0
+            push_cmd = "(^|[^[:alnum:]_-])git([[:space:]]+-[^[:space:]`]+([[:space:]]+[^-[:space:]`][^[:space:]`]*)?)*[[:space:]]+push([^[:alnum:]_-]|$)"
+        }
         match($0, /^[[:space:]]*```+/) {
             run = substr($0, RSTART, RLENGTH); sub(/^[[:space:]]*/, "", run)
             rest = substr($0, RSTART + RLENGTH)
@@ -757,16 +761,42 @@ stray_pushes() {
         open {
             line = $0
             gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
-            if (line ~ /(^|[^[:alnum:]_-])git[[:space:]].*push/ && line != exact) print NR ": " $0
+            if (line ~ push_cmd && line != exact) print NR ": " $0
             next
         }
         {
             line = $0
             gsub("`" exact "`", "", line)
-            if (line ~ /(^|[^[:alnum:]_-])git[[:space:]][^`]*push/) print NR ": " $0
+            if (line ~ push_cmd) print NR ": " $0
         }
     ' "$1"
 }
+
+# Odczyt adresu pushu (`git remote get-url --push`, `remote.origin.pushurl`) to nie push:
+# hook go wpuszcza, a preflight skilla go potrzebuje. Push po `-C` albo w łańcuchu już tak.
+printf 'push detector flags only the git push command\n'
+detector_fixture="$SANDBOX/stray-pushes.md"
+cat > "$detector_fixture" <<'MARKDOWN'
+```bash
+git remote get-url --all origin; git remote get-url --push --all origin
+git config --get-all remote.origin.pushurl
+git push --atomic origin main vX.Y.Z
+git push origin main
+git status; git push origin main
+git -C /repo push origin main
+```
+Prose: `git remote get-url --push --all origin` and `git push --atomic origin main vX.Y.Z`.
+Prose: `git push origin main`.
+```text
+git push origin main
+```
+MARKDOWN
+flagged="$(stray_pushes "$detector_fixture" | cut -d: -f1 | tr '\n' ' ')"
+if [ "$flagged" = "5 6 7 10 " ]; then
+    record_pass "flags pushes, not reads of the push URL"
+else
+    record_fail "detector flagged lines '${flagged}', expected '5 6 7 10 '"
+fi
 
 printf 'skill calls what the script and hook accept\n'
 skill="$ROOT/.claude/skills/release/SKILL.md"

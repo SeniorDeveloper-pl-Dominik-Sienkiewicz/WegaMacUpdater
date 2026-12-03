@@ -133,7 +133,36 @@ struct QA03CIReleaseParityTests {
         #expect(reusable.contains("test-verify-bundle-guard.sh"))
     }
 
+    // MARK: - Contributor docs name the pinned toolchain
+
+    @Test func contributorDocsNameThePinnedXcodeAndRunner() throws {
+        let reusable = try contents(of: ".github/workflows/build.yml")
+        let pinnedXcode = try #require(try captures(of: #"xcode-version: '([0-9.]+)'"#, in: reusable).first)
+        let pinnedRunner = try #require(try captures(of: #"runs-on: (xcode-[0-9]+)"#, in: reusable).first)
+
+        // build.yml names the documents a toolchain bump must update. The move to Xcode 27.2 on
+        // `xcode-27` left three of them describing the old `macos-26` runner and Xcode 26.
+        let documents = ["CONTRIBUTING.md", "RELEASING.md", "docs/building.md", "docs/distribution.md"]
+        for document in documents {
+            let text = try contents(of: document)
+            for version in try captures(of: #"Xcode ([0-9]+(?:\.[0-9]+)?)"#, in: text) {
+                #expect(version == pinnedXcode, "\(document) names Xcode \(version)")
+            }
+            for runner in try captures(of: #"`((?:macos|xcode)-[0-9]+)`"#, in: text) {
+                #expect(runner == pinnedRunner, "\(document) names the \(runner) runner")
+            }
+        }
+    }
+
     // MARK: - Helpers
+
+    private func captures(of pattern: String, in text: String) throws -> [String] {
+        let regex = try NSRegularExpression(pattern: pattern)
+        let range = NSRange(text.startIndex..., in: text)
+        return regex.matches(in: text, range: range).compactMap { match in
+            Range(match.range(at: 1), in: text).map { String(text[$0]) }
+        }
+    }
 
     private func contents(of relativePath: String) throws -> String {
         try String(

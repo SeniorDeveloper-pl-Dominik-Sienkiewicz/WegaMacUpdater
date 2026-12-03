@@ -13,13 +13,16 @@ import Foundation
 /// staging without the identity re-check still leaves a window, and the identity check on a
 /// user-writable path only proves the attacker did not bother to race.
 ///
+/// The staged copy is made from a descriptor opened without following links, so the bytes
+/// that are copied are the bytes of the file the gates below judged.
+///
 /// Everything here is a pure decision over facts the daemon supplies. `WegaPrivilegedHelper`
 /// runs only as root and no test target can reach it — which is exactly how the sibling `..`
 /// traversal in `replaceBundle` survived unnoticed until an audit found it by reading code.
 public enum PackageStaging {
 
     /// Why the helper refuses to install a staged artifact.
-    public enum Rejection: Equatable, Sendable {
+    public enum Rejection: Error, Equatable, Sendable {
         /// The staging directory is not owned by root — a user could still swap its contents.
         case notOwnedByRoot
         /// The staging directory grants access beyond its owner.
@@ -28,6 +31,18 @@ public enum PackageStaging {
         case identityChanged
         /// The install path does not resolve inside this bundle's staging directory.
         case outsideStaging
+        /// The package path, or a component of its name, is a symbolic link.
+        case symbolicLink
+        /// The package is not a regular file (a directory, FIFO, device or socket).
+        case notRegularFile
+        /// The package has more than one hard link, so another name can still change its bytes.
+        case hardLinked
+        /// The package is not owned by the user who asked for the installation.
+        case notOwnedByCaller
+        /// The package is larger than the staging cap.
+        case tooLarge
+        /// The package name is not a single `.pkg` path component.
+        case invalidPackageName
     }
 
     /// The filesystem identity of an artifact: `st_dev` + `st_ino`.

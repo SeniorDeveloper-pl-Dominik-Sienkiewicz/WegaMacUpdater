@@ -119,4 +119,56 @@ struct PackageStagingTests {
             ) == .outsideStaging
         )
     }
+
+    // MARK: - Bramki na źródle (deskryptor otwarty bez podążania za dowiązaniami)
+
+    private func facts(
+        isRegularFile: Bool = true, linkCount: UInt64 = 1, ownerUID: UInt32 = 501, size: Int64 = 1_024
+    ) -> PackageStaging.SourceFacts {
+        PackageStaging.SourceFacts(
+            isRegularFile: isRegularFile, linkCount: linkCount, ownerUID: ownerUID, size: size
+        )
+    }
+
+    private func rejection(_ source: PackageStaging.SourceFacts) -> PackageStaging.Rejection? {
+        PackageStaging.rejection(
+            source: source, requiredOwnerUID: 501, maximumSize: PackageStaging.maximumPackageSize
+        )
+    }
+
+    @Test func aSingleLinkRegularFileOwnedByTheCallerWithinTheCapIsAccepted() {
+        #expect(rejection(facts()) == nil)
+        #expect(rejection(facts(size: PackageStaging.maximumPackageSize)) == nil)
+    }
+
+    /// Kolejność: typ → dowiązania → właściciel → rozmiar.
+    @Test func aNonRegularSourceIsRefused() {
+        #expect(rejection(facts(isRegularFile: false)) == .notRegularFile)
+        #expect(
+            rejection(facts(isRegularFile: false, linkCount: 2, ownerUID: 0, size: Int64.max))
+                == .notRegularFile
+        )
+    }
+
+    @Test func aHardLinkedSourceIsRefused() {
+        #expect(rejection(facts(linkCount: 2)) == .hardLinked)
+        #expect(rejection(facts(linkCount: 2, ownerUID: 0, size: Int64.max)) == .hardLinked)
+    }
+
+    @Test func aSourceOwnedBySomeoneElseIsRefused() {
+        #expect(rejection(facts(ownerUID: 502)) == .notOwnedByCaller)
+        #expect(rejection(facts(ownerUID: 502, size: Int64.max)) == .notOwnedByCaller)
+    }
+
+    @Test func aSourceOneBytePastTheCapIsRefused() {
+        #expect(rejection(facts(size: PackageStaging.maximumPackageSize + 1)) == .tooLarge)
+    }
+
+    @Test func onlyASingleComponentEndingInPkgIsAPackageName() {
+        for name in ["", ".", "..", "a/b.pkg", "x.dmg", "a\u{0}b.pkg"] {
+            #expect(PackageStaging.rejectionForPackageName(name) == .invalidPackageName)
+        }
+        #expect(PackageStaging.rejectionForPackageName("Wega-1.0.pkg") == nil)
+        #expect(PackageStaging.rejectionForPackageName("Wega.PKG") == nil)
+    }
 }

@@ -41,11 +41,9 @@ final class SelfUpdateController: ObservableObject {
             check: { await WegaSelfUpdateChecker().check() },
             download: { source in
                 let (temporary, _) = try await URLSession.shared.download(from: source)
-                let destination = FileManager.default.temporaryDirectory
-                    .appendingPathComponent(source.lastPathComponent)
-                try? FileManager.default.removeItem(at: destination)
-                try FileManager.default.moveItem(at: temporary, to: destination)
-                return destination
+                return try SelfUpdateDownloadFolder.place(
+                    temporary, named: source.lastPathComponent, under: FileManager.default.temporaryDirectory
+                )
             },
             verify: { destination, expectedVersion in
                 try CodeSignatureVerifier.verify(
@@ -236,7 +234,7 @@ final class SelfUpdateController: ObservableObject {
             }.value
         } catch {
             WegaLog.error(.app, "Self-update odrzucony: \(error.localizedDescription)")
-            try? FileManager.default.removeItem(at: destination)
+            discardDownload(destination, removingBareFile: true)
             onWegaState(WegaState(
                 pose: .alert,
                 line: tr("Aktualizacja nie przeszła weryfikacji podpisu — otwieram stronę wydania.")
@@ -265,6 +263,7 @@ final class SelfUpdateController: ObservableObject {
             } else if await openVerifiedPackage(for: action, at: destination) {
                 onWegaState(WegaState(pose: .happy, line: SelfUpdatePresentation.message(for: .opened)))
             } else {
+                discardDownload(destination, removingBareFile: false)
                 onWegaState(WegaState(pose: .alert, line: SelfUpdatePresentation.message(for: .failed)))
             }
             return
@@ -272,11 +271,20 @@ final class SelfUpdateController: ObservableObject {
 
         // UX-06 — `install` (headless, via the helper) and `open` (the user finishes a
         // downloaded installer) are separate outcomes with separate messages.
-        if installed { finalState = .installedPendingRestart(version: expectedVersion) }
+        if installed {
+            finalState = .installedPendingRestart(version: expectedVersion)
+            discardDownload(destination, removingBareFile: false)
+        }
         onWegaState(WegaState(
             pose: .happy,
             line: SelfUpdatePresentation.message(for: installed ? .installed : .opened)
         ))
+    }
+
+    private func discardDownload(_ destination: URL, removingBareFile: Bool) {
+        SelfUpdateDownloadFolder.discard(
+            destination, under: FileManager.default.temporaryDirectory, removingBareFile: removingBareFile
+        )
     }
 
     /// Hands an already verified package to Installer.app after the helper refused it before

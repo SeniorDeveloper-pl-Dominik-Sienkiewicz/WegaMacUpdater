@@ -201,16 +201,18 @@ final class PrivilegedOps: NSObject, WegaPrivilegedOps, @unchecked Sendable {
 
     private func installVerifiedPackage(atPath path: String, expectedVersion: String, withReply reply: @escaping @Sendable (Bool, String?) -> Void) {
         // SEC-03: the client's path points into a directory user processes can write to, so it
-        // is never verified and never installed. It is only ever *copied from* — once — and
+        // is never verified and never installed. It is only ever *copied from* — once, through a
+        // descriptor opened without following links and only when the caller owns the file — and
         // everything after that happens on the helper's own copy.
-        let staged: URL
+        let package: PackageStaging.StagedPackage
         do {
-            staged = try Self.stageForInstallation(clientPath: path)
+            package = try Self.stageForInstallation(clientPath: path, callerUID: callerUID)
         } catch {
             HelperAuditLog.logger.error("installVerifiedPackage: błąd")
             reply(false, "Nie udało się przygotować pakietu do instalacji: \(error.localizedDescription)")
             return
         }
+        let staged = package.url
         defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
 
         if let rejection = PackageStaging.rejectionForInstallPath(
@@ -220,13 +222,11 @@ final class PrivilegedOps: NSObject, WegaPrivilegedOps, @unchecked Sendable {
             reply(false, Self.message(for: rejection)); return
         }
 
-        // Identity is captured BEFORE the signature check, not after, so the comparison further
-        // down spans the verification itself — the window this card exists to close. Reading it
-        // twice in a row after the check would compare the file to itself and prove nothing.
-        guard let beforeVerification = Self.identity(of: staged) else {
-            HelperAuditLog.logger.error("installVerifiedPackage: błąd")
-            reply(false, "Nie udało się odczytać tożsamości pakietu."); return
-        }
+        // The baseline is the copy's own descriptor identity, taken when the copy was made — still
+        // BEFORE the signature check, so the comparison further down spans the verification
+        // itself, the window this card exists to close. Reading it twice in a row after the check
+        // would compare the file to itself and prove nothing.
+        let beforeVerification = package.identity
 
         // Defense in depth: the helper re-verifies the package as root before installing.
         do {
@@ -240,9 +240,9 @@ final class PrivilegedOps: NSObject, WegaPrivilegedOps, @unchecked Sendable {
             return
         }
 
-        // Same bytes verified, same bytes installed. The root-owned `0700` staging is what makes
-        // the exchange impractical; this check is what makes it detectable if the directory's
-        // guarantees ever regress.
+        // Same bytes verified, same bytes installed. The descriptor copy into root-owned `0700`
+        // staging is what makes the exchange impractical; comparing the path's identity now with
+        // the copy's is what makes it detectable if the directory's guarantees ever regress.
         guard let beforeInstallation = Self.identity(of: staged),
               PackageStaging.rejection(
                   verified: beforeVerification, installing: beforeInstallation
@@ -482,13 +482,19 @@ final class PrivilegedOps: NSObject, WegaPrivilegedOps, @unchecked Sendable {
         }
     }
 
-    /// SEC-03: copies the client's artifact into a root-owned staging directory and returns the
-    /// copy. Every later step — signature check, identity capture, `installer` — sees only this.
+    /// SEC-03: copies the client's package into a root-owned staging directory and returns the
+    /// copy with its identity. Every later step — signature check, identity comparison,
+    /// `installer` — sees only this.
+    ///
+    /// The bytes are read from a descriptor opened without following links, and only from a
+    /// single-link regular file owned by `callerUID`, so the user cannot point the copy at a file
+    /// they can swap later or at one they do not own.
     ///
     /// A fresh sub-directory per installation, created with `0700` *at creation time* rather
     /// than relaxed afterwards, so there is no instant during which it is readable by anyone
-    /// else. The whole sub-directory is removed when the operation ends.
-    private static func stageForInstallation(clientPath: String) throws -> URL {
+    /// else. The whole sub-directory is removed when the operation ends, or here when the copy
+    /// is refused or fails.
+    private static func stageForInstallation(clientPath: String, callerUID: uid_t) throws -> PackageStaging.StagedPackage {
         let fileManager = FileManager.default
         let root = PackageStaging.directory(bundleID: WegaHelper.appBundleID)
         try fileManager.createDirectory(
@@ -509,11 +515,13 @@ final class PrivilegedOps: NSObject, WegaPrivilegedOps, @unchecked Sendable {
             at: slot, withIntermediateDirectories: false,
             attributes: [.posixPermissions: NSNumber(value: 0o700), .ownerAccountID: NSNumber(value: 0)]
         )
-        let destination = slot.appendingPathComponent(
-            URL(fileURLWithPath: clientPath).lastPathComponent, isDirectory: false
-        )
-        try fileManager.copyItem(at: URL(fileURLWithPath: clientPath), to: destination)
-        return destination
+        do {
+            return try PackageStaging.copyPackage(fromPath: clientPath, intoSlot: slot, requiredOwnerUID: callerUID)
+        } catch {
+            try? fileManager.removeItem(at: slot)
+            if let rejection = error as? PackageStaging.Rejection { throw StagingError.rejected(rejection) }
+            throw error
+        }
     }
 
     enum StagingError: Error, LocalizedError {
@@ -528,11 +536,15 @@ final class PrivilegedOps: NSObject, WegaPrivilegedOps, @unchecked Sendable {
     }
 
     /// `st_dev` + `st_ino` of a file, or `nil` when it cannot be read.
+    ///
+    /// `st_dev` is read as its `UInt32` bit pattern, as `PackageStaging.copyPackage` reads it, so
+    /// this path read compares equal to the copy's descriptor identity and a negative `dev_t`
+    /// cannot trap.
     private static func identity(of url: URL) -> PackageStaging.ArtifactIdentity? {
         var status = stat()
         guard lstat(url.path, &status) == 0 else { return nil }
         return PackageStaging.ArtifactIdentity(
-            device: UInt64(status.st_dev), inode: UInt64(status.st_ino)
+            device: UInt64(UInt32(bitPattern: status.st_dev)), inode: UInt64(status.st_ino)
         )
     }
 
@@ -546,6 +558,18 @@ final class PrivilegedOps: NSObject, WegaPrivilegedOps, @unchecked Sendable {
             return "Pakiet zmienił się po weryfikacji — instalacja odrzucona."
         case .outsideStaging:
             return "Pakiet spoza katalogu stagingu — instalacja odrzucona."
+        case .symbolicLink:
+            return "Pakiet jest dowiązaniem symbolicznym — instalacja odrzucona."
+        case .notRegularFile:
+            return "Pakiet nie jest zwykłym plikiem — instalacja odrzucona."
+        case .hardLinked:
+            return "Pakiet ma dodatkowe dowiązania twarde — instalacja odrzucona."
+        case .notOwnedByCaller:
+            return "Pakiet nie należy do użytkownika, który zlecił instalację — instalacja odrzucona."
+        case .tooLarge:
+            return "Pakiet jest większy niż 512 MiB — instalacja odrzucona."
+        case .invalidPackageName:
+            return "Nazwa pakietu jest nieprawidłowa — instalacja odrzucona."
         }
     }
 

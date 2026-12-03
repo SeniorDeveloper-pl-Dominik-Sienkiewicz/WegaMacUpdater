@@ -14,17 +14,48 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ## [Unreleased]
 
+## [0.10.2] — 2026-12-03
+
 ### Added
-- An update held for insufficient disk space shows how much more space it needs and
-  offers **Review Cleanup**, with a way back to the queued updates.
-- Inventory can sort installed applications by estimated disk usage. Select **Size**
-  to measure, then click a result to see what contributes to it.
-- Cleanup can review old `.dmg` and `.pkg` installers in a chosen folder and show
-  Xcode build data by project, with release archives listed separately.
-- Updates blocked by low disk space can recheck the update volume from Cleanup.
-- Inventory shows size changes for the app, cache and support files between measurements.
-  A new filter helps review large installations last opened at least 90 days ago.
-- Xcode cleanup lists installed simulator runtimes and opens Xcode to manage components.
+
+- **Cleanup for low disk space:** When an update can't run because the disk is too full, the app now opens Cleanup and shows how much space is missing, instead of pointing you to Logs. Once you've freed space, you can recheck capacity and return to the same Updates list.
+- **Old installer review:** Choose a folder and the app lists old installer files that a newer installed version has already replaced. You see age-filtered totals and can expand rows for per-file details, reveal files in Finder or move them to the Trash after confirming.
+- **Xcode build data review:** Inspect project caches and other Xcode build data from inside the app. Archives are protected, and data is never removed while a project is in use.
+- **Xcode simulator runtime review:** See installed simulator runtimes grouped by platform, with a shortcut from each runtime to Xcode Components to manage it. The list comes from a time-limited, read-only query of the selected Xcode toolchain.
+- **Inventory sorting by disk usage:** Sort installed apps by estimated size in either direction. Shared, ambiguous, symlinked or unreadable locations are handled conservatively.
+- **Large, rarely used apps:** Inventory can find large apps that were last opened at least 90 days ago, using each installation's own last-opened date. Protected and duplicate installations stay protected when you select them for uninstalling.
+- **Size growth tracking:** Inventory compares installation sizes between measurements and can sort apps by how much they have grown.
+- **Per-file uninstall results:** After uninstalling, the results show which selected leftovers were moved to the Trash, were already gone, could not be moved, or were kept because another installation still uses them. Each group is counted and expandable, with Finder and Trash actions.
+- The new storage workflows are translated into English and Polish and documented.
+
+### Changed
+
+- **App data is kept by default when uninstalling:** Profiles, personal data and temporary files are no longer selected automatically. The bulk selection now covers only caches and logs, so personal data is removed only if you choose it.
+- **Uninstall checks each selected copy:** The exact copy you selected is verified against Homebrew records and the files on disk throughout batch removal. The app shows which copies will remain and keeps data shared with those copies on every removal route.
+- Selected installations now stay selected when you change or clear the uninstall search.
+- The confirmation step describes everything you selected. It distinguishes permanent Homebrew cleanup from moving files to the Trash and shows separate package and Trash counts.
+- The tools cleanup review now uses expandable cards. It shows approximate duplicate copies, gives separate package actions their own cards and lists Terminal entries in order.
+- After you approve a shell read, the tools report refreshes. If the read is cancelled or fails, the previous report stays in place.
+
+### Fixed
+
+- A real app with a verified symbolic link can now be selected for uninstalling instead of being blocked as a second installation. A sibling that can't be verified still blocks the removal.
+- Apps whose Homebrew ownership can't be determined, for example after a failed lookup, are now protected from removal. Apps confirmed to be absent from Homebrew can still be moved to the Trash.
+- Failed Homebrew uninstalls are reported accurately for each package. The note about forced removal now appears only for packages where a full cleanup ("zap") was actually attempted and failed, and a failed cleanup is never reported as a success.
+- Permanent Homebrew cleanup is offered only for packages whose data can actually be removed.
+- Files shared with an installation you are keeping are no longer released during mixed removals.
+- An incomplete refresh no longer drops selected installations. Missing installations are still left out of the confirmation.
+- Refreshing the list and preparing the confirmation can no longer overlap, so the uninstall confirmation can't be prepared twice.
+- The old installer review now requires a matching build number as well as a matching version, and it ignores cloud placeholders that aren't stored locally.
+- The Xcode data review keeps project sources safe and treats Swift package dependency checkouts with local changes as read-only. Swift packages are now named after their containing folder instead of "Package".
+- Size measurements are shared across open windows, so the same inventory isn't measured more than once. A new scan cancels outdated measurements.
+- Opening a new window or switching language during a disk review no longer loses the way back to the Updates list.
+
+### Maintenance
+
+- Release notes are now drafted from commits and reviewed before publishing. The approved notes are used exactly as the GitHub release text.
+- Fixed a broken documentation link and restored documentation chapters that were missing from the repository.
+- Reorganized test sources and test scripts and refreshed tests to check results through the uninstall report.
 
 ## [0.10.1] — 2026-11-25
 
@@ -865,7 +896,8 @@ their terms are still theirs.
   what changed in it, because there is no published predecessor to have changed from.
 -->
 
-[Unreleased]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.8.0...v0.9.0

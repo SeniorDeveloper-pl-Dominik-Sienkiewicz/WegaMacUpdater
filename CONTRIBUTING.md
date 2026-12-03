@@ -157,7 +157,7 @@ callback) sees the process-wide language instead. `LanguageScopeTests` fails if 
 
 ## Continuous integration
 
-Every pull request to `main` runs the jobs defined in the **reusable workflow** [`.github/workflows/build.yml`](.github/workflows/build.yml), invoked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The release pipeline (`release.yml`) `uses:` the same reusable workflow, on the same `macos-26` runner and pinned Xcode 26 / SwiftLint 0.65.0 toolchain, so CI and release can never drift:
+Every pull request to `main` runs the jobs defined in the **reusable workflow** [`.github/workflows/build.yml`](.github/workflows/build.yml), invoked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The release pipeline (`release.yml`) `uses:` the same reusable workflow, on the same `xcode-27` runner and pinned Xcode 27.2 / SwiftLint 0.65.0 toolchain, so CI and release can never drift:
 
 | Job | What it checks |
 | --- | --- |

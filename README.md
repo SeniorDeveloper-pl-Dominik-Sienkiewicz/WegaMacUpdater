@@ -233,7 +233,7 @@ that run is upgraded and the update is reported as postponed.
 ### The phases of one update
 
 Each app in a run moves through these phases in its operation's `operation.json`
-([`UpdateOperationJournal.swift`](Sources/MacUpdaterCore/UpdateOperationJournal.swift)); only
+([`UpdateOperationJournal.swift`](Sources/MacUpdaterCore/Updates/UpdateOperationJournal.swift)); only
 `committed`, `rolledBack` and `aborted` are final.
 
 ```mermaid

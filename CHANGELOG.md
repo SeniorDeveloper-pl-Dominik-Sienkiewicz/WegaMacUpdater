@@ -14,8 +14,34 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ## [Unreleased]
 
+## [0.10.3] — 2026-12-04
+
 ### Security
-- **Self-updates install only a private copy of the package:** The helper copies the downloaded package without following links, and it refuses links, hard links, files that are not regular files, files owned by another user and files over 512 MiB. The copy it installs cannot be swapped through a link. Each download also goes to its own private folder instead of a fixed path in the temporary folder. Helpers installed before this release keep copying by path until they are reinstalled.
+
+- **Self-update packages can no longer be swapped after verification.** Previously the privileged helper copied the downloaded package by path, so a symbolic link was copied as a link. Verification checked the link, but the installer followed it to a target that could be replaced after the check. The helper now opens the package directly without following links and copies its contents into a root-owned location before installing.
+- **The helper now refuses suspicious packages.** It rejects any package that:
+  - is not a regular `.pkg` file
+  - has more than one hard link
+  - is not owned by the user who requested the update
+  - is larger than 512 MiB
+
+  If a copy fails partway, the partial file is removed. The final integrity check also runs against the copied file itself.
+- **Each self-update now downloads into its own private temporary folder**, readable only by you. The folder is deleted when:
+  - the signature is rejected
+  - the helper finishes installing
+  - the fallback install fails without opening anything
+
+  It is kept while Installer.app or an unfinished install may still need it.
+- **Reinstall the helper to get this protection.** The helper protocol version is unchanged, so an already-installed older helper keeps copying by path until you reinstall it.
+
+### Changed
+
+- The security policy and architecture documentation now describe how the helper copies packages and which packages it refuses.
+- Contributor, building and distribution documentation now names the Xcode 27.2 toolchain that CI and release builds actually use. A new automated test fails if these documents name a different version.
+
+### Fixed
+
+- The internal release check no longer fails on a harmless read of the push URL. It now counts only an actual `git push` as a push. This affects only the project's release tooling, not the app.
 
 ## [0.10.2] — 2026-12-03
 
@@ -899,7 +925,8 @@ their terms are still theirs.
   what changed in it, because there is no published predecessor to have changed from.
 -->
 
-[Unreleased]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.2...HEAD
+[Unreleased]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.3...HEAD
+[0.10.3]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.9.0...v0.10.0

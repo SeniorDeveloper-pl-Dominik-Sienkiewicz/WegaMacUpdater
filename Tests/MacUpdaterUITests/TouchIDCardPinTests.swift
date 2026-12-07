@@ -119,4 +119,13 @@ struct TouchIDCardPinTests {
         let live = try slice(controller, from: "static let live", to: "@Published private(set) var state")
         #expect(live.contains("openInTerminal: { command in") && live.contains("command.text"))
     }
+
+    /// The Terminal fallback never hides an `osascript` launch failure: it is logged, not dropped.
+    @Test func terminalLaunchFailureIsLoggedNotSwallowed() throws {
+        let controller = try source("Sources/MacUpdater/TouchIDSetupController.swift")
+        let open = try slice(controller, from: "openInTerminal: { command in", to: "disableWithHelper:")
+        #expect(!open.contains("try? task.run()"), "a launch failure must not be swallowed")
+        #expect(open.contains("try task.run()"))
+        #expect(open.contains("WegaLog.error(.process,"))
+    }
 }

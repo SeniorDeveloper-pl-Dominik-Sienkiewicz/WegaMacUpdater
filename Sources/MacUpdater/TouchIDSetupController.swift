@@ -65,7 +65,11 @@ final class TouchIDSetupController: ObservableObject {
         task.executableURL = SystemPaths.osascript
         task.currentDirectoryURL = ProcessRunner.childWorkingDirectory
         task.arguments = ["-e", script]
-        try? task.run()
+        do {
+          try task.run()
+        } catch {
+          WegaLog.error(.process, "osascript: nie udało się otworzyć Terminala — \(error.localizedDescription)")
+        }
       },
       disableWithHelper: { try await PrivilegedHelperClient.shared.disableTouchIDForSudo() },
       disableAvailability: {

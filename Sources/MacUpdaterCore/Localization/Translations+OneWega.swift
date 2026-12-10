@@ -22,5 +22,10 @@ extension Translations {
         "Zatrzymałam się przed nią. Usunę ją tylko, jeśli potwierdzisz poniżej; kolejne pozycje sprawdzę jak wcześniej.":
             "I stopped before it. I'll remove it only if you confirm below, and I'll check the items after it as before.",
         "Kontynuuj": "Continue",
+        "Duże": "Large",
+        "Nieużywane od 90 dni": "Unused for 90 days",
+        "Czytam dane aplikacji…": "Reading app data…",
+        "%@ · razem %@": "%@ · total %@",
+        "zostaje — używa jej też %@": "stays — %@ uses it too",
     ]
 }

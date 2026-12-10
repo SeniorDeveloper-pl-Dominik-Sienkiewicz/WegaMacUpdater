@@ -67,6 +67,11 @@ public enum Plurals {
     }
 
     static let pl: [String: PluralForms] = [
+        "Zaznaczone %@ aplikacji": PluralForms(
+            one:  "Zaznaczona %@ aplikacja",
+            few:  "Zaznaczone %@ aplikacje",
+            many: "Zaznaczone %@ aplikacji"
+        ),
         "%@ zaznaczone": PluralForms(
             one:  "%@ zaznaczone",
             few:  "%@ zaznaczone",
@@ -278,6 +283,11 @@ public enum Plurals {
     ]
 
     static let en: [String: PluralForms] = [
+        "Zaznaczone %@ aplikacji": PluralForms(
+            one:  "%@ app selected",
+            few:  "%@ apps selected",
+            many: "%@ apps selected"
+        ),
         "%@ zaznaczone": PluralForms(
             one:  "%@ selected",
             few:  "%@ selected",

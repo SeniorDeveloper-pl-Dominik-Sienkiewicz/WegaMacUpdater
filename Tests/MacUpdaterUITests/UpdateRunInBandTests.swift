@@ -50,7 +50,8 @@ struct UpdateRunInBandTests {
     }
 
     @Test func theUpdateVeilAndBandDoNotUseFrostedGlass() throws {
-        for file in ["ScanListVeil.swift", "UpdateBand.swift", "UpdateBandRunViews.swift", "UpdateBandSummaryViews.swift"] {
+        for file in ["ScanListVeil.swift", "UpdateBand.swift", "UpdateBandRunViews.swift", "UpdateBandSummaryViews.swift",
+                     "WegaBandBackdrop.swift", "WegaButtonStyles.swift"] {
             let text = try source("Sources/MacUpdater/\(file)")
             #expect(!text.contains("Material") && !text.contains(".glassEffect("), "\(file)")
         }

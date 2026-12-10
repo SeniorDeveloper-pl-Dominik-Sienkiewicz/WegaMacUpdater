@@ -10,6 +10,7 @@ extension Translations {
         "Po Xcode": "After Xcode",
         "Zatrzymałam się na „%@”: %@": "I stopped at “%@”: %@",
         "Przejrzyj i posprzątaj": "Review and clean up",
+        "Przejrzyj i odinstaluj": "Review and uninstall",
         "Jeszcze nie sprawdzone": "Not checked yet",
         "Nic do sprzątnięcia": "Nothing to clean up",
         "Nic do sprzątnięcia · ostatnio sprawdzone %@": "Nothing to clean up · last checked %@",

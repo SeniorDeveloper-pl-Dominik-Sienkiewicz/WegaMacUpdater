@@ -67,6 +67,16 @@ public enum Plurals {
     }
 
     static let pl: [String: PluralForms] = [
+        "%@ zaznaczone": PluralForms(
+            one:  "%@ zaznaczone",
+            few:  "%@ zaznaczone",
+            many: "%@ zaznaczone"
+        ),
+        "Posprzątane: %@ pozycji": PluralForms(
+            one:  "Posprzątane: %@ pozycja",
+            few:  "Posprzątane: %@ pozycje",
+            many: "Posprzątane: %@ pozycji"
+        ),
         "Skan zakończony: %@ aktualizacji.": PluralForms(
             one:  "Skan zakończony: %@ aktualizacja.",
             few:  "Skan zakończony: %@ aktualizacje.",
@@ -268,6 +278,16 @@ public enum Plurals {
     ]
 
     static let en: [String: PluralForms] = [
+        "%@ zaznaczone": PluralForms(
+            one:  "%@ selected",
+            few:  "%@ selected",
+            many: "%@ selected"
+        ),
+        "Posprzątane: %@ pozycji": PluralForms(
+            one:  "Cleaned up: %@ item",
+            few:  "Cleaned up: %@ items",
+            many: "Cleaned up: %@ items"
+        ),
         "Skan zakończony: %@ aktualizacji.": PluralForms(
             one:  "Scan finished: %@ update.",
             few:  "Scan finished: %@ updates.",

@@ -14,16 +14,14 @@ struct LaunchAtLoginSettingsCard: View {
     var body: some View {
         WegaCard {
             VStack(alignment: .leading, spacing: 0) {
-                WegaCardHeader(icon: "power", title: tr("Uruchamiaj przy logowaniu")) {
+                WegaCardHeader(
+                    icon: "power", title: tr("Uruchamiaj przy logowaniu"),
+                    caption: tr("Tryb tła — harmonogram, licznik, powiadomienia i ciche aktualizacje — działa tylko, gdy Wega jest uruchomiona. Włącz tę opcję, aby macOS uruchamiał Wegę przy logowaniu i tło działało również po restarcie Maca.")
+                ) {
                     statusBadge
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(tr("Tryb tła — harmonogram, licznik, powiadomienia i ciche aktualizacje — działa tylko, gdy Wega jest uruchomiona. Włącz tę opcję, aby macOS uruchamiał Wegę przy logowaniu i tło działało również po restarcie Maca."))
-                        .font(.wega(.callout))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
                     Toggle(isOn: Binding(
                         get: { controller.state.isOn },
                         set: { desired in
@@ -40,6 +38,8 @@ struct LaunchAtLoginSettingsCard: View {
                     .disabled(isWorking)
 
                     if controller.state.needsSystemSettings {
+                        Divider()
+
                         Text(tr("Element logowania został wyłączony w Ustawieniach systemowych. Włącz go ponownie w Ustawienia → Elementy logowania."))
                             .font(.wega(.subheadline))
                             .foregroundStyle(.secondary)

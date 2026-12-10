@@ -59,7 +59,9 @@ struct TrustSettingsCard: View {
                 WegaCardHeader(icon: "checkmark.shield", title: tr("Co Wega robi"))
                 VStack(alignment: .leading, spacing: 14) {
                     permissions
+                    Divider()
                     connections
+                    Divider()
                     localData
                 }
                 .padding(14)

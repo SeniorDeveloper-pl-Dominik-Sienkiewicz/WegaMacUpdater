@@ -73,6 +73,7 @@ struct WegaMacUpdaterApp: App {
                 .environment(localization)
                 .environmentObject(policies)
                 .id(localization.language)
+                .tint(Color.wegaHoney)
         }
         // UX-03 — a Settings window whose content is fixed-size cannot be resized at all.
         // `.contentSize` lets the frame's ideal size open the window and its min/max let the
@@ -80,7 +81,7 @@ struct WegaMacUpdaterApp: App {
         .windowResizability(.contentSize)
 
         MenuBarExtra {
-            MenuBarContent(agent: menuBar)
+            MenuBarPanel(agent: menuBar)
                 .environment(localization)
         } label: {
             MenuBarLabel(status: MenuBarStatusPresentation(
@@ -89,6 +90,7 @@ struct WegaMacUpdaterApp: App {
                 windowScanning: menuBar.windowScanRunning
             ))
         }
+        .menuBarExtraStyle(.window)
     }
 }
 

@@ -97,7 +97,7 @@ struct OBS02NotificationRouterTests {
         router.showMainWindow(opening: { opened += 1 })
         #expect(opened == 1)
 
-        let menuBar = try read("Sources/MacUpdater/MenuBarScene.swift")
+        let menuBar = try read("Sources/MacUpdater/MenuBarPanel.swift")
         let command = try #require(menuBar.range(of: "Button(tr(\"Otwórz Wegę\"))"))
         #expect(menuBar[command.upperBound...].prefix(250).contains("NotificationRouter.shared.showMainWindow("),
                 "I1: „Otwórz Wegę” goes through the router's lookup")
@@ -117,7 +117,7 @@ struct OBS02NotificationRouterTests {
         router.route(to: nil)
         #expect(events == ["activate", "find", "open"])
 
-        let menuBar = try read("Sources/MacUpdater/MenuBarScene.swift")
+        let menuBar = try read("Sources/MacUpdater/MenuBarPanel.swift")
         let command = try #require(menuBar.range(of: "Button(tr(\"Otwórz Wegę\"))"))
         let body = menuBar[command.upperBound...].prefix(250)
         let activate = try #require(body.range(of: "NSApplication.shared.activate("))

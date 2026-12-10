@@ -48,7 +48,7 @@ extension InfoView {
                 }
                 .padding(14)
 
-                Divider().opacity(0.5)
+                Divider()
 
                 selfUpdateRow
                     .padding(.horizontal, 14)
@@ -62,7 +62,7 @@ extension InfoView {
                     .padding(.horizontal, 14)
                     .padding(.bottom, 10)
 
-                Divider().opacity(0.5)
+                Divider()
 
                 HStack(spacing: 8) {
                     Text(tr("Architected & Developed by"))
@@ -82,7 +82,7 @@ extension InfoView {
                     .padding(.horizontal, 14)
                     .padding(.bottom, 10)
 
-                Divider().opacity(0.5)
+                Divider()
 
                 HStack(spacing: 16) {
                     Link("GitHub", destination: AppEndpoints.shared.projectRepositoryURL)
@@ -108,7 +108,7 @@ extension InfoView {
                 if let d = diagnostics {
                     VStack(alignment: .leading, spacing: 0) {
                         DiagRow(label: "Homebrew", required: true, value: d.brewVersion)
-                        Divider().opacity(0.3).padding(.leading, 30)
+                        Divider().padding(.leading, 30)
                         DiagRow(label: "mas-cli", required: false, value: d.masVersion)
                     }
                     .padding(.horizontal, 14)
@@ -121,7 +121,7 @@ extension InfoView {
                     .padding(14)
                 }
 
-                Divider().opacity(0.5)
+                Divider()
                 diagnosticsExportRow
             }
         }
@@ -247,7 +247,7 @@ extension InfoView {
 
                 VStack(alignment: .leading, spacing: 0) {
                     LicenseRow(name: "Homebrew", license: "BSD 2-Clause", url: AppEndpoints.shared.homebrewWebsiteURL)
-                    Divider().opacity(0.3)
+                    Divider()
                     LicenseRow(name: "mas-cli", license: "MIT", url: AppEndpoints.shared.masRepositoryURL)
                 }
                 .padding(.horizontal, 14)

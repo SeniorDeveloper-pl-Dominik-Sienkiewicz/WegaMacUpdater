@@ -15,18 +15,16 @@ struct CrashReportingSettingsCard: View {
     var body: some View {
         WegaCard {
             VStack(alignment: .leading, spacing: 0) {
-                WegaCardHeader(icon: "ladybug", title: tr("Raportowanie awarii")) {
+                WegaCardHeader(
+                    icon: "ladybug", title: tr("Raportowanie awarii"),
+                    caption: tr("Gdy Wega się wysypie albo zawiesi, macOS (MetricKit) przekazuje jej własny raport przy następnym uruchomieniu. Raport zostaje na tym Macu — Wega nigdzie go nie wysyła. Zapisujemy wersję, system, architekturę, powód zakończenia i ślad stosu; ścieżki i adresy są usuwane.")
+                ) {
                     if controller.isEnabled {
                         WegaBadge(label: tr("Aktywne"), variant: .success)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(tr("Gdy Wega się wysypie albo zawiesi, macOS (MetricKit) przekazuje jej własny raport przy następnym uruchomieniu. Raport zostaje na tym Macu — Wega nigdzie go nie wysyła. Zapisujemy wersję, system, architekturę, powód zakończenia i ślad stosu; ścieżki i adresy są usuwane."))
-                        .font(.wega(.callout))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
                     Toggle(isOn: Binding(
                         get: { controller.isEnabled },
                         set: { controller.setEnabled($0) }
@@ -34,6 +32,8 @@ struct CrashReportingSettingsCard: View {
                         Text(tr("Zbieraj lokalnie raporty awarii Wegi")).font(.wega(.callout))
                     }
                     .toggleStyle(.switch)
+
+                    Divider()
 
                     storedReports
                 }

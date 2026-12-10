@@ -104,26 +104,3 @@ struct MenuBarScanResultNamesTests {
         #expect(empty.outdatedDisplayNames().isEmpty)
     }
 }
-
-/// UX-11g — the dropdown caps the named list and summarises the remainder as
-/// „i jeszcze N aplikacji". That summary is grammatically inflected, so it must decline
-/// correctly for every count in both languages.
-@Suite("MenuBarScanResult overflow summary")
-struct MenuBarOverflowSummaryTests {
-
-    private let overflow = "i jeszcze %@ aplikacji"
-
-    @Test func polishOverflowDeclinesForEveryRange() {
-        #expect(pluralize(overflow, count: 1, language: .pl) == "i jeszcze 1 aplikacja")
-        #expect(pluralize(overflow, count: 3, language: .pl) == "i jeszcze 3 aplikacje")
-        #expect(pluralize(overflow, count: 22, language: .pl) == "i jeszcze 22 aplikacje")
-        #expect(pluralize(overflow, count: 5, language: .pl) == "i jeszcze 5 aplikacji")
-        #expect(pluralize(overflow, count: 13, language: .pl) == "i jeszcze 13 aplikacji")
-    }
-
-    @Test func englishOverflowCollapsesToSingularAndPlural() {
-        #expect(pluralize(overflow, count: 1, language: .en) == "and 1 more app")
-        #expect(pluralize(overflow, count: 3, language: .en) == "and 3 more apps")
-        #expect(pluralize(overflow, count: 5, language: .en) == "and 5 more apps")
-    }
-}

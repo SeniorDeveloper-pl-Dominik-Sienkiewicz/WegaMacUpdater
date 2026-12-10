@@ -79,7 +79,7 @@ struct TerminationDuringMutationTests {
 
     /// "Zakończ Wegę" used to be a plain `terminate(nil)`.
     @Test func theMenuBarQuitConsultsTheMutationGuard() throws {
-        let text = try source("Sources/MacUpdater/MenuBarScene.swift")
+        let text = try source("Sources/MacUpdater/MenuBarPanel.swift")
         #expect(text.contains("MutationGuard.shared.isMutating"),
                 "REL-06: „Zakończ Wegę” must check for a running mutation instead of terminating unconditionally")
     }

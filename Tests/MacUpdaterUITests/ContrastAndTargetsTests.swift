@@ -29,7 +29,8 @@ struct ContrastAndTargetsTests {
         #expect(ScanListVeil.scrim(reduceTransparency: false) > 0)
         for file in ["UpdateBand.swift", "UpdateBandRunViews.swift", "UpdateBandRunPresentation.swift",
                      "UpdateBandSummaryViews.swift", "ScanListVeil.swift",
-                     "WegaBandBackdrop.swift", "WegaButtonStyles.swift"] {
+                     "WegaBandBackdrop.swift", "WegaButtonStyles.swift", "ToolMiniBand.swift",
+                     "WegaConfirmationSheet.swift", "WegaPill.swift", "WegaStatCard.swift", "WegaFamilyRow.swift"] {
             let text = try source("Sources/MacUpdater/\(file)")
             #expect(!text.contains(".glassEffect("), "\(file)")
             #expect(!text.contains("Material"), "\(file)")

@@ -349,10 +349,11 @@ struct UninstallView: View {
                 .disabled(protection != nil || isUninstalling || isPreparingDialog)
                 .accessibilityLabel(selectionAccessibilityLabel(for: app, showsLocation: showsLocation(app), protectionReason: reason))
             WegaFamilyRow(
-                icon: protection == nil ? "app" : "lock",
+                icon: "lock",
                 title: app.name,
                 detail: rowDetail(app, protectionReason: reason),
-                value: sizeText(app)
+                value: sizeText(app),
+                appIcon: protection == nil ? app.path : nil
             )
         }
         .padding(.leading, 6)

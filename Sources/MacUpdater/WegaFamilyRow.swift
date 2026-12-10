@@ -41,15 +41,20 @@ struct WegaFamilyRow: View {
     let value: String?
     var state: WegaFamilyRowState = .normal
     var isChosen: Binding<Bool>?
+    /// An app bundle whose own icon takes the symbol's place, as on the Updates rows.
+    let appIcon: URL?
+
+    private static let iconSize: CGFloat = 28
 
     init(icon: String, title: String, detail: String, value: String? = nil,
-         state: WegaFamilyRowState = .normal, isChosen: Binding<Bool>? = nil) {
+         state: WegaFamilyRowState = .normal, isChosen: Binding<Bool>? = nil, appIcon: URL? = nil) {
         self.icon = icon
         self.title = title
         self.detail = detail
         self.value = value
         self.state = state
         self.isChosen = isChosen
+        self.appIcon = appIcon
     }
 
     var body: some View {
@@ -60,11 +65,17 @@ struct WegaFamilyRow: View {
                     .labelsHidden()
                     .accessibilityLabel(title)
             }
-            Image(systemName: icon)
-                .font(.wega(.title3))
-                .foregroundStyle(state.iconTint)
-                .frame(width: 28)
-                .accessibilityHidden(true)
+            Group {
+                if let appIcon {
+                    AppIcon(path: appIcon, size: Self.iconSize)
+                } else {
+                    Image(systemName: icon)
+                        .font(.wega(.title3))
+                        .foregroundStyle(state.iconTint)
+                        .frame(width: Self.iconSize)
+                }
+            }
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.wega(.body, weight: .semibold)).lineLimit(1)
                 Text(detail).font(.wega(.footnote)).foregroundStyle(.secondary).lineLimit(1)

@@ -195,10 +195,15 @@ final class AccessibilityInteractionTests: XCTestCase {
 
         XCTAssertTrue(uninstall.contains(".sheet(isPresented: $showDialog)"))
         // The review is the shared confirmation sheet: Escape cancels, the confirm is a native
-        // button reached with Tab, and Return never confirms the destructive one.
+        // destructive button reached with Tab, and Return never confirms the destructive one.
         XCTAssertTrue(dialog.contains("WegaConfirmationSheet("))
         XCTAssertTrue(dialog.contains("role: confirmRole,"))
-        XCTAssertTrue(shared.contains("Button(tr(\"Anuluj\"), action: onCancel)"))
+        XCTAssertTrue(shared.contains("Button(tr(\"Anuluj\"), role: .cancel, action: onCancel)"))
+        let destructive = try XCTUnwrap(shared.range(of: "case .destructive:"))
+        let standard = try XCTUnwrap(shared.range(of: "case .standard:"))
+        XCTAssertTrue(shared[destructive.upperBound..<standard.lowerBound]
+            .contains("Button(confirmTitle, role: .destructive, action: onConfirm)"))
+        XCTAssertFalse(shared[standard.upperBound...].contains("role: .destructive"))
         XCTAssertTrue(shared.contains(".keyboardShortcut(.cancelAction)"))
         XCTAssertFalse(dialog.contains(".keyboardShortcut(.defaultAction)"))
         XCTAssertFalse(uninstall.contains("// MARK: - Custom uninstall dialog (ZStack overlay)"))

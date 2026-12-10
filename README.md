@@ -17,9 +17,9 @@ Wega's portrait — broad ears with rounded tips, dark brows and muzzle, a white
 
 [![CI](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/actions/workflows/ci.yml/badge.svg)](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/actions/workflows/ci.yml)
 
-![The Updates screen during a scan: the band above the list shows the sources already checked and the updates found so far, and each row shows the installed and the new version](docs/assets/updates-window.png)
+![The Updates screen in dark mode after a scan: the band above the list shows when the check ran, how many updates were found and how many are queued, and each row shows the installed and the new version](docs/assets/updates-window.png)
 
-*The Updates screen during a scan, in the app's Polish localization.*
+*The Updates screen after a scan, in dark mode and the app's Polish localization.*
 
 ## The Vision: one window, zero terminals
 

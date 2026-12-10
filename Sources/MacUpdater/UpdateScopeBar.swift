@@ -28,8 +28,26 @@ struct UpdateScopeOption: Equatable {
     }
 }
 
+/// The scopes as one row of pills, each with its count.
+struct UpdateScopePills: View {
+    let options: [UpdateScopeOption]
+    @Binding var selection: UpdateFilter
+
+    var pills: [WegaPill<UpdateFilter>] {
+        options.map { WegaPill(label: $0.title, count: $0.count, value: $0.filter, selection: $selection) }
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(options, id: \.filter) { option in
+                WegaPill(label: option.title, count: option.count, value: option.filter, selection: $selection)
+            }
+        }
+    }
+}
+
 /// UX-16 — the category filter, above the list it filters. It used to be four sidebar rows,
-/// which made the sidebar count the same updates twice. Too narrow for four segments, it
+/// which made the sidebar count the same updates twice. Too narrow for four pills, it
 /// becomes a pop-up menu with the same options.
 struct UpdateScopeBar: View {
     let filter: UpdateFilter
@@ -40,8 +58,7 @@ struct UpdateScopeBar: View {
         let options = UpdateScopeOption.options(counts: counts)
         let selection = Binding(get: { filter }, set: { onChange($0) })
         ViewThatFits(in: .horizontal) {
-            picker(options, selection: selection)
-                .pickerStyle(.segmented)
+            UpdateScopePills(options: options, selection: selection)
                 .fixedSize()
             picker(options, selection: selection)
                 .pickerStyle(.menu)

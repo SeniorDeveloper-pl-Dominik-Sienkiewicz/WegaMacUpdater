@@ -71,7 +71,7 @@ struct LogsView: View {
             }
         }
         .onGeometryChange(for: Bool.self) { ToolMiniBandLayout.isCollapsed(availableHeight: $0.size.height) } action: { bandCollapsed = $0 }
-        .wegaCompanionHidden(logEmptyReason(totalCount: store.entries.count, visibleCount: visible.count) != nil)
+        .wegaCompanionHidden(Self.hidesCompanion(logEmptyReason(totalCount: store.entries.count, visibleCount: visible.count)))
         // UX-11c — native `.searchable` in place of the toolbar's hand-built search field.
         .searchable(text: $search, prompt: tr("Szukaj w logach…"))
         .searchFocused($searchFocused)
@@ -87,6 +87,11 @@ struct LogsView: View {
         }
         // UXP-27 — clearing the logs is a removal confirmation: the ball waits while it is open.
         .wegaAttention(confirmingClear)
+    }
+
+    /// Either empty state draws the large head, so the sidebar's card steps aside.
+    static func hidesCompanion(_ emptyReason: LogEmptyReason?) -> Bool {
+        emptyReason != nil
     }
 
     private var errorCount: Int { store.entries.filter { $0.level == .error }.count }

@@ -123,7 +123,13 @@ struct MigrationView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: Bool.self) { ToolMiniBandLayout.isCollapsed(availableHeight: $0.size.height) } action: { bandCollapsed = $0 }
-        .wegaCompanionHidden(status != .results)
+        .wegaCompanionHidden(Self.hidesCompanion(status))
+    }
+
+    /// Before a scan the page shows the large head and during one the band sniffs, so the
+    /// sidebar's card comes back only with the results.
+    static func hidesCompanion(_ status: MigrationStatus) -> Bool {
+        status != .results
     }
 
     @ViewBuilder

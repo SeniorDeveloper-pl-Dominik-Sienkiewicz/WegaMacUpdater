@@ -194,7 +194,7 @@ struct InventoryView: View {
                     .padding(.bottom, 16)
             }
         }
-        .wegaCompanionHidden(isScanning || empty == .nothingRead)
+        .wegaCompanionHidden(Self.hidesCompanion(isScanning: isScanning, empty: empty))
         // UX-11c — native search (`.searchable`) in place of the hand-built toolbar field.
         // `.searchFocused` keeps UX-10's ⌘F able to move focus into it.
         .searchable(text: $search, prompt: tr("Szukaj po nazwie lub bundle ID…"))
@@ -360,6 +360,12 @@ struct InventoryView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
+    }
+
+    /// Scanning, the band sniffs; any empty list draws a large head. Either way the sidebar's card
+    /// steps aside, so the screen shows one Wega.
+    static func hidesCompanion(isScanning: Bool, empty: InventoryEmptyState?) -> Bool {
+        isScanning || empty != nil
     }
 
     private func setFilter(_ f: SourceFilter) { filter = filter == f ? .all : f }

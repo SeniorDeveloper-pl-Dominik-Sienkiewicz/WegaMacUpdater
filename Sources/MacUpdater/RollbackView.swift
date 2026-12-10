@@ -42,13 +42,18 @@ struct RollbackView: View {
         }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onGeometryChange(for: Bool.self) { ToolMiniBandLayout.isCollapsed(availableHeight: $0.size.height) } action: { bandCollapsed = $0 }
-            .wegaCompanionHidden(scan.undoableUpdates.isEmpty)
+            .wegaCompanionHidden(Self.hidesCompanion(hasUndoableUpdates: !scan.undoableUpdates.isEmpty))
             .undoConfirmation(target: $undoTarget, isPresented: $showUndoConfirmation)
             .wegaAttention(showUndoConfirmation)
             // The retention sweep can drop a snapshot between the last refresh and the
             // moment this destination is opened, so the list is re-read on arrival rather
             // than trusted from whenever the Updates tab last looked.
             .onAppear { scan.refreshUndoableUpdates() }
+    }
+
+    /// With nothing to undo the page shows the large head, so the sidebar's card steps aside.
+    static func hidesCompanion(hasUndoableUpdates: Bool) -> Bool {
+        !hasUndoableUpdates
     }
 
     /// How many copies wait and how long the one that goes first still does.

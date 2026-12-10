@@ -328,7 +328,7 @@ private struct CleanupBand: View {
         ToolMiniBand(title: tr("Porządki"), summary: isCollapsed ? content.collapsedSummary : content.summary,
                      action: action, state: content.state, isCollapsed: isCollapsed)
             .disabled(content.state == .calm && !(content.canReview && isIdle))
-            .wegaCompanionHidden(content.state == .empty || content.state.isScanning)
+            .wegaCompanionHidden(content.hidesCompanion)
     }
 
     private var action: ToolMiniBandAction? {
@@ -378,6 +378,8 @@ struct CleanupBandContent: Equatable {
     let collapsedSummary: String
     /// Whether "Przejrzyj i posprzątaj" can open: something is ticked and nothing is scanning.
     let canReview: Bool
+    /// Empty or scanning, Wega is on the band or the page, so the sidebar's card steps aside.
+    var hidesCompanion: Bool { state == .empty || state.isScanning }
 
     init(selection: CleanupSelection, selectable: [CleanupSelection.Item], progress: String?, emptySummary: String?) {
         if let progress {

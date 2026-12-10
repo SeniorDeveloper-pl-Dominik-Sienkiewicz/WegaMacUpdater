@@ -28,5 +28,14 @@ extension Translations {
         "Czytam dane aplikacji…": "Reading app data…",
         "%@ · razem %@": "%@ · total %@",
         "zostaje — używa jej też %@": "stays — %@ uses it too",
+        "Nazwa": "Name",
+        "Stan": "State",
+        "Sortuj": "Sort",
+        "Sortuj: %@": "Sort: %@",
+        "Nieaktualne": "Outdated",
+        "Nieaktualne: %@": "Outdated: %@",
+        "do aktualizacji": "to update",
+        "%@ · %@ z Homebrew · %@ do aktualizacji": "%@ · %@ from Homebrew · %@ to update",
+        "Aktualizacja %@": "Updated %@",
     ]
 }

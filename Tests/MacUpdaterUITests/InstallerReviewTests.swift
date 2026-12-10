@@ -7,7 +7,7 @@ import XCTest
 final class InstallerReviewTests: XCTestCase {
     func testInitialReviewFitsTheSingleFolderChooserHero() {
         withLanguage(.pl) {
-            let review = CleanupFileReviewView(page: .installers, search: "", store: CleanupFileReviewStore())
+            let review = CleanupFileReviewView(page: .installers, search: "", home: URL(filePath: "/Users/test"), store: CleanupFileReviewStore(), selection: .constant(CleanupSelection()))
             let hero = EmptyHero(title: "Przejrzyj stare instalatory",
                                  message: "Wybierz folder, np. Pobrane. Wega pokaże instalatory, których nie zmieniano od co najmniej 30 dni.",
                                  action: AnyView(Button {} label: { Label("Wybierz folder…", systemImage: "folder") }
@@ -33,9 +33,9 @@ final class InstallerReviewTests: XCTestCase {
         func height(_ files: [String], expanded: String?, width: CGFloat) -> CGFloat {
             let view = VStack(spacing: 0) {
                 ForEach(files, id: \.self) { name in
-                    CleanupInstallerRow(url: URL(filePath: "/example/" + name, directoryHint: .notDirectory),
-                                        size: 100_000_000, modified: .distantPast, installedVersion: nil,
-                                        expanded: .constant(name == expanded), onReveal: {}, onTrash: {})
+                    CleanupInstallerRow(url: URL(filePath: "/example/" + name, directoryHint: .notDirectory), home: URL(filePath: "/Users/test"),
+                                        size: 100_000_000, modified: .distantPast, installedVersion: nil, isChosen: .constant(false),
+                                        expanded: .constant(name == expanded), onReveal: {})
                 }
             }
             return NSHostingView(rootView: view.frame(width: width)).fittingSize.height

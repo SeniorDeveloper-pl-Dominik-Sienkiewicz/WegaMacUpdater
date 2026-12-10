@@ -135,7 +135,8 @@ struct WegaAttentionTests {
 
     @Test func cleanupSniffsWhileItScans() throws {
         let cleanup = try source("Sources/MacUpdater/CleanupView.swift")
-        #expect(cleanup.contains("SniffingScene(caption: tr(\"Przeglądam katalogi z PATH i wersje narzędzi. Niczego nie zmieniam.\"))"))
+        #expect(cleanup.contains("state = .scanning(progress: nil)"), "the mini-band's head sniffs during the scan")
+        #expect(cleanup.contains("ToolMiniBand(title: tr(\"Porządki\")"))
         #expect(!cleanup.contains("pose: .sniff, title: tr(\"Skanuję…\")"))
     }
 

@@ -12,7 +12,9 @@ struct CleanupFileReviewTests {
         let source = try String(contentsOf: view, encoding: .utf8)
         #expect(source.contains("CleanupFileReviewView("))
         #expect(Translations.en["Stare instalatory"] == "Old installers")
-        #expect(Translations.en["Porządki po Xcode"] == "Xcode cleanup")
+        #expect(withLanguage(.pl) { CleanupPage.xcode.pill.title } == "Po Xcode")
+        #expect(withLanguage(.en) { CleanupPage.xcode.pill.title } == "After Xcode")
+        #expect(Translations.en["Porządki po Xcode"] == nil, "the Xcode pill replaced the page title")
     }
 
     @Test func reviewMeasuresOnlyTheChosenFolderAndOrdersBySizeOrAge() async throws {

@@ -3,7 +3,6 @@ import Foundation
 extension Translations {
     static let cleanupFileReview: [String: String] = [
         "Stare instalatory": "Old installers",
-        "Porządki po Xcode": "Xcode cleanup",
         "Szukaj pliku lub projektu…": "Find a file or project…",
         "Przeniesiono do Kosza: %@": "Moved to Trash: %@",
         "Przejrzyj stare instalatory": "Review old installers",

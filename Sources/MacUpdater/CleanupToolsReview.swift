@@ -29,6 +29,8 @@ struct CleanupToolsReview {
     let warnings: [String]
     let mapAccessReminder: String?
     var count = 0
+    /// Every item a circle is offered on, search or not, in the report's order.
+    var selectable: [CleanupSelection.Item] = []
     var checkedTitle = tr("Sprawdzone obszary bez uwag")
     var inspectedToolMessage: String?
 
@@ -50,6 +52,7 @@ struct CleanupToolsReview {
             inspectedToolMessage = trf("Po sprawdzeniu ścieżki Terminala Wega nie znalazła kilku kopii %@.", inspectedTool)
         }
         for section in sections {
+            selectable += section.rows.compactMap(Self.selectableItem)
             guard let full = Presentation.layout(of: section, search: "", inspectedTool: inspectedTool) else { continue }
             count += full.actionCount
             let area = Area(section: section, quiet: full.quiet)
@@ -67,6 +70,15 @@ struct CleanupToolsReview {
                     cards.append(card)
                 }
             }
+        }
+    }
+
+    /// The circle replaces a row's removal button: a row gets one only when it offers a removal
+    /// today and `CleanupSelection` agrees that its finding's action is selectable.
+    static func selectableItem(for row: Presentation.Row) -> CleanupSelection.Item? {
+        switch row.button {
+        case .trash, .brew, .brewCleanup: row.finding.flatMap(CleanupSelection.item(for:))
+        case .copyCommand, .uninstallApp, .reviewAppCopies, nil: nil
         }
     }
 

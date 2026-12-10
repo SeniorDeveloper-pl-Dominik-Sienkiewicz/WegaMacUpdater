@@ -50,6 +50,10 @@ struct LocalizationCompletenessTests {
         "…i %@ wcześniejszych wydań",
         // Cleanup layout — the collapsed group's title and an origin line's count.
         "Bez akcji: %@ narzędzi", "Bez akcji: %@ pozycji", "%@ poleceń",
+        // Jedna Wega — Porządki selection summary and the batch success line.
+        "%@ zaznaczone", "Posprzątane: %@ pozycji",
+        // Jedna Wega — the Odinstaluj selection summary.
+        "Zaznaczone %@ aplikacji",
     ]
 
     @Test func everyTrpKeyHasPolishAndEnglishForms() throws {

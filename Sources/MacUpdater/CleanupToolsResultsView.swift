@@ -59,7 +59,7 @@ struct CleanupToolsResultsView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         ForEach(area.quiet.indices, id: \.self) { index in
-                            CleanupQuietItem(item: area.quiet[index], shellOrder: review.shellOrder, actions: actions)
+                            CleanupQuietItem(item: area.quiet[index], icon: area.section.kind.icon, shellOrder: review.shellOrder, actions: actions)
                         }
                     }
                 } label: {
@@ -80,7 +80,7 @@ struct CleanupToolCard: View {
     var body: some View {
         WegaCard(padded: false) {
             WegaCardHeader(icon: card.kind.icon, title: card.title, caption: card.subtitle) {
-                if let row = card.quickAction { CleanupFindingButton(row: row, actions: actions) }
+                if let row = card.quickAction { quickAction(row) }
             }
             if searching {
                 details
@@ -113,11 +113,24 @@ struct CleanupToolCard: View {
         }
     }
 
+    /// A removal in the header is the same circle its row carries; any other action stays a button.
+    @ViewBuilder
+    private func quickAction(_ row: CleanupPresentation.Row) -> some View {
+        if let circle = actions.circle(for: CleanupToolsReview.selectableItem(for: row)) {
+            Toggle(isOn: circle) { EmptyView() }
+                .toggleStyle(WegaQueueToggleStyle())
+                .labelsHidden()
+                .accessibilityLabel(card.title)
+        } else {
+            CleanupFindingButton(row: row, actions: actions)
+        }
+    }
+
     private var details: some View {
         ForEach(card.group.rows.indices, id: \.self) { index in
             let row = card.group.rows[index]
             if index > 0 { Divider().opacity(0.3) }
-            CleanupFindingRow(row: row, actions: actions, actionInHeader: card.quickAction?.button == row.button,
+            CleanupFindingRow(row: row, icon: card.kind.icon, actions: actions, actionInHeader: card.quickAction?.button == row.button,
                               approximateOrder: card.approximateOrder, firstInShell: card.firstInShell)
         }
     }
@@ -125,6 +138,7 @@ struct CleanupToolCard: View {
 
 private struct CleanupQuietItem: View {
     let item: CleanupPresentation.QuietItem
+    let icon: String
     let shellOrder: [String: Int]
     let actions: CleanupFindingActions
     @State private var expanded = false
@@ -151,7 +165,7 @@ private struct CleanupQuietItem: View {
         return VStack(alignment: .leading) {
             if let name = group.name { Text(name).font(.wega(.callout, weight: .semibold)) }
             ForEach(group.rows.indices, id: \.self) { index in
-                CleanupFindingRow(row: group.rows[index], actions: actions, actionInHeader: false, approximateOrder: shellOrder.isEmpty, firstInShell: first?.id)
+                CleanupFindingRow(row: group.rows[index], icon: icon, actions: actions, actionInHeader: false, approximateOrder: shellOrder.isEmpty, firstInShell: first?.id)
             }
         }
     }

@@ -5,11 +5,12 @@ import MacUpdaterCore
 enum CleanupPage: CaseIterable {
     case tools, installers, xcode
 
-    var title: String {
+    /// The pill that shows this page; its title is the page's name.
+    var pill: CleanupPill {
         switch self {
-        case .tools: tr("Narzędzia")
-        case .installers: tr("Stare instalatory")
-        case .xcode: tr("Porządki po Xcode")
+        case .tools: .tools
+        case .installers: .installers
+        case .xcode: .xcode
         }
     }
 }
@@ -17,29 +18,23 @@ enum CleanupPage: CaseIterable {
 struct CleanupFileReviewView: View {
     let page: CleanupPage
     let search: String
+    /// Shown as `~` in the rows' paths.
+    let home: URL
     @ObservedObject var store: CleanupFileReviewStore
+    @Binding var selection: CleanupSelection
     @State private var showsRuntimes = false
     @State private var order = CleanupFileOrder.largest
-    @State private var confirming: ReviewedCleanupFile?
 
     var body: some View {
         Group {
             if page == .xcode {
                 xcodeReview
             } else {
-                CleanupInstallerReviewView(store: store) { confirming = $0 }
+                CleanupInstallerReviewView(store: store, home: home, selection: $selection)
             }
         }
-        .alert(item: $confirming) { file in
-            let details = file.id.path + "\n\n" + (page == .installers
-                ? tr("Do Kosza trafi wybrany instalator.")
-                : tr("Do Kosza trafi katalog danych kompilacji wraz z logami i wynikami testów. Xcode ponownie zbuduje projekt przy kolejnym użyciu."))
-            return Alert(title: Text(trf("Przenieść „%@” do Kosza?", file.name)), message: Text(details),
-                         primaryButton: .cancel(Text(tr("Anuluj"))),
-                         secondaryButton: .destructive(Text(tr("Przenieś do Kosza"))) { store.moveToTrash(file) })
-        }
         .sheet(isPresented: $showsRuntimes) { SimulatorRuntimeReviewView(store: store) }
-        .wegaAttention(confirming != nil || store.error != nil || showsRuntimes)
+        .wegaAttention(store.error != nil || CleanupBatchLines(files: store.batchResult).stopped != nil || showsRuntimes)
     }
 
     private var xcodeReview: some View {
@@ -69,10 +64,10 @@ struct CleanupFileReviewView: View {
     @ViewBuilder
     private func results(_ files: [ReviewedCleanupFile]) -> some View {
         let visible = order.visibleFiles(files, search: search)
-        if visible.isEmpty {
-            let searching = !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            Text(searching ? tr("Brak pasujących pozycji.") : tr("Nie znaleziono danych projektów ani archiwów Xcode."))
-                .foregroundStyle(.secondary)
+        if files.isEmpty {
+            EmptyHero(title: tr("Czysto! Nic tu po mnie."), message: tr("Nie znaleziono danych projektów ani archiwów Xcode."), compact: true)
+        } else if visible.isEmpty {
+            Text(tr("Brak pasujących pozycji.")).foregroundStyle(.secondary)
         } else {
             List {
                 let projects = visible.filter { if case .xcode(let item) = $0 { item.kind == .derivedData } else { false } }
@@ -89,36 +84,51 @@ struct CleanupFileReviewView: View {
     }
 
     private func row(_ file: ReviewedCleanupFile) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: file.name).font(.wega(.body, weight: .semibold)).lineLimit(2)
-                HStack {
-                    Text(file.bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? tr("rozmiar nieznany"))
-                    Text(file.modified, format: .dateTime.year().month().day().hour().minute())
-                }
-                .font(.wega(.footnote)).foregroundStyle(.secondary)
-                if case let .xcode(item) = file {
-                    Text(verbatim: file.id.path).lineLimit(1).truncationMode(.middle)
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                WegaFamilyRow(
+                    icon: file.isArchive ? "archivebox" : "hammer", title: file.name,
+                    detail: CleanupReportRenderer.tildePath(file.id.path, home: home),
+                    value: file.bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? tr("rozmiar nieznany"),
+                    state: isChosen(file) ? .selected : .normal,
+                    isChosen: circle(for: file)
+                )
+                Text(file.modified, format: .dateTime.year().month().day().hour().minute())
+                    .font(.wega(.footnote)).foregroundStyle(.secondary)
+                    .padding(.leading, 8)
+                if file.isDerivedData && !file.canTrash {
+                    Text(tr("Tylko podgląd: dane są świeże lub nie udało się potwierdzić, że można je usunąć."))
                         .font(.wega(.footnote)).foregroundStyle(.secondary)
-                    if item.kind == .derivedData && !file.canTrash {
-                        Text(tr("Tylko podgląd: dane są świeże lub nie udało się potwierdzić, że można je usunąć."))
-                            .font(.wega(.footnote)).foregroundStyle(.secondary)
-                    }
+                        .padding(.leading, 8)
                 }
             }
-            Spacer()
             Button { NSWorkspace.shared.activateFileViewerSelecting([file.id]) } label: {
                 Image(systemName: "folder")
             }
             .help(tr("Pokaż w Finderze")).accessibilityLabel(trf("Pokaż w Finderze: %@", file.name))
-            if file.canTrash {
-                Button { confirming = file } label: { Image(systemName: "trash") }
-                    .help(tr("Przenieś do Kosza")).accessibilityLabel(trf("Przenieś do Kosza: %@", file.name))
-            }
         }
         .buttonStyle(.borderless)
         .disabled(store.phase != .idle)
-        .padding(.vertical, 4)
+    }
+
+    private func isChosen(_ file: ReviewedCleanupFile) -> Bool {
+        selection.isSelected(file.id.path)
+    }
+
+    /// The circle, only on a file `CleanupSelection` lets the user tick.
+    private func circle(for file: ReviewedCleanupFile) -> Binding<Bool>? {
+        guard let item = CleanupSelection.item(id: file.id, bytes: file.bytes, canTrash: file.canTrash) else { return nil }
+        return Binding(get: { selection.isSelected(item.id) }, set: { _ in selection.toggle(item.id) })
+    }
+}
+
+private extension ReviewedCleanupFile {
+    var isArchive: Bool {
+        if case .xcode(let item) = self { item.kind == .archive } else { false }
+    }
+
+    var isDerivedData: Bool {
+        if case .xcode(let item) = self { item.kind == .derivedData } else { false }
     }
 }
 
@@ -139,7 +149,10 @@ struct CleanupFileReviewStatus: View {
     @ObservedObject var store: CleanupFileReviewStore
 
     @ViewBuilder var body: some View {
+        let batch = CleanupBatchLines(files: store.batchResult)
         if let error = store.error { ErrorBanner(message: error) }
+        if let stopped = batch.stopped { ErrorBanner(message: stopped) }
+        if let removed = batch.removed { CleanupBatchRemovedLine(text: removed) }
         if let name = store.movedName {
             Label(trf("Przeniesiono do Kosza: %@", name), systemImage: "checkmark.circle")
                 .font(.wega(.subheadline))

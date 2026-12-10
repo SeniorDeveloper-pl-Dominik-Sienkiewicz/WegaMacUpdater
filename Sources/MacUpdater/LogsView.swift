@@ -37,6 +37,7 @@ struct LogsView: View {
     // OBS-02 — "Kopiuj" hands over the 2000 lines currently on screen. The export hands over
     // both log files plus the environment they were produced in, redacted.
     @State private var diagnosticsExport = DiagnosticsExportController()
+    @State private var bandCollapsed = false
 
     private var visible: [LogEntry] {
         // Najnowsze na górze.
@@ -45,23 +46,32 @@ struct LogsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            band
+                .padding([.top, .horizontal], 16)
+                .padding(.bottom, 12)
             toolbar
             DiagnosticsExportStatusRow(controller: diagnosticsExport)
                 .padding(.horizontal, 16)
                 .padding(.vertical, diagnosticsExport.outcome == nil || diagnosticsExport.outcome == .cancelled ? 0 : 6)
-            Divider().opacity(0.5)
             if let reason = logEmptyReason(totalCount: store.entries.count, visibleCount: visible.count) {
                 emptyState(reason)
             } else {
-                List(visible, selection: $selection) { entry in
-                    LogRow(entry: entry)
-                        .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
-                        .listRowSeparator(.hidden)
+                WegaCard(padded: false) {
+                    List(visible, selection: $selection) { entry in
+                        LogRow(entry: entry)
+                            .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .scrollEdgeEffectStyle(.soft, for: .top)
                 }
-                .listStyle(.plain)
-                .scrollEdgeEffectStyle(.soft, for: .top)
+                .padding([.horizontal, .bottom], 16)
             }
         }
+        .onGeometryChange(for: Bool.self) { ToolMiniBandLayout.isCollapsed(availableHeight: $0.size.height) } action: { bandCollapsed = $0 }
+        .wegaCompanionHidden(Self.hidesCompanion(logEmptyReason(totalCount: store.entries.count, visibleCount: visible.count)))
         // UX-11c — native `.searchable` in place of the toolbar's hand-built search field.
         .searchable(text: $search, prompt: tr("Szukaj w logach…"))
         .searchFocused($searchFocused)
@@ -79,76 +89,116 @@ struct LogsView: View {
         .wegaAttention(confirmingClear)
     }
 
+    /// Either empty state draws the large head, so the sidebar's card steps aside.
+    static func hidesCompanion(_ emptyReason: LogEmptyReason?) -> Bool {
+        emptyReason != nil
+    }
+
+    private var errorCount: Int { store.entries.filter { $0.level == .error }.count }
+
+    private var band: some View {
+        ToolMiniBand(
+            title: tr("Logi"),
+            summary: trf("Wpisy: %@ · błędy: %@", "\(store.entries.count)", "\(errorCount)"),
+            action: ToolMiniBandAction(title: tr("Zgłoś błąd…")) { startReport() },
+            state: store.entries.isEmpty ? .empty : .calm,
+            isCollapsed: bandCollapsed
+        )
+    }
+
+    /// The pills and the quiet trash button share a line; the three secondary actions fit
+    /// beside them only in a wide window, so they drop to a line of their own otherwise.
     private var toolbar: some View {
-        HStack(spacing: 10) {
-            Picker("", selection: $filter) {
-                ForEach(LogLevelFilter.allCases) { Text($0.label).tag($0) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                levelPills
+                Spacer(minLength: 8)
+                secondaryActions
+                clearButton
             }
-            .pickerStyle(.segmented)
-            .frame(width: 320)
-
-            Spacer()
-
-            Button { revealInFinder() } label: { Label(tr("Pokaż w Finderze"), systemImage: "folder") }
-                .buttonStyle(.plain).foregroundStyle(Color.wegaHoney)
-            Button { copyVisible() } label: { Label(tr("Kopiuj"), systemImage: "doc.on.doc") }
-                .buttonStyle(.plain).foregroundStyle(Color.wegaHoney)
-            Button {
-                Task { await diagnosticsExport.export() }
-            } label: {
-                Label(tr("Eksportuj diagnostykę"), systemImage: "shippingbox")
-            }
-            .buttonStyle(.plain).foregroundStyle(Color.wegaHoney)
-            .disabled(diagnosticsExport.isExporting)
-            .help(tr("Zapisuje paczkę zip z oboma plikami logów i kontekstem środowiska. Wykryte dane wrażliwe zastępuję znacznikami."))
-            Button { startReport() } label: {
-                Label(tr("Zgłoś błąd…"), systemImage: "exclamationmark.bubble")
-            }
-            .buttonStyle(.plain).foregroundStyle(Color.wegaHoney)
-            .help(tr("Zaznacz wpisy w logu, jeśli chcesz je dołączyć."))
-            Button { confirmingClear = true } label: { Label(tr("Wyczyść"), systemImage: "trash") }
-                .buttonStyle(.plain).foregroundStyle(Color.wegaDanger)
-                .confirmationDialog(tr("Wyczyścić logi?"), isPresented: $confirmingClear) {
-                    Button(tr("Wyczyść"), role: .destructive) { clearLog() }
-                    Button(tr("Anuluj"), role: .cancel) { /* tylko zamyka dialog */ }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    levelPills
+                    Spacer(minLength: 8)
+                    clearButton
                 }
+                HStack(spacing: 8) {
+                    secondaryActions
+                    Spacer(minLength: 0)
+                }
+            }
         }
         .padding(.horizontal, 16)
-        .frame(height: 48)
+        .padding(.bottom, 10)
+    }
+
+    private var levelPills: some View {
+        HStack(spacing: 6) {
+            ForEach(LogLevelFilter.allCases) { level in
+                WegaPill(label: level.label, value: level, selection: $filter)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var secondaryActions: some View {
+        Button { revealInFinder() } label: { Label(tr("Pokaż w Finderze"), systemImage: "folder") }
+            .buttonStyle(WegaSecondaryButtonStyle())
+        Button { copyVisible() } label: { Label(tr("Kopiuj"), systemImage: "doc.on.doc") }
+            .buttonStyle(WegaSecondaryButtonStyle())
+        Button {
+            Task { await diagnosticsExport.export() }
+        } label: {
+            Label(tr("Eksportuj diagnostykę"), systemImage: "shippingbox")
+        }
+        .buttonStyle(WegaSecondaryButtonStyle())
+        .disabled(diagnosticsExport.isExporting)
+        .help(tr("Zapisuje paczkę zip z oboma plikami logów i kontekstem środowiska. Wykryte dane wrażliwe zastępuję znacznikami."))
+    }
+
+    private var clearButton: some View {
+        Button { confirmingClear = true } label: {
+            Image(systemName: "trash")
+                .foregroundStyle(Color.wegaDanger)
+                .frame(minWidth: WegaLayout.pillHeight, minHeight: WegaLayout.pillHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tr("Wyczyść"))
+        .help(tr("Wyczyść"))
+        .confirmationDialog(tr("Wyczyścić logi?"), isPresented: $confirmingClear) {
+            Button(tr("Wyczyść"), role: .destructive) { clearLog() }
+            Button(tr("Anuluj"), role: .cancel) { /* tylko zamyka dialog */ }
+        }
     }
 
     // UX-06 — an empty log and a filter that hides everything are different situations, so
-    // each gets its own state. "Nothing has happened yet" rests; "nothing matches the filter"
-    // sniffs and offers a way back to the full list.
+    // each gets its own state: "nothing has happened yet" rests, "nothing matches the filter"
+    // offers a way back to the full list.
     @ViewBuilder
     private func emptyState(_ reason: LogEmptyReason) -> some View {
         switch reason {
         case .noEntries:
-            VStack(spacing: 16) {
-                Spacer()
-                WegaFull(pose: .idle, size: 120)
-                Text(tr("Cicho jak makiem zasiał — żadnych zdarzeń."))
-                    .font(.wega(.body)).foregroundStyle(.secondary)
-                Spacer()
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            EmptyHero(
+                pose: .idle,
+                title: tr("Cicho jak makiem zasiał — żadnych zdarzeń."),
+                message: tr("Wpisy pojawią się tu, gdy Wega zacznie pracować."),
+                compact: true
+            )
         case .noFilterMatches:
-            VStack(spacing: 12) {
-                Spacer()
-                WegaFull(pose: .sniff, size: 120)
-                Text(tr("Nic nie pasuje do filtra."))
-                    .font(.wega(.body)).foregroundStyle(.secondary)
-                Text(tr("Zmień poziom lub frazę wyszukiwania, żeby zobaczyć więcej zdarzeń."))
-                    .font(.wega(.callout)).foregroundStyle(.tertiary)
-                    .multilineTextAlignment(.center)
-                Button(tr("Wyczyść filtr")) {
-                    filter = .all
-                    search = ""
-                }
-                .controlSize(.small)
-                Spacer()
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            EmptyHero(
+                pose: .sniff,
+                title: tr("Nic nie pasuje do filtra."),
+                message: tr("Zmień poziom lub frazę wyszukiwania, żeby zobaczyć więcej zdarzeń."),
+                action: AnyView(
+                    Button(tr("Wyczyść filtr")) {
+                        filter = .all
+                        search = ""
+                    }
+                    .buttonStyle(WegaSecondaryButtonStyle())
+                ),
+                compact: true
+            )
         }
     }
 

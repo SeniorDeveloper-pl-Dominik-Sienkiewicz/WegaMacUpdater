@@ -80,7 +80,7 @@ struct UninstallResultList: View {
             }
         }
         .padding(.horizontal, 12)
-        .background(Color(NSColor.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.wegaCardSurface, in: RoundedRectangle(cornerRadius: WegaLayout.cardRadius))
     }
 
     private func fileGroupBinding(for kind: UninstallFileGroup.Kind) -> Binding<Bool> {

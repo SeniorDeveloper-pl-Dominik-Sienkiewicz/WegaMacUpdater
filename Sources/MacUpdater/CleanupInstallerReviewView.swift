@@ -1,11 +1,11 @@
 import AppKit
 import SwiftUI
 import MacUpdaterCore
-import UniformTypeIdentifiers
 
 struct CleanupInstallerReviewView: View {
     @ObservedObject var store: CleanupFileReviewStore
-    let onTrash: (ReviewedCleanupFile) -> Void
+    let home: URL
+    @Binding var selection: CleanupSelection
 
     @State private var search = ""
     @FocusState private var searchFocused: Bool
@@ -83,34 +83,38 @@ struct CleanupInstallerReviewView: View {
     @ViewBuilder
     private func results(_ files: [ReviewedCleanupFile]) -> some View {
         let visible = order.visibleFiles(files, search: search)
-        if visible.isEmpty {
-            Text(files.isEmpty ? tr("Brak instalatorów dla wybranego wieku.") : tr("Brak pasujących pozycji."))
+        if files.isEmpty {
+            EmptyHero(title: tr("Czysto! Nic tu po mnie."), message: tr("Brak instalatorów dla wybranego wieku."), compact: true)
+        } else if visible.isEmpty {
+            Text(tr("Brak pasujących pozycji."))
                 .foregroundStyle(.secondary)
                 .padding(.vertical, 8)
         } else {
             ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(visible) { file in
-                        if case let .installer(item, _) = file {
-                            if file.id != visible.first?.id { Divider() }
-                            CleanupInstallerRow(url: file.id, size: item.size, modified: item.modifiedAt,
-                                                installedVersion: item.installedVersion,
-                                                expanded: Binding(get: { expandedFile == file.id },
-                                                                  set: { expandedFile = $0 ? file.id : nil }),
-                                                onReveal: { NSWorkspace.shared.activateFileViewerSelecting([file.id]) },
-                                                onTrash: { onTrash(file) })
+                WegaCard {
+                    LazyVStack(spacing: 0) {
+                        ForEach(visible) { file in
+                            if case let .installer(item, _) = file {
+                                if file.id != visible.first?.id { Divider() }
+                                CleanupInstallerRow(url: file.id, home: home, size: item.size, modified: item.modifiedAt,
+                                                    installedVersion: item.installedVersion, isChosen: circle(for: file),
+                                                    expanded: Binding(get: { expandedFile == file.id },
+                                                                      set: { expandedFile = $0 ? file.id : nil }),
+                                                    onReveal: { NSWorkspace.shared.activateFileViewerSelecting([file.id]) })
+                            }
                         }
                     }
-                }
-                .padding(.horizontal, WegaLayout.cardPadding)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: WegaLayout.cardRadius))
-                .overlay {
-                    RoundedRectangle(cornerRadius: WegaLayout.cardRadius).strokeBorder(.quaternary)
-                        .allowsHitTesting(false)
+                    .padding(.horizontal, 8)
                 }
             }
             .disabled(store.phase != .idle)
         }
+    }
+
+    /// The circle, only on an installer `CleanupSelection` lets the user tick.
+    private func circle(for file: ReviewedCleanupFile) -> Binding<Bool>? {
+        guard let item = CleanupSelection.item(id: file.id, bytes: file.bytes, canTrash: file.canTrash) else { return nil }
+        return Binding(get: { selection.isSelected(item.id) }, set: { _ in selection.toggle(item.id) })
     }
 
     private func chooseFolder() {
@@ -161,56 +165,57 @@ enum InstallerReviewSummary {
     }
 }
 
+/// One installer: a family row with its circle, `~` folder, date and size, and a chevron that
+/// opens what moving it to the Trash means and where to find it.
 struct CleanupInstallerRow: View {
     let url: URL
+    let home: URL
     let size: Int64
     let modified: Date
     let installedVersion: String?
+    let isChosen: Binding<Bool>?
     @Binding var expanded: Bool
     let onReveal: () -> Void
-    let onTrash: () -> Void
-
-    private static let diskImage = NSWorkspace.shared.icon(for: UTType(filenameExtension: "dmg") ?? .diskImage)
-    private static let package = NSWorkspace.shared.icon(for: UTType(filenameExtension: "pkg") ?? .package)
 
     var body: some View {
-        WegaDisclosure(isExpanded: $expanded) {
-            VStack(alignment: .leading, spacing: 4) {
-                if let installedVersion { Text(trf("Zainstalowana wersja: %@", installedVersion)) }
-                Text(trf("Do Kosza trafi tylko plik %@.", url.lastPathComponent))
-                Text(tr("Możesz go przywrócić do czasu opróżnienia Kosza."))
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { actions }.fixedSize()
-                    VStack(alignment: .leading, spacing: 6) { actions }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                WegaFamilyRow(icon: url.pathExtension.lowercased() == "pkg" ? "shippingbox" : "opticaldiscdrive",
+                              title: url.lastPathComponent, detail: detail,
+                              value: InstallerReviewSummary.sizeText(size),
+                              state: isChosen?.wrappedValue == true ? .selected : .normal, isChosen: isChosen)
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
                 }
-                .padding(.top, 6)
+                .buttonStyle(.borderless)
+                .accessibilityLabel(trf("Szczegóły: %@", url.lastPathComponent))
+                .accessibilityValue(tr(expanded ? "rozwinięte" : "zwinięte"))
             }
-            .font(.wega(.callout))
-            .padding(.leading, 60)
-            .padding(.bottom, 12)
-        } label: {
-            HStack(spacing: 12) {
-                Image(nsImage: url.pathExtension.lowercased() == "pkg" ? Self.package : Self.diskImage)
-                    .resizable().scaledToFit().frame(width: 32, height: 32)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: url.lastPathComponent).font(.wega(.headline)).lineLimit(2).truncationMode(.middle)
-                    Text(trf("Zmieniono %@", modified.formatted(.dateTime.day().month(.abbreviated).year()
-                        .locale(Locale(identifier: LocalizedStrings.current.rawValue)))))
-                        .font(.wega(.subheadline)).foregroundStyle(.secondary)
+            if expanded {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let installedVersion { Text(trf("Zainstalowana wersja: %@", installedVersion)) }
+                    Text(trf("Do Kosza trafi tylko plik %@.", url.lastPathComponent))
+                    Text(tr("Możesz go przywrócić do czasu opróżnienia Kosza."))
+                    Button(action: onReveal) { Label(tr("Pokaż w Finderze"), systemImage: "folder") }
+                        .accessibilityLabel(trf("Pokaż w Finderze: %@", url.lastPathComponent))
+                        .padding(.top, 6)
                 }
-                Spacer(minLength: 4)
-                Text(InstallerReviewSummary.sizeText(size)).font(.wega(.body)).monospacedDigit().fixedSize()
+                .font(.wega(.callout))
+                .padding(.leading, 48)
+                .padding(.bottom, 12)
             }
-            .padding(.vertical, 12)
-            .layoutPriority(1)
         }
     }
 
-    @ViewBuilder private var actions: some View {
-        Button(action: onReveal) { Label(tr("Pokaż w Finderze"), systemImage: "folder") }
-            .accessibilityLabel(trf("Pokaż w Finderze: %@", url.lastPathComponent))
-        Button(action: onTrash) { Label(tr("Przenieś do Kosza…"), systemImage: "trash") }
-            .accessibilityLabel(trf("Przenieś do Kosza: %@", url.lastPathComponent))
+    private var detail: String {
+        let folder = CleanupReportRenderer.tildePath(url.deletingLastPathComponent().path, home: home)
+        let changed = trf("Zmieniono %@", modified.formatted(.dateTime.day().month(.abbreviated).year()
+            .locale(Locale(identifier: LocalizedStrings.current.rawValue))))
+        return folder + " · " + changed
     }
 }

@@ -5,8 +5,8 @@ import XCTest
 
 @testable import WegaMacUpdater
 
-/// The confirmation sheet's geometry, as the Uninstall sheet's is pinned: long content scrolls
-/// while the risk line, the acknowledgement and the buttons stay on screen.
+/// The review sheet's geometry, as the Uninstall sheet's is pinned: long content scrolls while
+/// the risk line, the acknowledgement and the buttons stay on screen.
 @MainActor
 final class CleanupConfirmationSheetTests: XCTestCase {
     private static let home = URL(filePath: "/Users/cleanup-test", directoryHint: .isDirectory)
@@ -17,7 +17,7 @@ final class CleanupConfirmationSheetTests: XCTestCase {
                 .environment(\.dynamicTypeSize, .accessibility5)
         )
 
-        XCTAssertGreaterThanOrEqual(hostingView.fittingSize.width, 480)
+        XCTAssertGreaterThanOrEqual(hostingView.fittingSize.width, 440, "the shared sheet's width")
         XCTAssertLessThanOrEqual(
             hostingView.fittingSize.height, 760,
             "the process arguments must scroll, not push the confirmation buttons off screen"
@@ -43,16 +43,23 @@ final class CleanupConfirmationSheetTests: XCTestCase {
     func testShortConfirmationKeepsAUsableSize() {
         let hostingView = NSHostingView(rootView: sheet(for: Self.finding(status: .unused)))
 
-        XCTAssertGreaterThanOrEqual(hostingView.fittingSize.width, 480)
+        XCTAssertGreaterThanOrEqual(hostingView.fittingSize.width, 440, "the shared sheet's width")
         XCTAssertGreaterThan(hostingView.fittingSize.height, 300)
     }
 
-    func testTheSheetStatesTheEffectAndConfirmsInRed() throws {
+    /// Danger tint only on the confirm, no honey fill: the review draws no button of its own and
+    /// takes the one red confirm from the shared sheet.
+    func testTheSheetStatesTheEffectAndConfirmsInRedOnTheSharedSheet() throws {
         let sheet = try source("Sources/MacUpdater/CleanupConfirmationSheet.swift")
-        XCTAssertTrue(sheet.contains("if let effect = confirmation.effect"))
-        let buttons = try XCTUnwrap(sheet.range(of: "private func buttons(")).upperBound
-        XCTAssertTrue(sheet[buttons...].prefix(900).contains(".tint(Color.wegaDanger)"))
-        XCTAssertFalse(sheet[buttons...].prefix(900).contains("Color.wegaHoneyFill"))
+        XCTAssertTrue(sheet.contains("if let effect = item.effect"))
+        XCTAssertTrue(sheet.contains("WegaConfirmationSheet("))
+        XCTAssertTrue(sheet.contains("role: .destructive"))
+        XCTAssertFalse(sheet.contains("Button("), "the shared sheet draws the buttons")
+        XCTAssertFalse(sheet.contains("Color.wegaHoneyFill"))
+        let shared = try source("Sources/MacUpdater/WegaConfirmationSheet.swift")
+        let destructive = try XCTUnwrap(shared.range(of: "case .destructive:")).upperBound
+        XCTAssertTrue(shared[destructive...].prefix(300).contains(".tint(Color.wegaDanger)"))
+        XCTAssertFalse(shared[destructive...].prefix(300).contains("Color.wegaHoneyFill"))
         let view = try source("Sources/MacUpdater/CleanupView.swift")
         XCTAssertTrue(view.contains(".help(CleanupPresentation.effectText(for: .command(command)) ?? \"\")"))
     }
@@ -72,8 +79,8 @@ final class CleanupConfirmationSheetTests: XCTestCase {
         )
     }
 
-    private func sheet(for finding: CleanupFinding) -> CleanupConfirmationSheet {
-        CleanupConfirmationSheet(store: Self.store(), finding: finding, onClose: {})
+    private func sheet(for finding: CleanupFinding) -> CleanupToolsReviewSheet {
+        CleanupToolsReviewSheet(store: Self.store(), findings: [finding], onClose: {})
     }
 
     private static func store() -> CleanupStore {

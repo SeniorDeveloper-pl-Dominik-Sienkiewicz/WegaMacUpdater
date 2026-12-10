@@ -1,4 +1,5 @@
 import AppKit
+import MacUpdaterCore
 import SwiftUI
 import Testing
 import WegaTestSupport
@@ -58,6 +59,71 @@ struct WegaCompanionVisibilityTests {
         WegaCompanionHiddenKey.reduce(value: &value) { true }
         WegaCompanionHiddenKey.reduce(value: &value) { false }
         #expect(value == true, "one screen asking is enough")
+    }
+
+    // MARK: - R4.7: which tool states hide the card
+
+    /// Porządki: the band's own Wega sniffs during a scan and the clean result shows the large
+    /// head, so the card steps aside for both and comes back for the list.
+    @Test func porzadkiHidesTheCardWhileEmptyOrScanning() {
+        let selection = CleanupSelection(pill: .tools)
+        func content(progress: String?, empty: String?) -> CleanupBandContent {
+            CleanupBandContent(selection: selection, selectable: [], progress: progress, emptySummary: empty)
+        }
+        #expect(content(progress: "Skanuję…", empty: nil).hidesCompanion)
+        #expect(content(progress: nil, empty: "Nic do sprzątnięcia").hidesCompanion)
+        #expect(!content(progress: nil, empty: nil).hidesCompanion)
+    }
+
+    /// Odinstaluj also hides it on its scan failure: an error carries no Wega (R4.2).
+    @Test func odinstalujHidesTheCardWhileEmptyScanningOrFailed() {
+        func hides(_ state: UninstallListState) -> Bool {
+            UninstallView.hidesCompanion(UninstallView.bandState(for: state))
+        }
+        #expect(hides(.loading))
+        #expect(hides(.empty))
+        #expect(hides(.scanFailed))
+        #expect(!hides(.populated))
+    }
+
+    /// Spis draws a large head for every empty list, the filtered one included.
+    @Test func spisHidesTheCardWhileEmptyOrScanning() {
+        #expect(InventoryView.hidesCompanion(isScanning: true, empty: nil))
+        #expect(InventoryView.hidesCompanion(isScanning: false, empty: .nothingRead))
+        #expect(InventoryView.hidesCompanion(isScanning: false, empty: .noMatches))
+        #expect(!InventoryView.hidesCompanion(isScanning: false, empty: nil))
+    }
+
+    @Test func doHomebrewHidesTheCardUntilItHasResults() {
+        #expect(MigrationView.hidesCompanion(.ready))
+        #expect(MigrationView.hidesCompanion(.scanning))
+        #expect(!MigrationView.hidesCompanion(.results))
+    }
+
+    @Test func cofnijAndLogiHideTheCardOnlyWhenEmpty() {
+        #expect(RollbackView.hidesCompanion(hasUndoableUpdates: false))
+        #expect(!RollbackView.hidesCompanion(hasUndoableUpdates: true))
+        #expect(LogsView.hidesCompanion(.noEntries))
+        #expect(LogsView.hidesCompanion(.noFilterMatches))
+        #expect(!LogsView.hidesCompanion(nil))
+    }
+
+    /// Each tool reports its own rule, and Updates reports nothing: its states keep the card.
+    @Test func eachToolReportsItsRuleAndUpdatesNone() throws {
+        let reports = [
+            "CleanupView.swift": ".wegaCompanionHidden(content.hidesCompanion)",
+            "UninstallView.swift": ".wegaCompanionHidden(Self.hidesCompanion(bandState))",
+            "InventoryView.swift": ".wegaCompanionHidden(Self.hidesCompanion(isScanning: isScanning, empty: empty))",
+            "MigrationView.swift": ".wegaCompanionHidden(Self.hidesCompanion(status))",
+            "RollbackView.swift": ".wegaCompanionHidden(Self.hidesCompanion(hasUndoableUpdates: !scan.undoableUpdates.isEmpty))",
+            "LogsView.swift": ".wegaCompanionHidden(Self.hidesCompanion(logEmptyReason("
+        ]
+        for (file, call) in reports {
+            let source = try PackageSourceLocator.read("Sources/MacUpdater/" + file)
+            #expect(source.contains(call), "\(file)")
+            #expect(source.components(separatedBy: ".wegaCompanionHidden(").count == 2, "\(file): one report")
+        }
+        #expect(!(try PackageSourceLocator.read("Sources/MacUpdater/UpdateView.swift")).contains(".wegaCompanionHidden("))
     }
 
     private func card(isHidden: Bool) -> some View {

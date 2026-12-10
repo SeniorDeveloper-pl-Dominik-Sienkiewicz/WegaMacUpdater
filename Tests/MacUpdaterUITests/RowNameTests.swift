@@ -24,7 +24,7 @@ struct RowNameTests {
         #expect(!view.contains("private struct PlanPreviewCaskRow"))
         #expect(try source("Sources/MacUpdater/PlanPreviewCaskRow.swift").contains("Text(token)"))
         #expect(try source("Sources/MacUpdater/InspectorPane.swift").contains("CaskDisplayName.name(token: item.name, appPath: iconPath)"))
-        #expect(try source("Sources/MacUpdater/UpdateViewSupport.swift").contains("CaskDisplayName.name(token: item.token, appPath: URL(fileURLWithPath: item.appPath))"))
+        #expect(try source("Sources/MacUpdater/UndoUpdateSection.swift").contains("CaskDisplayName.name(token: item.token, appPath: URL(fileURLWithPath: item.appPath))"))
         #expect(try source("Sources/MacUpdater/UndoConfirmation.swift").contains("CaskDisplayName.name(token: $0.token, appPath: URL(fileURLWithPath: $0.appPath))"),
                 "the undo question both screens ask names the app")
         #expect(try source("Sources/MacUpdater/RollbackView.swift").contains(".undoConfirmation(target: $undoTarget, isPresented: $showUndoConfirmation)"))
@@ -48,13 +48,13 @@ struct RowNameTests {
     }
 
     @Test func undoNamesTheTokenOnlyWhenItDiffersFromTheAppName() {
-        func height(appPath: String) -> CGFloat {
-            let update = UndoableUpdate(operationID: UUID(), token: "slack", appPath: appPath,
-                                        restoredVersion: "1", updatedAt: Date(), expiresAt: Date().addingTimeInterval(60))
-            let section = UndoUpdateSection(items: [update], busyToken: nil, onUndo: { _ in }).frame(width: 520)
-            return NSHostingView(rootView: section).fittingSize.height
+        func tokenLabel(appPath: String) -> String? {
+            UndoUpdateSection.tokenLabel(for: UndoableUpdate(
+                operationID: UUID(), token: "slack", appPath: appPath,
+                restoredVersion: "1", updatedAt: Date(), expiresAt: Date().addingTimeInterval(60)))
         }
-        #expect(height(appPath: "/Applications/Slack Beta.app") > height(appPath: "/Applications/slack.app"))
+        #expect(tokenLabel(appPath: "/Applications/Slack Beta.app") == "slack")
+        #expect(tokenLabel(appPath: "/Applications/slack.app") == nil)
     }
 
     @Test func twoCasksWithOneAppNameAreToldApartByToken() {

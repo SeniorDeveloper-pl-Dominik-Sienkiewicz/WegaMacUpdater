@@ -130,6 +130,8 @@ struct UninstallLeftoverSelection: View {
     let catalogUnavailable: Bool
     let applicationsIncomplete: Bool
     let measure: @Sendable (URL) async -> LeftoverSize
+    /// Why a ticked file stays anyway: an app taken out of the review still uses it.
+    var keptNote: (LeftoverItem) -> String? = { _ in nil }
 
     @State private var sizes: [String: LeftoverSize] = [:]
 
@@ -210,11 +212,6 @@ struct UninstallLeftoverSelection: View {
                 }
             }
         }
-        .padding(12)
-        .background(
-            Color(NSColor.controlBackgroundColor),
-            in: RoundedRectangle(cornerRadius: 10)
-        )
         .task(id: groups.map(\.id)) { await measureSizes() }
     }
 
@@ -232,6 +229,7 @@ struct UninstallLeftoverSelection: View {
                 item: item,
                 size: sizes[item.url.path],
                 isOn: selected.contains(item.url.path),
+                keptNote: keptNote(item),
                 toggle: { toggle(item.url.path) }
             )
         }
@@ -255,6 +253,7 @@ private struct UninstallLeftoverRow: View {
     let item: LeftoverItem
     let size: LeftoverSize?
     let isOn: Bool
+    let keptNote: String?
     let toggle: @MainActor @Sendable () -> Void
 
     private var sourceLabel: String { UninstallLeftoverPresentation.sourceLabel(item) }
@@ -290,10 +289,18 @@ private struct UninstallLeftoverRow: View {
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                if let keptNote {
+                    Text(keptNote)
+                        .font(.wega(.footnote, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .contentShape(Rectangle())
         }
         .toggleStyle(WegaCheckboxToggleStyle(glyphFont: .wega(.body), spacing: 10))
-        .accessibilityLabel(UninstallLeftoverPresentation.accessibilityLabel(item, size: size))
+        .accessibilityLabel(
+            [UninstallLeftoverPresentation.accessibilityLabel(item, size: size), keptNote].compactMap(\.self).joined(separator: ", ")
+        )
     }
 }

@@ -76,6 +76,18 @@ struct ArchitectureReviewRegressionTests {
             #expect(!info.contains(forbidden), "InfoView still owns I/O: \(forbidden)")
         }
 
+        // Jedna Wega rebuilt Spis aplikacji on the shared rows and a sort header; the screen
+        // still only reads `InventoryStore`, which owns the read and the measurement.
+        let inventory = executableSource(
+            try ["InventoryView.swift", "InventoryView+SortHeader.swift", "InventoryCheckCell.swift",
+                 "InventoryFootprintCell.swift", "InventoryFootprintControls.swift"]
+                .map { try source("Sources/MacUpdater/\($0)", root: root) }
+                .joined(separator: "\n")
+        )
+        for forbidden in ["FileManager.default", "ProcessRunner", "URLSession", "LiveInventorySnapshotLoader(", "model.brewService"] {
+            #expect(!inventory.contains(forbidden), "Spis aplikacji views own I/O: \(forbidden)")
+        }
+
         for forbidden in [
             "FileManager.default",
             "CaskDatabaseClient(",
@@ -484,7 +496,17 @@ struct ArchitectureReviewRegressionTests {
             reads <= 2,
             "`filtered` may be declared and bound once — found \(reads) code lines reading it"
         )
-        #expect(view.contains("let rows = filtered"))
+        #expect(view.contains("let rows = filtered(statuses: statuses)"))
+
+        // Jedna Wega: the rows became family rows and "Stan" sorts by check state. The order is
+        // still applied once, inside `filtered`, and the row receives ready values: it neither
+        // filters, sorts nor builds a presentation of its own.
+        #expect(view.contains("return order.sorted(matching, ascending: sortAsc,"))
+        let row = try #require(view.range(of: "private struct InventoryRow: View {"))
+        let rowSource = executableSource(String(view[row.lowerBound...]))
+        for forbidden in ["filtered", ".sorted(", ".filter", "InventoryCheckPresentation(", "checksByPath"] {
+            #expect(!rowSource.contains(forbidden), "InventoryRow recomputes the list: \(forbidden)")
+        }
     }
 }
 

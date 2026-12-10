@@ -39,17 +39,6 @@ struct InventoryCheckPresentation {
     var needsAttention: Bool {
         status.needsAttention || check?.sources.contains(where: { $0.outcome == .failed || $0.outcome == .notChecked }) == true
     }
-
-    var symbol: String {
-        switch status {
-        case .current: "checkmark.circle"
-        case .updateAvailable: "arrow.down.circle"
-        case .failed: "exclamationmark.triangle"
-        case .excluded: "pause.circle"
-        case .stale: "clock.badge.exclamationmark"
-        case .notChecked, .noSource: "questionmark.circle"
-        }
-    }
 }
 
 /// Which installation checks Inventory's statuses read: the background round's when it is newer
@@ -64,30 +53,34 @@ enum InventoryCheckSource {
     }
 }
 
+/// The row's state chip. Pressing it shows where the state came from and when it was checked.
 struct InventoryCheckCell: View {
     let presentation: InventoryCheckPresentation
+    let chip: InventoryStatusChip
     @State private var showsDetails = false
 
     var body: some View {
         Button { showsDetails.toggle() } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                Label(presentation.title, systemImage: presentation.symbol)
-                    .font(.wega(.footnote))
-                    .fixedSize(horizontal: false, vertical: true)
-                if let check = presentation.check {
-                    Text(check.checkedAt, style: .relative)
-                        .font(.wega(.footnote))
-                        .foregroundStyle(.tertiary)
+            HStack(spacing: 6) {
+                if let variant = chip.badgeVariant {
+                    WegaBadge(label: chip.label, variant: variant)
+                } else {
+                    WegaBadge(label: chip.label, color: .secondary)
+                }
+                if chip.tone == .inProgress {
+                    ProgressView()
+                        .progressViewStyle(.linear)
+                        .tint(Color.wegaHoneyFill)
+                        .frame(width: 36)
+                        .accessibilityHidden(true)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(presentation.needsAttention ? Color.wegaHoney : Color.secondary)
         .help(tr("Źródła i czas ostatniego sprawdzenia"))
         .popover(isPresented: $showsDetails) {
             VStack(alignment: .leading, spacing: 10) {
-                Text(presentation.title).font(.headline)
+                Text(presentation.title).font(.wega(.headline))
                 if let check = presentation.check {
                     Text(trf("Ostatnia próba: %@", check.checkedAt.formatted(date: .abbreviated, time: .shortened)))
                     Text(trf("Ostatnie pełne sprawdzenie: %@", check.lastSuccessfulCheck?.formatted(date: .abbreviated, time: .shortened) ?? "—"))
@@ -97,19 +90,19 @@ struct InventoryCheckCell: View {
                     if let token = check.unconfirmedCaskToken {
                         Text(trf("Możliwe źródło: Homebrew (%@)", token))
                         Text(tr("Brak jednoznacznego potwierdzenia tej instalacji. Wynik casku nie potwierdza aktualności tej kopii."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.wega(.caption)).foregroundStyle(.secondary)
                     }
                     Text((check.path.path as NSString).abbreviatingWithTildeInPath)
-                        .font(.caption).textSelection(.enabled)
+                        .font(.wega(.caption)).textSelection(.enabled)
                 }
                 if let profile = presentation.serviceVendor {
                     Divider()
-                    Text(profile.name).font(.headline)
+                    Text(profile.name).font(.wega(.headline))
                     if let product = BitdefenderSupport.status(for: presentation.app) {
                         Text(trf("Wersja produktu: %@", product.installedProductVersion ?? "—"))
                         Text(trf("Build produktu: %@", product.installedProductBuild ?? "—"))
-                        Text(tr("Aktualność produktu: niepotwierdzona")).font(.caption)
-                        Text(tr("Aktualność sygnatur: niepotwierdzona")).font(.caption)
+                        Text(tr("Aktualność produktu: niepotwierdzona")).font(.wega(.caption))
+                        Text(tr("Aktualność sygnatur: niepotwierdzona")).font(.wega(.caption))
                     }
                     ServiceVendorUpdateControls(profile: profile, appURL: presentation.vendorAppURL)
                 }
@@ -119,7 +112,7 @@ struct InventoryCheckCell: View {
                         evidence: presentation.status == .stale ? nil : presentation.check?.microsoftAutoUpdate)
                 }
                 Text(tr("Status pochodzi ze sprawdzania aktualizacji. Odświeżenie spisu tylko odczytuje zainstalowane aplikacje."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.wega(.caption)).foregroundStyle(.secondary)
             }
             .padding(16)
             .frame(width: 350, alignment: .leading)

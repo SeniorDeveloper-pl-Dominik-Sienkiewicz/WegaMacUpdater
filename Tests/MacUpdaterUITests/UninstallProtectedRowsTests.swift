@@ -24,7 +24,24 @@ struct UninstallProtectedRowsTests {
             .appendingPathComponent("Sources/MacUpdater/UninstallView.swift"), encoding: .utf8)
         #expect(!view.contains("selected.formIntersection(filtered.map"))
         #expect(view.contains("UninstallSelection.targets(filtered: appRows"))
-        #expect(view.contains("UninstallSelectionBasket("))
+        #expect(!view.contains("UninstallSelectionBasket("), "the review list replaced the basket")
+    }
+
+    /// The basket used to be where a selected app hidden by search was seen and deselected; the review
+    /// list is that place now, so a hidden selection never reaches the uninstall unseen.
+    @Test func theReviewListShowsAndDeselectsSelectedAppsHiddenBySearch() {
+        let slack = app("Slack"), zoom = app("Zoom"), protected = app("System")
+        let installed = [slack, zoom, protected]
+        let selected: Set<String> = [slack.id, zoom.id, protected.id]
+        let shownBySearch = installed.filter { $0.name.localizedCaseInsensitiveContains("zoom") }
+        #expect(!shownBySearch.contains(slack))
+        var review = UninstallReviewList(
+            installed: installed, selected: selected, protections: [protected.id: .systemApplication],
+            routes: [:], runningStates: [:], copies: UninstallCopyPlan(), leftoverGroups: [], selectedLeftovers: []
+        )
+        #expect(review.targets.map(\.id) == [slack.id, zoom.id])
+        review.remove(slack.id)
+        #expect(review.selected == [zoom.id])
     }
 
     @Test func togglingVisibleChangesOnlyUnprotectedSearchResults() {

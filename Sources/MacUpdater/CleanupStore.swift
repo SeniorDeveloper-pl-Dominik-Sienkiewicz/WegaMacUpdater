@@ -116,6 +116,12 @@ final class CleanupStore: ObservableObject {
     /// The last scan was stopped, so the report on screen is the one from before it. Cleared when
     /// a scan starts.
     @Published private(set) var lastScanCancelled = false
+    /// How the last batch from the tools page ended: what it removed and, when it stopped early,
+    /// which item stopped it and why. Nil until a batch ends; cleared when the next batch starts.
+    @Published private(set) var lastBatch: CleanupBatchResult?
+    /// A batch from the tools page waiting at an item in use for the user's acknowledgement, with
+    /// `phase` back at idle. Any other operation that starts drops it.
+    @Published private(set) var pausedBatch: CleanupPausedBatch?
 
     /// The running operation `phase` names. Internal so tests can await it.
     private(set) var task: Task<Void, Never>?
@@ -124,6 +130,9 @@ final class CleanupStore: ObservableObject {
     private var settingsObserver: (any NSObjectProtocol)?
     /// Which copy of each duplicated tool the user keeps, by lowercased tool name.
     private var keptCopies: [String: CleanupKeptCopy]
+    /// A dropped batch had removed something and no scan has completed since. The next completed
+    /// scan clears it; an operation that ends without one runs that rescan as it ends.
+    private var rescanPending = false
 
     /// The home the report was scanned under; the view and the exports write it as `~`.
     var home: URL { dependencies.home }
@@ -216,18 +225,75 @@ final class CleanupStore: ObservableObject {
         guard phase == .idle else { return }
         guard reportStillBacks(intent.finding) else {
             lastOutcome = .changedSinceScan
+            dropPausedBatch()
+            runPendingRescan()
             return
         }
         start(.removing(findingID: intent.finding.id)) {
             self.lastOutcome = nil
-            let outcome = await self.dependencies.remove(intent)
+            let outcome = await self.removeItemOfRunningRemoval(intent)
             self.lastOutcome = outcome
             guard outcome == .removed else { return }
-            self.removalCount += 1
-            WegaLog.info(.app, Self.removalLogLine(for: intent.finding, home: self.dependencies.home))
-            self.phase = .scanning
-            await self.performScan()
+            await self.rescanAfterRemoval()
         }
+    }
+
+    /// One item of a running removal, single or batch: names it in `phase`, reads
+    /// `.changedSinceScan` when the report no longer backs it, otherwise sends it through the
+    /// guarded remover (which re-validates it under a write lease) and counts and logs it when it
+    /// went. Only inside an operation `start(.removing(...))` began.
+    func removeItemOfRunningRemoval(_ intent: CleanupRemovalIntent) async -> CleanupRemovalOutcome {
+        guard case .removing = phase else { return .notRemovable }
+        phase = .removing(findingID: intent.finding.id)
+        guard reportStillBacks(intent.finding) else { return .changedSinceScan }
+        let outcome = await dependencies.remove(intent)
+        if outcome == .removed {
+            removalCount += 1
+            WegaLog.info(.app, Self.removalLogLine(for: intent.finding, home: dependencies.home))
+        }
+        return outcome
+    }
+
+    /// The one rescan after a removal took something off the disk, still inside its operation.
+    func rescanAfterRemoval() async {
+        phase = .scanning
+        await performScan()
+    }
+
+    /// Publishes how a batch ended, or clears it as the next batch starts.
+    func publishBatchResult(_ result: CleanupBatchResult?) {
+        lastBatch = result
+    }
+
+    /// Holds a batch that stopped at an item in use. A rescan still owed by a batch it took over
+    /// from moves into it, so it runs when this batch ends rather than dropping it now.
+    func holdPausedBatch(_ paused: CleanupPausedBatch) {
+        pausedBatch = CleanupPausedBatch(
+            stop: paused.stop, remaining: paused.remaining, removedCount: paused.removedCount,
+            removedAny: paused.removedAny || rescanPending
+        )
+        rescanPending = false
+    }
+
+    /// Hands the paused batch to whoever resumes or cancels it, and forgets it.
+    func takePausedBatch() -> CleanupPausedBatch? {
+        defer { pausedBatch = nil }
+        return pausedBatch
+    }
+
+    /// Forgets the paused batch as another operation starts; its removals leave a rescan pending.
+    private func dropPausedBatch() {
+        guard let dropped = takePausedBatch() else { return }
+        WegaLog.info(.app, "Porządki: wstrzymana partia porzucona.")
+        if dropped.removedAny {
+            rescanPending = true
+        }
+    }
+
+    private func runPendingRescan() {
+        guard rescanPending, phase == .idle else { return }
+        rescanPending = false
+        scan()
     }
 
     private func reportStillBacks(_ confirmed: CleanupFinding) -> Bool {
@@ -258,16 +324,19 @@ final class CleanupStore: ObservableObject {
         }
     }
 
-    /// Starts `work` unless another operation is running; `phase` returns to idle when it ends,
-    /// and a switch turned off meanwhile is applied to the report the operation left.
-    private func start(_ phase: Phase, _ work: @escaping @MainActor () async -> Void) {
+    /// Starts `work` unless another operation is running, dropping a paused batch; `phase`
+    /// returns to idle when it ends, a switch turned off meanwhile is applied to the report the
+    /// operation left, and a rescan a dropped batch still owes runs then.
+    func start(_ phase: Phase, _ work: @escaping @MainActor () async -> Void) {
         guard self.phase == .idle else { return }
+        dropPausedBatch()
         self.phase = phase
         task = Task {
             await work()
             self.phase = .idle
             self.task = nil
             self.applyTCCMapSetting()
+            self.runPendingRescan()
         }
     }
 
@@ -300,6 +369,7 @@ final class CleanupStore: ObservableObject {
             let report = resolvedForKeptCopies(reportFollowingTCCMapSetting(scanned) ?? scanned)
             self.report = report
             lastScanFailed = false
+            rescanPending = false
             persist("raportu") { try dependencies.saveReport(report) }
         } catch is CancellationError {
             lastScanCancelled = true

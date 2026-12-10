@@ -65,7 +65,10 @@ struct InventoryPersistenceTests {
         #expect(uninstall.contains("@EnvironmentObject private var inventory: InventoryStore") && uninstall.contains("inventory.markStale()"))
         #expect(try source("Sources/MacUpdater/UpdateView.swift").contains("isEnabled: scan.canStartCheck,"))
         let view = try source("Sources/MacUpdater/InventoryView.swift")
-        #expect(view.contains("Button { scanStore.startCheck(); onNavigate?(.updates(.all)) }"))
+        // The check button moved into the mini-band as its one honey action; it still starts the
+        // check and takes the user to Updates, gated on an idle scan store.
+        #expect(view.contains("ToolMiniBandAction(title: tr(\"Sprawdź aktualizacje\")) { scanStore.startCheck(); onNavigate?(.updates(.all)) }"))
+        #expect(view.contains(".disabled(!scanStore.canStartCheck)"))
     }
 
     @Test func aPartialReadStillCountsAsRead() async {

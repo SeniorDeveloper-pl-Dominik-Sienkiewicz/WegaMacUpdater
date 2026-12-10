@@ -19,6 +19,10 @@ them verbatim under the new version heading, so that step is never done by hand 
 - **Updates use the app's new shared look:** The scope filter above the update list is now a row of pills with counts, and the "ready to update" button uses the new honey button style. The update band is unchanged.
 - **Shared building blocks for the other screens:** Cards have a hairline edge and a honey icon tile, badges are capsules, and the installed-apps filters and counters use the same pills and stat cards. A mini-band, a confirmation sheet and a family row are ready for the tool screens that follow.
 - **Calmer empty states:** An empty screen now shows one large Wega head instead of the animated full-body figure.
+- **Every tool screen is built the same way:** Spis aplikacji, Odinstaluj, Porządki, Do Homebrew, Cofnij and Logi now share one look: a slim band with the screen's one action, filter pills with counts, and rows with a small status chip. Spis aplikacji can be sorted by name, state or version, and checks that found something come first.
+- **Odinstaluj shows what you picked before it removes anything:** The filter pills (all, large, protected and so on) and a summary of the selected apps sit above the list. "Przejrzyj i odinstaluj" opens a review of every selected app, including ones a search hides, and each can be taken out of the review before you confirm. Removal confirmations across the app now use one sheet, and Return never confirms a destructive one.
+- **Porządki cleans several items at once:** Tick the tools, installers or other files you want gone, review the whole list, then clean them in one go. Wega stops at the first error and names the item, and if a tool is in use she pauses there so you can resume or drop the rest. The list is rescanned once at the end.
+- **The sidebar's Wega steps aside on tool screens:** While a tool screen is scanning, empty or showing a scan error, its own band's Wega is the only one on screen.
 
 ## [0.10.3] — 2026-12-04
 

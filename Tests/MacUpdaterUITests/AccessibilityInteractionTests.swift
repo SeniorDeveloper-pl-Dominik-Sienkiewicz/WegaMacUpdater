@@ -191,12 +191,16 @@ final class AccessibilityInteractionTests: XCTestCase {
     func testUninstallConfirmationIsNativeDestructiveAndKeyboardOperable() throws {
         let uninstall = try source("Sources/MacUpdater/UninstallView.swift")
         let dialog = try source("Sources/MacUpdater/UninstallDialog.swift")
+        let shared = try source("Sources/MacUpdater/WegaConfirmationSheet.swift")
 
         XCTAssertTrue(uninstall.contains(".sheet(isPresented: $showDialog)"))
-        XCTAssertTrue(dialog.contains("Button(tr(\"Anuluj\"), role: .cancel"))
-        XCTAssertTrue(dialog.contains("Button(confirmLabel, role: .destructive)"))
-        XCTAssertTrue(dialog.contains(".keyboardShortcut(.cancelAction)"))
-        XCTAssertTrue(dialog.contains(".keyboardShortcut(.defaultAction)"))
+        // The review is the shared confirmation sheet: Escape cancels, the confirm is a native
+        // button reached with Tab, and Return never confirms the destructive one.
+        XCTAssertTrue(dialog.contains("WegaConfirmationSheet("))
+        XCTAssertTrue(dialog.contains("role: confirmRole,"))
+        XCTAssertTrue(shared.contains("Button(tr(\"Anuluj\"), action: onCancel)"))
+        XCTAssertTrue(shared.contains(".keyboardShortcut(.cancelAction)"))
+        XCTAssertFalse(dialog.contains(".keyboardShortcut(.defaultAction)"))
         XCTAssertFalse(uninstall.contains("// MARK: - Custom uninstall dialog (ZStack overlay)"))
     }
 

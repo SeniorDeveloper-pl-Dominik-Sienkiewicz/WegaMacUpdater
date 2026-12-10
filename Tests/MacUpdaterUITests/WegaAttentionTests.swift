@@ -44,7 +44,8 @@ struct WegaAttentionTests {
         // C2 stage 4 — the summary asks the same undo question as the undo screen.
         ("UpdateRunSummaryList", ".wegaAttention(showUndoConfirmation)"),
         ("UninstallView", ".wegaAttention(showDialog || showForceQuit || scanError != nil)"),
-        ("CleanupView", ".wegaAttention(confirming != nil || showsPathWarning || !errorMessages.isEmpty)"),
+        // Jedna Wega — the review sheet and a batch paused at an item in use hold Wega while a removal is confirmed.
+        ("CleanupView", ".wegaAttention(isReviewing.wrappedValue || showsPathWarning || !errorMessages.isEmpty)"),
         ("MigrationView", ".wegaAttention(confirmingApp != nil || migration.duplicateConfirmation != nil || migration.pendingForceTermination != nil || errorMessage != nil || banner?.variant == .danger)"),
         // Final review I2 — clearing the logs is a removal confirmation (owner's Q4).
         ("LogsView", ".wegaAttention(confirmingClear)"),
@@ -135,7 +136,8 @@ struct WegaAttentionTests {
 
     @Test func cleanupSniffsWhileItScans() throws {
         let cleanup = try source("Sources/MacUpdater/CleanupView.swift")
-        #expect(cleanup.contains("SniffingScene(caption: tr(\"Przeglądam katalogi z PATH i wersje narzędzi. Niczego nie zmieniam.\"))"))
+        #expect(cleanup.contains("state = .scanning(progress: nil)"), "the mini-band's head sniffs during the scan")
+        #expect(cleanup.contains("ToolMiniBand(title: tr(\"Porządki\")"))
         #expect(!cleanup.contains("pose: .sniff, title: tr(\"Skanuję…\")"))
     }
 

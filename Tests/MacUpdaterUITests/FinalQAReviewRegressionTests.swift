@@ -126,7 +126,8 @@ final class FinalQAReviewRegressionTests: XCTestCase {
             .environment(\.dynamicTypeSize, .accessibility5)
         )
 
-        XCTAssertGreaterThanOrEqual(hostingView.fittingSize.width, 480)
+        // The shared confirmation sheet is a fixed 460 points wide.
+        XCTAssertGreaterThanOrEqual(hostingView.fittingSize.width, 460)
         XCTAssertLessThanOrEqual(
             hostingView.fittingSize.height,
             760,

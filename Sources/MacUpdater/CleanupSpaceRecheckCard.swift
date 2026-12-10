@@ -5,18 +5,14 @@ struct CleanupSpaceRecheckCard: View {
     let recheck: () -> Void
 
     var body: some View {
-        WegaCallout(level, title: tr("Miejsce na odroczoną aktualizację"), message: message, symbol: "internaldrive") {
-            Button(tr("Sprawdź miejsce ponownie"), action: recheck)
-                .disabled(review.reading == .checking)
+        WegaCard {
+            WegaCardHeader(icon: "internaldrive", title: tr("Miejsce na odroczoną aktualizację"), caption: message) {
+                Button(tr("Sprawdź miejsce ponownie"), action: recheck)
+                    .disabled(review.reading == .checking)
+            }
         }
         .padding(.horizontal, WegaLayout.listGutter)
         .padding(.top, 8)
-    }
-
-    private var level: WegaCalloutLevel {
-        if case .measured = review.reading, review.missingBytes == 0 { return .success }
-        if case .unavailable = review.reading { return .warning }
-        return .info
     }
 
     private var message: String {

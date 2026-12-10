@@ -23,7 +23,7 @@ struct DeadElementsTests {
 
     @Test func theNpmCardIsACounterNotAButton() throws {
         let view = try source("Sources/MacUpdater/InventoryView.swift")
-        let npm = try #require(view.range(of: "InventoryStatCard(label: \"npm -g\""))
+        let npm = try #require(view.range(of: "WegaStatCard(label: \"npm -g\""))
         #expect(view[npm.upperBound...].prefix(240).contains("onTap: nil"))
         #expect(view.contains("trf(\"Globalne pakiety npm: %@\""))
         #expect(!view.contains("tapping is a deliberate no-op"))

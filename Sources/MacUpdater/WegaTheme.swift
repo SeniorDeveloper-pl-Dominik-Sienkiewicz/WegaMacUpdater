@@ -275,6 +275,17 @@ extension Color {
     /// The hairline that used to be written as `Color.white.opacity(0.06)` — invisible on a
     /// light desktop, because it assumed the window behind it was dark.
     static let wegaHairline = Color(nsColor: .separatorColor)
+    /// The surface of a content card: a full card on the window, with a `wegaHairline` edge
+    /// and no shadow.
+    ///
+    /// Three layers, one rule. Glass is for navigation only (the sidebar, the toolbar and the
+    /// Wega card). Content sits on this full card with a hairline and no shadow. The ink
+    /// outline and its ledge appear only on an element that is clickable or selected.
+    ///
+    /// New code takes its card surface from here. After the stage-4 migration this is the only
+    /// place the raw `controlBackgroundColor` is named. It wraps a system colour, so it is not a
+    /// `WegaAdaptiveColor`.
+    static let wegaCardSurface = Color(nsColor: .controlBackgroundColor)
     /// The recessed surface that used to be written as `Color.black.opacity(…)` — the same
     /// assumption, from the other side.
     static let wegaRecessedSurface = Color(nsColor: .underPageBackgroundColor)

@@ -71,7 +71,6 @@ struct WegaBall: View {
                     .offset(x: -diameter * 0.15, y: -diameter * 0.15)
             )
             .frame(width: diameter, height: diameter)
-            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
             .accessibilityHidden(true)
     }
 }

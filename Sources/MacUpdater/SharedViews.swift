@@ -17,7 +17,7 @@ struct SectionHeader: View {
 
     var body: some View {
         Text(title)
-            .font(.headline)
+            .font(.wega(.headline))
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -35,7 +35,7 @@ struct StatusRow: View {
                 .foregroundStyle(.secondary)
             Spacer()
             Text(value)
-                .font(.system(.body, design: .monospaced))
+                .font(.wega(.body, monospaced: true))
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
@@ -423,7 +423,7 @@ struct VersionArrow: View {
     private func arrow(from: String, to: String) -> some View {
         HStack(spacing: 5) {
             Text(from).foregroundStyle(.secondary)
-            Image(systemName: "arrow.right").foregroundStyle(.tertiary).font(.caption2)
+            Image(systemName: "arrow.right").foregroundStyle(.tertiary).font(.wega(.caption2))
             Text(to).foregroundStyle(emphasis.versionColor).fontWeight(.medium)
         }
         .font(.wega(.callout, monospaced: true))
@@ -479,7 +479,7 @@ struct EmptyHero: View {
 struct WegaCheckboxToggleStyle: ToggleStyle {
     /// Matches the glyph to the row it sits in — rows differ in density, and the checkbox
     /// has to line up with the text beside it.
-    var glyphFont: Font = .body
+    var glyphFont: Font = .wega(.body)
     var spacing: CGFloat = 12
 
     func makeBody(configuration: Configuration) -> some View {

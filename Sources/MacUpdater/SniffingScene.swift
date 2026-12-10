@@ -134,7 +134,7 @@ struct ThoughtBubble: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 0) {
                 Text(thoughts.isEmpty ? "" : thoughts[index % max(thoughts.count, 1)])
-                    .font(.caption.weight(.medium).monospaced())
+                    .font(.wega(.caption, weight: .medium, monospaced: true))
                     .foregroundStyle(Color.wegaInk)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
@@ -142,7 +142,6 @@ struct ThoughtBubble: View {
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(Color.wegaHoneyFill)
-                    .shadow(color: .black.opacity(0.18), radius: 4, x: 0, y: 2)
             )
             .opacity(reduceMotion || visible ? 1 : 0)
             .scaleEffect(reduceMotion || visible ? 1 : 0.85, anchor: .bottomLeading)

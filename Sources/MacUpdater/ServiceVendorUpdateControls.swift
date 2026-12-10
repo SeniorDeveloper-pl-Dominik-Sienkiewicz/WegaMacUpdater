@@ -31,10 +31,10 @@ struct ServiceVendorUpdateControls: View {
             }
             if openingFailed {
                 Text(tr("Nie udało się otworzyć aplikacji lub strony producenta."))
-                    .font(.caption).foregroundStyle(Color.wegaHoney)
+                    .font(.wega(.caption)).foregroundStyle(Color.wegaHoney)
             }
             Text(tr("Otwarcie aplikacji nie potwierdza aktualizacji. Aktualność produktu pozostaje niepotwierdzona bez porównania wersji."))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.wega(.caption)).foregroundStyle(.secondary)
         }
     }
 }

@@ -40,6 +40,7 @@ public enum Translations {
         ("touchIDDisable", touchIDDisable),
         ("helperBundle", helperBundle),
         ("uxFollowup", uxFollowup),
+        ("oneWega", oneWega),
         ("sudoPromptGate", sudoPromptGate),
     ]
 

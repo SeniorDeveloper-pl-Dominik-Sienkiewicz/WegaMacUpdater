@@ -15,19 +15,18 @@ struct LaunchSmokeTestSettingsCard: View {
     var body: some View {
         WegaCard {
             VStack(alignment: .leading, spacing: 0) {
-                WegaCardHeader(icon: "stethoscope", title: tr("Test startu po aktualizacji"),
-                               titleTinted: true)
+                WegaCardHeader(
+                    icon: "stethoscope", title: tr("Test startu po aktualizacji"),
+                    caption: tr("Po aktualizacji Wega na chwilę uruchamia aplikację w tle i sprawdza, czy nie zamyka się od razu. Jeśli tak, wraca poprzednia wersja.")
+                )
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(tr("Po aktualizacji Wega na chwilę uruchamia aplikację w tle i sprawdza, czy nie zamyka się od razu. Jeśli tak, wraca poprzednia wersja."))
-                        .font(.wega(.callout))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
                     Toggle(isOn: $isEnabled) {
                         Text(tr("Sprawdzaj, czy zaktualizowana aplikacja się uruchamia")).font(.wega(.callout))
                     }
                     .toggleStyle(.switch)
+
+                    Divider()
 
                     Text(tr("Aplikacja, którą masz właśnie otwartą, jest pomijana — Wega nie zamknie jej, żeby zrobić sobie miejsce. Wyłącz test, jeśli któraś z aktualizowanych aplikacji źle znosi start i natychmiastowe zamknięcie."))
                         .font(.wega(.subheadline))

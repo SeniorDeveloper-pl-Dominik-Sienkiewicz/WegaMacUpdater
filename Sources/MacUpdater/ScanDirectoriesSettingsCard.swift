@@ -12,19 +12,16 @@ struct ScanDirectoriesSettingsCard: View {
     var body: some View {
         WegaCard {
             VStack(alignment: .leading, spacing: 0) {
-                WegaCardHeader(icon: "folder.badge.gearshape", title: tr("Katalogi skanowania"),
-                               titleTinted: true)
+                WegaCardHeader(
+                    icon: "folder.badge.gearshape", title: tr("Katalogi skanowania"),
+                    caption: tr("Wega skanuje /Applications, ~/Applications i ich podfoldery. Dodaj własne katalogi (także na innych wolumenach), pomiń te, których nie chcesz przeszukiwać, i ustaw głębokość podfolderów.")
+                )
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(tr("Wega skanuje /Applications, ~/Applications i ich podfoldery. Dodaj własne katalogi (także na innych wolumenach), pomiń te, których nie chcesz przeszukiwać, i ustaw głębokość podfolderów."))
-                        .font(.wega(.callout))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
                     depthRow
-                    Divider().opacity(0.4)
+                    Divider()
                     directoriesSection
-                    Divider().opacity(0.4)
+                    Divider()
                     exclusionsSection
                 }
                 .padding(14)

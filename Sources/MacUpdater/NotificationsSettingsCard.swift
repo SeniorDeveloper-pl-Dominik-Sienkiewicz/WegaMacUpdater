@@ -32,6 +32,8 @@ struct NotificationsSettingsCard: View {
                     .disabled(isWorking)
 
                     if agent.systemNotificationAuthorization == .denied {
+                        Divider()
+
                         Button {
                             if let url = URL(string: Self.systemSettingsURL) { NSWorkspace.shared.open(url) }
                         } label: {

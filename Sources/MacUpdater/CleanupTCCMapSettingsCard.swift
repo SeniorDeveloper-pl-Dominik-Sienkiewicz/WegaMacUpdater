@@ -17,14 +17,12 @@ struct CleanupTCCMapSettingsCard: View {
     var body: some View {
         WegaCard {
             VStack(alignment: .leading, spacing: 0) {
-                WegaCardHeader(icon: "hand.raised", title: tr("Mapa wpisów „Pliki i foldery”"), titleTinted: true)
+                WegaCardHeader(
+                    icon: "hand.raised", title: tr("Mapa wpisów „Pliki i foldery”"),
+                    caption: tr("Narzędzie wiersza poleceń nie ma pakietu aplikacji, więc macOS zapisuje jego zgody w „Pliki i foldery” osobno dla każdej ścieżki, z której zostało uruchomione. Mapa przypisuje te wpisy do kopii, które znajdują Porządki: podczas skanu Wega odczytuje bazę zgód (TCC.db) i nigdy jej nie zmienia.")
+                )
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(tr("Narzędzie wiersza poleceń nie ma pakietu aplikacji, więc macOS zapisuje jego zgody w „Pliki i foldery” osobno dla każdej ścieżki, z której zostało uruchomione. Mapa przypisuje te wpisy do kopii, które znajdują Porządki: podczas skanu Wega odczytuje bazę zgód (TCC.db) i nigdy jej nie zmienia."))
-                        .font(.wega(.callout))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
                     Text(tr(Self.fullDiskAccessWarning))
                         .font(.wega(.callout))
                         .fixedSize(horizontal: false, vertical: true)
@@ -33,6 +31,8 @@ struct CleanupTCCMapSettingsCard: View {
                         Text(tr("Odczytuj mapę podczas skanu Porządków")).font(.wega(.callout))
                     }
                     .toggleStyle(.switch)
+
+                    Divider()
 
                     HStack(alignment: .firstTextBaseline) {
                         Text(tr("Czy Wega ma ten dostęp, pokaże dopiero następny skan Porządków."))

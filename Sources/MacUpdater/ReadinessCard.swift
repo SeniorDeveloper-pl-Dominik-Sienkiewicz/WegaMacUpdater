@@ -52,9 +52,11 @@ struct ReadinessCard: View {
     /// whose height follows its rows re-enters AppKit's constraint loop under
     /// `NavigationSplitView`. Sized for the worst row set (App Management denied, Touch ID
     /// available, notifications unanswered), which needs 248 pt in a 360–420 pt detail column
-    /// in Polish, plus a margin; 210 pt cut off the buttons that close the card. The held password
-    /// row has to fit as well, which keeps its text short.
-    static let baseHeight: CGFloat = 260
+    /// in Polish on the callout, plus a margin; 210 pt cut off the buttons that close the card. On the
+    /// Wega card the header tile, the hairlines between rows and the 14 pt padding raise the worst
+    /// case (the held password row, Polish, 420 pt) to 312 pt. The held password row has to fit
+    /// as well, which keeps its text short.
+    static let baseHeight: CGFloat = 330
 
     let hasUpdates: Bool
 
@@ -138,13 +140,18 @@ struct ReadinessCardContent: View {
     @State private var showsHelperExplanation = false
 
     var body: some View {
-        WegaCallout(.info, title: tr("Zanim zaktualizuję pierwszą aplikację"), symbol: "checklist",
-                    detail: { rowList }, actions: { EmptyView() })
+        WegaCard {
+            VStack(alignment: .leading, spacing: 0) {
+                WegaCardHeader(icon: "checklist", title: tr("Zanim zaktualizuję pierwszą aplikację"))
+                rowList
+            }
+        }
     }
 
     private var rowList: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                if index > 0 { Divider() }
                 rowView(row)
             }
             Spacer(minLength: 0)
@@ -158,7 +165,7 @@ struct ReadinessCardContent: View {
             }
             .controlSize(.small)
         }
-        .padding(.top, 4)
+        .padding(14)
     }
 
     @ViewBuilder

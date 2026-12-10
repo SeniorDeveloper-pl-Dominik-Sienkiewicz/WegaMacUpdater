@@ -15,23 +15,24 @@ struct ResourceGateSettingsCard: View {
     var body: some View {
         WegaCard {
             VStack(alignment: .leading, spacing: 0) {
-                WegaCardHeader(icon: "externaldrive.badge.checkmark", title: tr("Warunki aktualizacji"),
-                               titleTinted: true)
+                WegaCardHeader(
+                    icon: "externaldrive.badge.checkmark", title: tr("Warunki aktualizacji"),
+                    caption: tr("Przed zrobieniem kopii sprzed aktualizacji i pobraniem Wega sprawdza miejsce, łącze, baterię i temperaturę.")
+                )
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(tr("Przed zrobieniem kopii sprzed aktualizacji i pobraniem Wega sprawdza miejsce, łącze, baterię i temperaturę."))
-                        .font(.wega(.callout))
-                        .foregroundStyle(.secondary)
-
                     gateStepper(tr("Duże pobranie"), value: "\(largeDownloadThresholdMB) MB") {
                         Stepper("", value: $largeDownloadThresholdMB, in: 50...5_000, step: 50).labelsHidden()
                     }
+                    Divider()
                     gateStepper(tr("Niska bateria"), value: "\(lowBatteryThresholdPercent)%") {
                         Stepper("", value: $lowBatteryThresholdPercent, in: 5...100, step: 5).labelsHidden()
                     }
+                    Divider()
                     gateStepper(tr("Zapas na rozpakowanie"), value: unpackedSizeMultiplier.formatted(.number.precision(.fractionLength(1)))) {
                         Stepper("", value: $unpackedSizeMultiplier, in: 0.5...5, step: 0.5).labelsHidden()
                     }
+                    Divider()
                     gateStepper(tr("Zapas wolnego miejsca"), value: "\(safetyMarginGB) GB") {
                         Stepper("", value: $safetyMarginGB, in: 0...20).labelsHidden()
                     }

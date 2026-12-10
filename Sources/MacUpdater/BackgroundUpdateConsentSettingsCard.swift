@@ -44,7 +44,7 @@ struct BackgroundUpdateConsentSettingsCard: View {
           ForEach(store.consents) { consent in
             consentRow(consent)
             if consent.id != store.consents.last?.id {
-              Divider().opacity(0.4).padding(.leading, 42)
+              Divider().padding(.leading, 42)
             }
           }
           runtimeNote
@@ -140,7 +140,7 @@ struct BackgroundUpdateConsentSettingsCard: View {
     .fixedSize(horizontal: false, vertical: true)
     .padding(.horizontal, 14)
     .padding(.vertical, 10)
-    .overlay(alignment: .top) { Divider().opacity(0.4) }
+    .overlay(alignment: .top) { Divider() }
   }
 
   private func qualificationLabel(

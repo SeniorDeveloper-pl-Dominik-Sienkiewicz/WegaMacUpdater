@@ -48,14 +48,12 @@ struct CleanupProjectRootsSettingsCard: View {
     var body: some View {
         WegaCard {
             VStack(alignment: .leading, spacing: 0) {
-                WegaCardHeader(icon: "folder.badge.questionmark", title: tr("Katalogi projektów"), titleTinted: true)
+                WegaCardHeader(
+                    icon: "folder.badge.questionmark", title: tr("Katalogi projektów"),
+                    caption: tr("Porządki czytają tu pliki wersji (.python-version, .nvmrc, wrapper Gradle…), żeby nie proponować usunięcia tego, czego używają projekty. Lokalizacje chronione (Dokumenty, Biurko, Pobrane, iCloud) są odrzucane.")
+                )
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(tr("Porządki czytają tu pliki wersji (.python-version, .nvmrc, wrapper Gradle…), żeby nie proponować usunięcia tego, czego używają projekty. Lokalizacje chronione (Dokumenty, Biurko, Pobrane, iCloud) są odrzucane."))
-                        .font(.wega(.callout))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
                     HStack {
                         Spacer()
                         Button {
@@ -71,7 +69,8 @@ struct CleanupProjectRootsSettingsCard: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    ForEach(model.roots, id: \.self) { url in
+                    ForEach(Array(model.roots.enumerated()), id: \.element) { index, url in
+                        if index > 0 { Divider() }
                         row(url)
                     }
                 }

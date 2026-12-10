@@ -1,4 +1,6 @@
+import Foundation
 import Testing
+import WegaTestSupport
 @testable import WegaMacUpdater
 
 /// R7 — WCAG AA for the pairs the Jedna Wega look draws, in light, dark and both
@@ -40,26 +42,34 @@ struct WegaContrastPairsTests {
         Appearance(name: "dark, increased contrast", isDark: true, increasedContrast: true),
     ]
 
-    /// A label on a filled control must read at 4.5:1 in every appearance; the fill itself is a
-    /// non-text control, 3:1 against the window.
+    /// A label on a filled control must read at 4.5:1 in every appearance. The honey fill has no
+    /// outline, so it must also stand out from the window at 3:1 (WCAG's non-text bar). A fill
+    /// drawn inside an outline — the selection fill of a row or of the active pill — is graded
+    /// by that outline, which UX-03 pins at 3:1 against the window; the fill is decoration.
     static let labelOnFillMinimum = 4.5
     static let fillMinimum = 3.0
 
-    /// The status chips: `WegaBadgeVariant`'s foreground on its capsule tint (the same colour at
-    /// the variant's opacity), and the provenance colours `WegaBadge(label:color:)` tints at 12%.
+    /// The status chips: `WegaBadgeVariant`'s foreground on its capsule tint, and the provenance
+    /// colours `WegaBadge(label:color:)` tints at 12%. `tintColor` is the colour the capsule is
+    /// filled with when it is not the foreground itself; `source` is the `Color` token
+    /// `WegaBadgeVariant.bg` names, so the table cannot drift from the code it grades.
     struct Chip {
         let name: String
         let color: WegaAdaptiveColor
+        var tintColor: WegaAdaptiveColor?
         let tint: Double
+        var source: String?
     }
 
     static let chips = [
-        Chip(name: "brew", color: WegaPalette.honey, tint: 0.12),
-        Chip(name: "appStore", color: WegaPalette.info, tint: 0.12),
-        Chip(name: "manual", color: WegaPalette.danger, tint: 0.10),
-        Chip(name: "success", color: WegaPalette.success, tint: 0.12),
-        Chip(name: "danger", color: WegaPalette.danger, tint: 0.12),
-        Chip(name: "info", color: WegaPalette.info, tint: 0.12),
+        Chip(name: "brew", color: WegaPalette.honey, tint: 0.12, source: "wegaHoney"),
+        Chip(name: "appStore", color: WegaPalette.info, tint: 0.12, source: "wegaInfo"),
+        Chip(name: "manual", color: WegaPalette.danger, tint: 0.10, source: "wegaDanger"),
+        Chip(name: "success", color: WegaPalette.success, tint: 0.12, source: "wegaSuccess"),
+        Chip(name: "danger", color: WegaPalette.danger, tint: 0.12, source: "wegaDanger"),
+        Chip(name: "info", color: WegaPalette.info, tint: 0.12, source: "wegaInfo"),
+        Chip(name: "inProgress", color: WegaPalette.honey, tintColor: WegaPalette.honeyFill, tint: 0.12,
+             source: "wegaHoneyFill"),
         Chip(name: "provenance github/sparkle", color: WegaPalette.lavender, tint: 0.12),
         Chip(name: "provenance jetbrains", color: WegaPalette.coral, tint: 0.12),
     ]
@@ -91,20 +101,41 @@ struct WegaContrastPairsTests {
         for surface in [appearance.window, appearance.cardSurface] {
             for chip in Self.chips {
                 let foreground = appearance.pick(chip.color)
-                let capsule = foreground.blended(over: surface, opacity: chip.tint)
+                let capsule = appearance.pick(chip.tintColor ?? chip.color).blended(over: surface, opacity: chip.tint)
                 let ratio = foreground.contrast(against: capsule)
                 #expect(ratio >= appearance.textMinimum, "\(chip.name): \(ratio)")
             }
         }
     }
 
-    @Test("Labels read on the honey primary and the selection fill", arguments: appearances)
-    func labelsReadOnTheHoneyPrimaryAndTheSelectionFill(appearance: Appearance) {
-        let honey = appearance.pick(WegaPalette.honeyFill)
-        let selection = appearance.pick(WegaPalette.selectionFill)
+    @Test("The chip table carries the tint WegaBadgeVariant draws")
+    func theChipTableCarriesTheTintTheBadgeDraws() throws {
+        let shared = try PackageSourceLocator.read("Sources/MacUpdater/SharedViews.swift")
+            .filter { !$0.isWhitespace }
+        for chip in Self.chips {
+            guard let source = chip.source else { continue }
+            let tint = String(format: "%.2f", chip.tint)
+            let drawn = shared.contains("case.\(chip.name):returnColor.\(source).opacity(\(tint))")
+            #expect(drawn, "\(chip.name) is not tinted \(source) at \(tint)")
+        }
+    }
 
-        #expect(WegaPalette.ink.wcag.contrast(against: honey) >= Self.labelOnFillMinimum)
-        #expect(appearance.label(over: selection).contrast(against: selection) >= Self.labelOnFillMinimum)
+    @Test("Ink reads on the honey primary", arguments: appearances)
+    func inkReadsOnTheHoneyPrimary(appearance: Appearance) {
+        #expect(WegaPalette.ink.wcag.contrast(against: appearance.pick(WegaPalette.honeyFill)) >= Self.labelOnFillMinimum)
+    }
+
+    /// The active pill draws its label in the system label colour, as the mockup's `.pill.on`
+    /// uses `var(--text)`: the fixed ink does not read on the dark selection fill.
+    @Test("The active pill label reads on the selection fill", arguments: appearances)
+    func theActivePillLabelReadsOnTheSelectionFill(appearance: Appearance) throws {
+        let pill = try PackageSourceLocator.read("Sources/MacUpdater/WegaPill.swift")
+        #expect(!pill.contains("wegaInk"))
+        #expect(pill.contains(".foregroundStyle(Color.primary)"))
+
+        let selection = appearance.pick(WegaPalette.selectionFill)
+        let ratio = appearance.label(over: selection).contrast(against: selection)
+        #expect(ratio >= Self.labelOnFillMinimum, "\(ratio)")
     }
 
     @Test("The honey fill stands out from the window", arguments: appearances)

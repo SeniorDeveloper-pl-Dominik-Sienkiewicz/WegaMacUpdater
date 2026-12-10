@@ -58,7 +58,8 @@ struct ErrorBanner: View {
 
 enum WegaBadgeVariant {
     case brew, appStore, manual, success, danger, info
-    /// A row that is being worked on right now: honey, a little stronger than the resting tints.
+    /// A row that is being worked on right now: the honey fill, at the resting 12% tint so the
+    /// honey label still reads on it at WCAG AA.
     case inProgress
 
     var bg: Color {
@@ -69,7 +70,7 @@ enum WegaBadgeVariant {
         case .success:  return Color.wegaSuccess.opacity(0.12)
         case .danger:   return Color.wegaDanger.opacity(0.12)
         case .info:     return Color.wegaInfo.opacity(0.12)
-        case .inProgress: return Color.wegaHoneyFill.opacity(0.35)
+        case .inProgress: return Color.wegaHoneyFill.opacity(0.12)
         }
     }
     var fg: Color {

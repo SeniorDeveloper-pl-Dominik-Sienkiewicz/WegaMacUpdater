@@ -2,6 +2,8 @@
 
 Every screen and every guard, in the order you meet them. The pipeline underneath is in [how-it-works.md](how-it-works.md).
 
+Every tool screen (To Homebrew, Inventory, Undo updates, Uninstall, Cleanup and Logs) opens with the same slim Wega band: a summary and, where the screen has one, a single honey button. Wega's head sits in the band: it sniffs while the screen scans and is left out when the last scan failed. Lists filter with pills, and destructive changes are confirmed in one shared review sheet.
+
 ## Sections
 
 | Area | Contents | Link |

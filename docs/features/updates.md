@@ -46,10 +46,10 @@ install X"*, never as cheer, and her cheerful line appears only after a complete
 
 The sidebar has one **Updates** row; its badge turns red while a security fix is waiting.
 The category — all, apps, CLI tools or security fixes — is a scope bar above the list, each
-segment with its count, and becomes a pop-up menu when the window is too narrow for it.
+pill with its count, and becomes a pop-up menu when the window is too narrow for it.
 The chosen scope is kept with the window's selection, so clicking the Updates row again does
-not reset it. The toolbar carries the scan control (on Updates, To Homebrew and Undo updates only), the language menu (an icon that needs no
-translation) and the inspector toggle, which disappears outside Updates instead of dimming.
+not reset it. The toolbar carries the language menu (an icon that needs no
+translation) and the inspector toggle, which disappears outside Updates instead of dimming. The scan control is the small round button beside the band on Updates (see *The scan button where the scan shows*).
 
 The app icon uses the approved Wega portrait: broad ears with rounded tips, dark brows and
 eye rims, a dark muzzle and a white chin. The animated mascot is her head, drawn the same

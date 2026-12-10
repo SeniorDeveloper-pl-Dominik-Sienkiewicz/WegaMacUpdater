@@ -7,7 +7,7 @@ Native macOS app that keeps every application on your Mac up to date — Homebre
 The Updates screen puts a band above the list — how many updates there are, what is queued, how many of
 those an undo covers, and the one button that starts them. The rows stay readable during
 scans and updates. After a run, pending updates are ready to act on and the latest result
-is available in a compact summary.
+is available in a compact summary. Every tool screen (To Homebrew, Inventory, Undo updates, Uninstall, Cleanup and Logs) opens with the same slim band, and the menu-bar item opens a small Wega panel with the pending updates and the check button.
 Wega's portrait — broad ears with rounded tips, dark brows and muzzle, a white chin — is the app icon and the animated mascot.
 
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange?style=for-the-badge&logo=swift&logoColor=white)
@@ -322,7 +322,7 @@ confirmation and refresh the report.
 
 Cleanup also offers two on-demand file reviews. **Old installers** finds `.dmg` and `.pkg`
 files in a folder you choose. The folder summary shows their count and combined size.
-Expand a file to reveal it in Finder or review a move to the Trash. **Xcode cleanup** lists each project's build data and
+Tick the files you want gone and clean them in one batch: the band's **Review and clean up** lists every ticked file before anything moves to the Trash. **Xcode cleanup** lists each project's build data and
 shows release archives separately. Both views display file sizes and modification dates.
 **Simulator runtimes** lists the platforms and versions reported by the selected Xcode
 installation and opens Xcode for component management.
@@ -335,9 +335,9 @@ chosen installations before confirming. Wega keeps local profiles and settings b
 default. The file report shows what reached the Trash, what was already absent and
 what stayed on disk.
 
-In Inventory, click **Size** to measure and sort installations from largest to smallest.
-Click a result for the bundle, cache and application support breakdown. **Change since
-last measurement** ranks their growth since the previous local measurement. Refresh
+In Inventory, choose **Size** from the **Sort** menu to measure installations and list the largest first.
+Click a result for the bundle, cache and application support breakdown. **Change** in the same
+menu ranks their growth since the previous local measurement. Refresh
 Inventory while viewing sizes to take another measurement.
 The **Large and last opened 90+ days ago** filter combines sizes with Spotlight's
 last-opened date and offers an uninstall review for the selected copy.

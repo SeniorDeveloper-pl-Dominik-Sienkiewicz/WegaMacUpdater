@@ -23,6 +23,8 @@ them verbatim under the new version heading, so that step is never done by hand 
 - **Odinstaluj shows what you picked before it removes anything:** The filter pills (all, large, protected and so on) and a summary of the selected apps sit above the list. "Przejrzyj i odinstaluj" opens a review of every selected app, including ones a search hides, and each can be taken out of the review before you confirm. Removal confirmations across the app now use one sheet, and Return never confirms a destructive one.
 - **Porządki cleans several items at once:** Tick the tools, installers or other files you want gone, review the whole list, then clean them in one go. Wega stops at the first error and names the item, and if a tool is in use she pauses there so you can resume or drop the rest. The list is rescanned once at the end.
 - **The sidebar's Wega steps aside on tool screens:** While a tool screen is scanning, empty or showing a scan error, its own band's Wega is the only one on screen.
+- **Settings sit on the Wega card:** Every card in Settings now uses the same card as the rest of the app, with a honey icon tile, a short description and hairline-separated rows, and the switches are honey. No setting was added, removed or moved.
+- **The menu-bar item opens a Wega panel:** Instead of a menu it shows a 340 pt panel with the update count, the last check, up to five updates (with a marker for a possible security fix and "and N more in Wega"), "Check now", "Open Wega", the check interval and "Quit Wega". "Open Wega", a row and "Check now" close the panel behind them.
 
 ## [0.10.3] — 2026-12-04
 

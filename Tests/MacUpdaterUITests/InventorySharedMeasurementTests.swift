@@ -32,6 +32,67 @@ struct InventorySharedMeasurementTests {
         #expect(store.footprintFailureRead == nil)
     }
 
+    @Test func enteringOdinstalujMeasuresOnceWhenNoMeasurementExists() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        await fixture.refresh()
+        let read = try #require(fixture.store.lastReadAt)
+
+        let request = try #require(UninstallView.footprintRead(of: fixture.store), "the list needs the sizes of the read it shows")
+        #expect(request == read)
+        let entry = Task { await fixture.store.measureFootprints(for: request) }
+        await fixture.reader.waitForFirstCall()
+        await fixture.reader.releaseFirstCall()
+        await entry.value
+
+        #expect(await fixture.reader.calls == 1)
+    }
+
+    @Test func enteringOdinstalujAgainLeavesAFinishedMeasurementAlone() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        await fixture.refresh()
+        let read = try #require(fixture.store.lastReadAt)
+        let inventory = Task { await fixture.store.measureFootprints(for: read) }
+        await fixture.reader.waitForFirstCall()
+        await fixture.reader.releaseFirstCall()
+        await inventory.value
+        #expect(fixture.store.footprintMeasurement?.readAt == read)
+
+        if let request = UninstallView.footprintRead(of: fixture.store) { await fixture.store.measureFootprints(for: request) }
+
+        #expect(await fixture.reader.calls == 1)
+    }
+
+    @Test func enteringOdinstalujJoinsTheInventorysRunningMeasurement() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        await fixture.refresh()
+        let read = try #require(fixture.store.lastReadAt)
+        let inventory = Task { await fixture.store.measureFootprints(for: read) }
+        await fixture.reader.waitForFirstCall()
+
+        let request = try #require(UninstallView.footprintRead(of: fixture.store))
+        let (entered, signal) = AsyncStream<Void>.makeStream()
+        let entry = Task {
+            signal.yield()
+            await fixture.store.measureFootprints(for: request)
+        }
+        var iterator = entered.makeAsyncIterator()
+        _ = await iterator.next()
+        await fixture.reader.releaseFirstCall()
+        await inventory.value
+        await entry.value
+
+        #expect(await fixture.reader.calls == 1)
+        #expect(fixture.store.footprintMeasurement?.readAt == read)
+    }
+
+    @Test func nothingIsMeasuredBeforeTheFirstReadLands() {
+        let store = InventoryStore(operations: OperationCoordinator())
+        #expect(UninstallView.footprintRead(of: store) == nil)
+    }
+
     @Test func refreshingSupersedesAnUnfinishedMeasurement() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

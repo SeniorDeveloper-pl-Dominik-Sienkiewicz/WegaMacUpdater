@@ -11,8 +11,8 @@ struct MicrosoftAutoUpdateControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if item == nil {
-                Text("Microsoft AutoUpdate").font(.headline)
-                Text(explanation).font(.caption).foregroundStyle(.secondary)
+                Text("Microsoft AutoUpdate").font(.wega(.headline))
+                Text(explanation).font(.wega(.caption)).foregroundStyle(.secondary)
             }
             Button(action: open) {
                 Label(evidence?.status == .notInstalled ? tr("Otwórz pomoc Microsoft") : tr("Otwórz Microsoft AutoUpdate"),
@@ -23,7 +23,7 @@ struct MicrosoftAutoUpdateControls: View {
             .help(tr("Otwiera aktualizator Microsoft lub instrukcję jego instalacji. Wega nie uruchamia instalowania aktualizacji Office."))
             if openFailed {
                 Text(tr("Nie udało się otworzyć aplikacji lub strony producenta."))
-                    .font(.caption).foregroundStyle(Color.wegaDanger)
+                    .font(.wega(.caption)).foregroundStyle(Color.wegaDanger)
             }
         }
     }

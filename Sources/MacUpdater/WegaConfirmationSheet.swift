@@ -58,7 +58,7 @@ struct WegaConfirmationSheet<Content: View>: View {
             }
             HStack(spacing: 8) {
                 Spacer()
-                Button(tr("Anuluj"), action: onCancel)
+                Button(tr("Anuluj"), role: .cancel, action: onCancel)
                     .buttonStyle(WegaSecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
                 confirmButton
@@ -87,7 +87,7 @@ struct WegaConfirmationSheet<Content: View>: View {
     private var confirmButton: some View {
         switch role {
         case .destructive:
-            Button(confirmTitle, action: onConfirm)
+            Button(confirmTitle, role: .destructive, action: onConfirm)
                 .buttonStyle(.borderedProminent)
                 .tint(Color.wegaDanger)
                 .disabled(!isConfirmEnabled)

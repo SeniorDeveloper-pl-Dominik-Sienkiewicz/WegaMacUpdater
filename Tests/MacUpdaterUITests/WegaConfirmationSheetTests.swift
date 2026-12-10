@@ -22,6 +22,9 @@ struct WegaConfirmationSheetTests {
         let destructiveBranch = text[destructive.upperBound..<standard.lowerBound]
         let standardBranch = text[standard.upperBound...].prefix(400)
         #expect(destructiveBranch.contains(".tint(Color.wegaDanger)"))
+        #expect(destructiveBranch.contains("role: .destructive"), "the red button is natively destructive")
+        #expect(!standardBranch.contains("role: .destructive"))
+        #expect(text.contains("Button(tr(\"Anuluj\"), role: .cancel, action: onCancel)"))
         #expect(standardBranch.contains("WegaPrimaryButtonStyle()"))
         #expect(!standardBranch.contains("wegaDanger"))
     }

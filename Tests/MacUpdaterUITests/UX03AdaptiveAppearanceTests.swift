@@ -134,25 +134,9 @@ struct SemanticTypographyTests {
         #expect(Font.wega(.subheadline) != .system(size: 11))
     }
 
-    /// Final review M4 — the token lines added to the update row, the inspector and the undo list
-    /// went around the alias with `.caption.monospaced()`.
-    @Test("The update row, the inspector and the undo list take every font from the alias")
-    func theUpdateScreensTextGoesThroughTheAlias() throws {
-        let shared = try UX03Sources.text(ofFileNamed: "PackageRow.swift")
-        let row = try #require(shared.range(of: "struct PackageRow: View")).lowerBound
-        let rowEnd = try #require(shared.range(of: "// MARK: - Rollback badge")).lowerBound
-        let views: [(String, Substring)] = [
-            ("PackageRow", shared[row..<rowEnd]),
-            ("InspectorPane.swift", Substring(try UX03Sources.text(ofFileNamed: "InspectorPane.swift"))),
-            ("UpdateViewSupport.swift", Substring(try UX03Sources.text(ofFileNamed: "UpdateViewSupport.swift"))),
-        ]
-        for (name, text) in views {
-            let raw = text.components(separatedBy: ".font(.").dropFirst().filter { !$0.hasPrefix("wega(") }
-            #expect(raw.isEmpty, "\(name): \(raw.map { $0.prefix(30) })")
-        }
-        #expect(Font.wega(.caption, monospaced: true) == Font.caption.monospaced(), "the same text style, so nothing moves")
-    }
-
+    /// The update row, the inspector and the undo list (final review M4) are covered by
+    /// `ViewStyleGuardTests`, which rejects a raw font in every file under `Sources/MacUpdater`.
+    ///
     /// Jedna Wega R2 — the shared components every screen now draws with. `WegaBandBackdrop`
     /// sets no text, so it is not listed; each listed file must set at least one font.
     @Test("The shared Wega components take every font from the alias")
@@ -176,6 +160,7 @@ struct SemanticTypographyTests {
                 == Font.footnote.weight(.semibold).monospaced()
         )
         #expect(Font.wega(.callout, weight: .medium) != Font.wega(.callout))
+        #expect(Font.wega(.caption, monospaced: true) == Font.caption.monospaced(), "the same text style, so nothing moves")
     }
 
     /// A view that inherits the environment font still grows with it — the lever macOS

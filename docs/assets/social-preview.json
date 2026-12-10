@@ -9,6 +9,6 @@
     {"icon": "homebrew", "label": "Homebrew", "color": "#FBB040"}
   ],
   "preview": {"type": "image", "path": "docs/assets/updates-screen.png", "position": "left top"},
-  "previewLabel": "The Updates screen during a scan, in Polish",
+  "previewLabel": "The Updates screen after a scan, dark mode, in Polish",
   "authorCaption": "Designed and maintained by"
 }

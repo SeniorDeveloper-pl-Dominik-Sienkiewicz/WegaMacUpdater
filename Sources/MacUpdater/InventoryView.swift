@@ -487,7 +487,7 @@ private struct InventoryRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            WegaFamilyRow(icon: "app", title: app.name, detail: detail)
+            WegaFamilyRow(icon: "app", title: app.name, detail: detail, appIcon: app.path)
                 .help(detail)
             InventoryCheckCell(presentation: checkPresentation, chip: chip)
                 .fixedSize()

@@ -158,15 +158,16 @@ them.
 
 ### Checking status in Inventory
 
-Click the **Size** column heading to measure installed applications and show the largest
-first. Click again to reverse the order. Click a size for its breakdown. The estimate
+Choose **Size** from the **Sort** menu to measure installed applications and show the largest
+first. Choose it again to reverse the order. The **Name**, **State** and **Version** headings
+above the list sort too. Click a size for its breakdown. The estimate
 includes the application bundle and any folders in your Library's `Caches` and
 `Application Support` named for its exact bundle identifier. For multiple copies with
 the same identifier, Wega counts each bundle separately and leaves out their shared
 data. Protected locations such as app containers are outside this estimate. Unknown
 sizes appear at the end in both directions.
 
-After clicking **Size**, select **Change since last measurement** to see which apps
+After choosing **Size**, choose **Change** from the same **Sort** menu to see which apps
 grew most. The first measurement establishes a baseline. Click **Refresh Inventory**
 while viewing sizes to take a fresh measurement. Click a change to see how much the
 bundle, caches and application support each grew or shrank. A dash indicates that
@@ -179,7 +180,7 @@ larger than 1 GB that were last opened at least 90 days ago. Each copy uses its 
 Spotlight date. A copy with an unknown date can still be found in the full list.
 Choose **Uninstall…** beside a result to review that installation before confirming.
 
-The **Sprawdzenie** (Check status) column describes an update check of that particular
+The check-status column (headed **State**, *Stan*) describes an update check of that particular
 installed copy, separately from its Brew/App Store/manual origin. Click the status for
 the sources, last attempt and last complete check. **Wymaga sprawdzenia** (Needs checking)
 filters missing evidence, unknown sources, partial failures and stale results, including
@@ -334,26 +335,26 @@ those artifacts. See the [Homebrew manual](https://docs.brew.sh/Manpage#environm
 
 Wega's head lives in your menu bar, **badged with the number of available updates**. It is
 drawn as a template image, so it follows the bar — dark on a light bar, light on a dark one,
-and inverted while its menu is open.
+and inverted while its panel is open.
 On a schedule you choose (off / hourly / every 6 hours / daily — default every 6 hours) it
 runs a quiet background check and notifies you when new updates appear. The menu-bar check is
 read-only unless you allowed background updates for specific apps; then the button reads
 **Check and update in background (N)**, with N the number of apps you allowed, because a
 check may then install those apps' updates. The agent installs an update on its own only for
 an app you opted in to background updates, and only when every safety condition holds.
-The dropdown names the apps that have updates, one row each for the first 10 and then a line
-such as **and 3 more apps**, with the versions when they are known (**Slack 4.47 → 4.48**); a **⚠︎** in front of a name means its release notes may describe a
+The panel names the apps that have updates, one row each for the first five and then a line
+such as **and 3 more in Wega**, with the versions when they are known (**Slack 4.47 → 4.48**); a **⚠︎** in front of a name means its release notes may describe a
 security fix. Clicking a row opens Wega on the Updates screen with that update's details
-showing. Under the status, the dropdown dates the last check in words — **"Checked yesterday,
+showing. **Open Wega**, a row and **Check now** close the panel. Under the status, the panel dates the last check in words — **"Checked yesterday,
 21:14"** — and, while automatic checks are on, says when the next one is due: **"Next attempt:
 today, 15:00, while Wega is running. Closing the window doesn't quit the app."** While a check you started in the main window
-runs, the menu says **Checking for updates in the Wega window…**, its check button waits, and
+runs, the panel says **Checking for updates in the Wega window…**, its check button waits, and
 the agent's own scheduled attempt waits for that check. While an update you started in the main
 window runs, it shows how far the run has got ("Updating 2 of 5…") with a **Stop After
 Active Installs** button, even with the window closed; once clicked, the button reads
 **Finishing active installs, not starting new ones**. Updates the agent installs in the
 background are not shown there.
-Closing the main window keeps this agent running; use **Quit Wega** in its dropdown to stop it.
+Closing the main window keeps this agent running; use **Quit Wega** at the foot of its panel to stop it.
 
 > The first time the agent has something to announce, Wega asks in her card at the bottom
 > of the sidebar before she ever raises the macOS notification prompt — so a background
@@ -462,9 +463,9 @@ npm uses, so a log you paste into a bug report stays searchable by it.
 While an update runs, the Updates screen belongs to it: the list, its checkboxes, banner
 actions and manual installs stay visible but greyed out, and the list header says why. The
 band shows the progress, the package being installed and **Stop After Active Installs**, plus
-**Show log** once you have closed the log that opens with the run. The sidebar and the menu-bar dropdown show the run too, so you can leave this
+**Show log** once you have closed the log that opens with the run. The sidebar and the menu-bar panel show the run too, so you can leave this
 screen and still see how far it has got. Nothing can be selected or started until the run
-lands. Stopping is the one control the run keeps; **⌘.** and the menu-bar dropdown's button do
+lands. Stopping is the one control the run keeps; **⌘.** and the menu-bar panel's button do
 the same. Wega stops at the **next package boundary** — the installs already running are
 allowed to finish (up to three at a time), because a package manager killed halfway through a download or an app
 replacement is exactly how a broken app happens. Once you ask, the button reads **Finishing
@@ -607,7 +608,7 @@ opens this guide.
 ### When something fails
 
 If an update reports insufficient disk space, **Review Cleanup** opens **Cleanup**.
-Use **Scan** to find candidates and review what you want to remove. Moving files to the
+Use **Check tools** or **Scan**, depending on the page, to find candidates, tick what you want to remove and clean it up in one batch. Moving files to the
 Trash frees space only once you empty it. Click **Check space again** in Cleanup to see
 how much space is still needed or whether the previous update requirement is met.
 **Back to Updates** restores your previous category. Start the queue when you are ready.
@@ -710,7 +711,7 @@ exit code, and the tail of `stderr`. To turn one or more of them into a bug repo
    to find it faster.
 2. Select the entries that describe the problem — ⌘-click adds one, ⇧-click a range.
    Expand any disclosure arrow first if you want to see the extra detail before reporting.
-3. Click **"Zgłoś błąd…"** (Report a problem…) in the toolbar. It works with nothing
+3. Click **"Zgłoś błąd…"** (Report a problem…) in the band above the list. It works with nothing
    selected too; then the report carries only the environment context. **Zgłoś błąd** (Report
    a bug) on **Settings → General** opens the same sheet.
 4. Describe briefly what you were doing when it happened — optional, but it helps.
@@ -1053,7 +1054,7 @@ Wega does not delete anything for you: you stay in control of every command.
    for sudo** on the Touch ID card, or follow the manual steps in
    [Turning off Touch ID for sudo](#turning-off-touch-id-for-sudo) below. Either also works on
    its own, while Wega stays installed.
-4. **Quit Wega.** Use **Quit Wega** in the menu-bar menu. Closing the window does not quit the
+4. **Quit Wega.** Use **Quit Wega** in the menu-bar panel. Closing the window does not quit the
    app.
 5. **Move `WegaMacUpdater.app` to the Trash.**
 
@@ -1222,13 +1223,22 @@ file can be removed.
 
 ### Cleanup: what each action does
 
+**Batch cleanup.** On the **Tools**, **Old installers** and **After Xcode** pages, tick the items
+you want gone. Only items Wega can move to the Trash, or remove with Homebrew, can be ticked. The
+band's honey button, **Review and clean up**, lists every ticked item, including any the search
+hides. Its red button (**Clean up**, or **Move to Trash** on the file pages) starts the batch. Wega
+checks each item again just before removing it, and stops at the first one it cannot remove, naming
+it. On the **Tools** page, an item in use pauses the batch on it: **Continue** removes it once you
+have acknowledged the processes using it, and **Cancel** ends the batch there. The list is rescanned once at the end,
+and a line above it says how many items were cleaned up.
+
 **Old installers.** Click **Choose Folder…** and select a folder such as Downloads.
 Wega lists regular `.dmg` and `.pkg` files directly inside it. The default filter shows
 files last modified at least 30 days ago. Choose **All** to include recent downloads.
 The folder header shows the count and combined size for the chosen age. Search by
-filename or sort by size or modification date. Expand a file and choose **Show in Finder**
-to inspect it, or **Move to Trash…** to confirm moving that file. You can restore it
-until you empty the Trash. Cloud-only files are skipped. A signed
+filename, or sort largest or oldest first. Tick the files you want gone and clean them up in one
+batch (see *Batch cleanup* above). Expand a file to see what the Trash will take, with
+**Show in Finder** to inspect it. A file moved to the Trash can be restored until you empty it. Cloud-only files are skipped. A signed
 component package can show **Installed version** when its metadata and publisher match
 the installed app, including the build number if the package declares one.
 
@@ -1273,9 +1283,11 @@ step or opens **Uninstall apps** with an app selected, shows no such line.
 ### Uninstalling apps
 
 In **Uninstall**, search for an app and tick its row. You can search again and add more
-apps. **Selected** shows the whole selection and lets you remove individual entries.
-**Select visible** applies to the current results. Right-click a row to show it in
-Finder, copy its path or change its selection.
+apps; the selection is kept across searches and summed up above the list. The filter pills
+(**All**, **Unused for 90 days**, **Large**) narrow the list, and **Select visible** applies to
+the current results. **Review and uninstall** opens a review of every selected app, including any
+the search hides; take an app out of it with its remove button before you confirm. Right-click a
+row to show it in Finder, copy its path or change its selection.
 
 When several copies of an app are installed, review the full paths to see which one
 will be removed and which will stay. Choose one copy per app in a batch. Wega checks

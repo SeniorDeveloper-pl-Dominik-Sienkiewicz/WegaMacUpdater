@@ -53,6 +53,28 @@ struct WegaFamilyRowTests {
         #expect(plain.fittingSize.height >= WegaLayout.queueCircleSize)
     }
 
+    @Test func aRowGivenAnAppBundleDrawsTheAppsOwnIconInTheSymbolsSlot() throws {
+        let text = try PackageSourceLocator.read("Sources/MacUpdater/WegaFamilyRow.swift")
+        #expect(text.contains("if let appIcon {"))
+        #expect(text.contains("AppIcon(path: appIcon, size: Self.iconSize)"), "the Updates rows' icon view, not a new one")
+        #expect(text.contains(".frame(width: Self.iconSize)"), "the symbol keeps the same slot")
+        let symbol = NSHostingView(rootView: WegaFamilyRow(icon: "app", title: "Finder", detail: "15.0"))
+        let bundle = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
+        let app = NSHostingView(rootView: WegaFamilyRow(icon: "app", title: "Finder", detail: "15.0", appIcon: bundle))
+        #expect(app.fittingSize == symbol.fittingSize, "the app's icon fills the symbol's slot without moving the row")
+    }
+
+    @Test func odinstalujAndSpisRowsShowTheAppsOwnIconNotTheEmptyAppSymbol() throws {
+        let uninstall = try PackageSourceLocator.read("Sources/MacUpdater/UninstallView.swift")
+        #expect(!uninstall.contains("icon: protection == nil ? \"app\" : \"lock\""),
+                "the bare app symbol read as a second, empty checkbox beside the selection circle")
+        #expect(uninstall.contains("icon: \"lock\""), "a protected app keeps its lock")
+        #expect(uninstall.contains("appIcon: protection == nil ? app.path : nil"))
+        let inventory = try PackageSourceLocator.read("Sources/MacUpdater/InventoryView.swift")
+        #expect(!inventory.contains("WegaFamilyRow(icon: \"app\", title: app.name, detail: detail)"))
+        #expect(inventory.contains("WegaFamilyRow(icon: \"app\", title: app.name, detail: detail, appIcon: app.path)"))
+    }
+
     @Test func theRowDrawsNoMaterialGlassOrShadow() throws {
         let text = try PackageSourceLocator.read("Sources/MacUpdater/WegaFamilyRow.swift")
         #expect(!text.contains(".glassEffect("))

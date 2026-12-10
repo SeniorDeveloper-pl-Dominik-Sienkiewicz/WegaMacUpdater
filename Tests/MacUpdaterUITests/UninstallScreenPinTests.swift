@@ -56,6 +56,9 @@ struct UninstallScreenPinTests {
         #expect(view.contains("if inventory.needsRead(given: changes) {"))
         #expect(view.contains("await inventory.scan(model: model, changes: changes) { state in onWegaState?(state) }"))
         #expect(view.contains("await inventory.measureFootprints(for: read)"))
+        #expect(view.contains(".task(id: Self.footprintRead(of: inventory)) {"),
+                "entering the screen measures the sizes; \"Duże\" no longer waits for Spis aplikacji's disk sort")
+        #expect(!view.contains("measuresFootprints"))
     }
 
     @Test func aFailedScanIsAnErrorBannerUnderAHeadlessBand() throws {

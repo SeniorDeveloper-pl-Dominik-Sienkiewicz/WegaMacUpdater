@@ -17,7 +17,7 @@ struct SectionHeader: View {
 
     var body: some View {
         Text(title)
-            .font(.headline)
+            .font(.wega(.headline))
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -35,7 +35,7 @@ struct StatusRow: View {
                 .foregroundStyle(.secondary)
             Spacer()
             Text(value)
-                .font(.system(.body, design: .monospaced))
+                .font(.wega(.body, monospaced: true))
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
@@ -58,7 +58,8 @@ struct ErrorBanner: View {
 
 enum WegaBadgeVariant {
     case brew, appStore, manual, success, danger, info
-    /// A row that is being worked on right now: honey, a little stronger than the resting tints.
+    /// A row that is being worked on right now: the honey fill, at the resting 12% tint so the
+    /// honey label still reads on it at WCAG AA.
     case inProgress
 
     var bg: Color {
@@ -69,7 +70,7 @@ enum WegaBadgeVariant {
         case .success:  return Color.wegaSuccess.opacity(0.12)
         case .danger:   return Color.wegaDanger.opacity(0.12)
         case .info:     return Color.wegaInfo.opacity(0.12)
-        case .inProgress: return Color.wegaHoneyFill.opacity(0.35)
+        case .inProgress: return Color.wegaHoneyFill.opacity(0.12)
         }
     }
     var fg: Color {
@@ -423,7 +424,7 @@ struct VersionArrow: View {
     private func arrow(from: String, to: String) -> some View {
         HStack(spacing: 5) {
             Text(from).foregroundStyle(.secondary)
-            Image(systemName: "arrow.right").foregroundStyle(.tertiary).font(.caption2)
+            Image(systemName: "arrow.right").foregroundStyle(.tertiary).font(.wega(.caption2))
             Text(to).foregroundStyle(emphasis.versionColor).fontWeight(.medium)
         }
         .font(.wega(.callout, monospaced: true))
@@ -479,7 +480,7 @@ struct EmptyHero: View {
 struct WegaCheckboxToggleStyle: ToggleStyle {
     /// Matches the glyph to the row it sits in — rows differ in density, and the checkbox
     /// has to line up with the text beside it.
-    var glyphFont: Font = .body
+    var glyphFont: Font = .wega(.body)
     var spacing: CGFloat = 12
 
     func makeBody(configuration: Configuration) -> some View {

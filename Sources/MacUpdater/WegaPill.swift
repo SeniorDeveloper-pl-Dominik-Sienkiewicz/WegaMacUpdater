@@ -27,7 +27,7 @@ struct WegaPill<Value: Hashable>: View {
                 }
             }
             .font(.wega(.subheadline, weight: isActive ? .semibold : .regular))
-            .foregroundStyle(isActive ? Color.wegaInk : Color.primary)
+            .foregroundStyle(Color.primary)
             .lineLimit(1)
             .padding(.horizontal, 12)
             .frame(minWidth: WegaLayout.pillHeight, minHeight: WegaLayout.pillHeight)

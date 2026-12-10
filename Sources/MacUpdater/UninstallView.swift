@@ -113,7 +113,8 @@ struct UninstallView: View {
     /// The pill in effect: the duplicate review hides the pills and lists every copy.
     private var pillResult: UninstallFilter.Result {
         let evidence = UninstallFilter.Evidence(
-            activity: inventory.lastReadAt == nil ? nil : inventory.activity, footprints: currentFootprints, now: .now
+            lastReadAt: inventory.lastReadAt, readFailed: inventory.errorMessage != nil && !inventory.isScanning,
+            activity: inventory.activity, footprints: currentFootprints, now: .now
         )
         return (duplicateBundleIdentifier == nil ? filter : .all).result(for: appRows, evidence: evidence)
     }

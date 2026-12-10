@@ -57,3 +57,20 @@ enum UninstallFilter: CaseIterable, Hashable {
         return bytes > largerThanBytes
     }
 }
+
+extension UninstallFilter.Evidence {
+    /// The pills' evidence from the Inventory's state. A first read that failed leaves every value
+    /// unknown, so the pills list nothing instead of reading forever; a retry reads again.
+    init(
+        lastReadAt: Date?, readFailed: Bool,
+        activity: [InstallationIdentity: InventoryAppActivity],
+        footprints: [InstallationIdentity: InventoryFootprint]?, now: Date
+    ) {
+        let failedBeforeAnyRead = lastReadAt == nil && readFailed
+        self.init(
+            activity: lastReadAt != nil || failedBeforeAnyRead ? activity : nil,
+            footprints: footprints ?? (failedBeforeAnyRead ? [:] : nil),
+            now: now
+        )
+    }
+}

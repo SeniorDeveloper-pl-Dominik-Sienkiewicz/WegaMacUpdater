@@ -37,5 +37,8 @@ extension Translations {
         "do aktualizacji": "to update",
         "%@ · %@ z Homebrew · %@ do aktualizacji": "%@ · %@ from Homebrew · %@ to update",
         "Aktualizacja %@": "Updated %@",
+        "Czekające kopie: %@ · najbliższa wygasa %@": "Copies waiting: %@ · the soonest expires %@",
+        "Wpisy: %@ · błędy: %@": "Entries: %@ · errors: %@",
+        "Wpisy pojawią się tu, gdy Wega zacznie pracować.": "Entries will appear here once Wega starts working.",
     ]
 }

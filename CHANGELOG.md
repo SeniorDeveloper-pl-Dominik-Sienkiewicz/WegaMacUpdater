@@ -14,6 +14,12 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ## [Unreleased]
 
+### Changed
+
+- **Updates use the app's new shared look:** The scope filter above the update list is now a row of pills with counts, and the "ready to update" button uses the new honey button style. The update band is unchanged.
+- **Shared building blocks for the other screens:** Cards have a hairline edge and a honey icon tile, badges are capsules, and the installed-apps filters and counters use the same pills and stat cards. A mini-band, a confirmation sheet and a family row are ready for the tool screens that follow.
+- **Calmer empty states:** An empty screen now shows one large Wega head instead of the animated full-body figure.
+
 ## [0.10.3] — 2026-12-04
 
 ### Security

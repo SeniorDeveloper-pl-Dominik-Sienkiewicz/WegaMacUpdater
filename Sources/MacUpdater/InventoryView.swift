@@ -28,8 +28,9 @@ struct InventoryView: View {
     @ObservedObject private var clock = DayClock.shared
     @State private var search:       String            = ""
     @State private var filter:       SourceFilter      = .all
-    @State private var sortKey:      InventorySortKey  = .name
+    @State private var order:        Order             = .key(.name)
     @State private var sortAsc:      Bool              = true
+    @State private var bandCollapsed = false
     private var measuredRead: Date? { inventory.footprintMeasurement?.readAt }
 
     private var footprintScope: String {
@@ -37,7 +38,7 @@ struct InventoryView: View {
     }
 
     private var measurementRequest: Date? {
-        (sortKey.measuresDisk || largeUnusedOnly) && !isScanning && !apps.isEmpty ? inventory.lastReadAt : nil
+        (order.measuresDisk || largeUnusedOnly) && !isScanning && !apps.isEmpty ? inventory.lastReadAt : nil
     }
 
     private var currentFootprints: [InstallationIdentity: InventoryFootprint] {
@@ -83,16 +84,14 @@ struct InventoryView: View {
     }
 
     private var brewCount:   Int { apps.filter(\.isManagedByBrew).count }
-    private var masCount:    Int { apps.filter(\.isManagedByMas).count }
-    private var manualCount: Int { apps.count - brewCount - masCount }
 
-    /// ARCH-05d: liczone raz na render przez `body`, nie przy każdym odwołaniu.
+    /// ARCH-05d: liczone raz na render przez `content`, nie przy każdym odwołaniu ani w wierszu.
     ///
     /// To była własność wyliczana, a `body` sięgało po nią trzy razy — licznik w nagłówku,
     /// `ForEach` po indeksach i odczyt elementu w wierszu. Filtrowanie i sortowanie całego
     /// inwentarza biegło więc trzykrotnie na każdą klatkę, przy każdym wpisanym znaku w polu
     /// wyszukiwania.
-    private var filtered: [ApplicationInfo] {
+    private func filtered(statuses: [InstallationIdentity: InstallationCheckStatus]) -> [ApplicationInfo] {
         let matching = apps
             .filter { app in
                 switch filter {
@@ -107,8 +106,8 @@ struct InventoryView: View {
                 return app.name.localizedCaseInsensitiveContains(search)
                     || (app.bundleIdentifier?.localizedCaseInsensitiveContains(search) ?? false)
             }
-        return InventorySort.sorted(matching, by: sortKey, ascending: sortAsc, footprints: currentFootprints,
-                                    changes: currentMeasurement?.changes ?? [:])
+        return order.sorted(matching, ascending: sortAsc, footprints: currentFootprints,
+                            changes: currentMeasurement?.changes ?? [:], statuses: statuses)
     }
 
     var body: some View {
@@ -118,30 +117,39 @@ struct InventoryView: View {
         .task(id: measurementRequest) {
             if let read = measurementRequest { await inventory.measureFootprints(for: read) }
         }
+        .onGeometryChange(for: Bool.self) { ToolMiniBandLayout.isCollapsed(availableHeight: $0.size.height) } action: { bandCollapsed = $0 }
     }
 
     private func content(now: Date) -> some View {
         let checks = checksByPath
         let duplicates = ambiguousBundleIds
-        let rows = filtered.filter { app in
-            let needsChecking = !needsCheckingOnly || presentation(for: app, checks: checks, now: now).needsAttention
+        let presentations = Dictionary(apps.map { ($0.installation, presentation(for: $0, checks: checks, now: now)) },
+                                       uniquingKeysWith: { first, _ in first })
+        let statuses = presentations.mapValues(\.status)
+        let rows = filtered(statuses: statuses).filter { app in
+            let needsChecking = !needsCheckingOnly || presentations[app.installation]?.needsAttention == true
             return needsChecking && (!largeUnusedOnly || inventory.activity[app.installation]?.isLargeAndUnused(
                 bytes: currentFootprints[app.installation]?.totalBytes, now: now
             ) == true)
         }
+        let outdated = statuses.values.filter { $0 == .updateAvailable }.count
+        let empty = InventoryEmptyState.of(appCount: apps.count, rowCount: rows.count, isScanning: isScanning,
+                                           hasError: errorMessage != nil, lastReadAt: inventory.lastReadAt)
         return VStack(spacing: 0) {
-            // Stat cards
+            band(outdated: outdated, empty: empty)
+                .padding([.top, .horizontal], 16)
+                .padding(.bottom, 12)
+
             HStack(spacing: 10) {
-                WegaStatCard(label: "Homebrew",  value: brewCount,        sublabel: tr("cask + formula"), color: .wegaHoney,  active: filter == .brew)      { setFilter(.brew) }
-                WegaStatCard(label: "App Store", value: masCount,         sublabel: tr("ze sklepu"),      color: .wegaInfo,   active: filter == .appStore)   { setFilter(.appStore) }
-                WegaStatCard(label: tr("Ręcznie"),   value: manualCount,      sublabel: tr("poza brew/mas"),  color: .wegaDanger, active: filter == .manual)     { setFilter(.manual) }
-                WegaStatCard(label: "npm -g",    value: npmGlobals.count, sublabel: "CLI",            color: .wegaInfo,   active: false,           onTap: nil)
+                WegaStatCard(label: tr("Razem"), value: apps.count, sublabel: tr("wszystkie"), color: .primary, active: filter == .all) { setFilter(.all) }
+                WegaStatCard(label: tr("Nieaktualne"), value: outdated, sublabel: tr("do aktualizacji"), color: .wegaHoney, active: outdated > 0, onTap: nil)
+                    .accessibilityLabel(trf("Nieaktualne: %@", "\(outdated)"))
+                WegaStatCard(label: "Homebrew", value: brewCount, sublabel: tr("cask + formula"), color: .wegaHoney, active: filter == .brew) { setFilter(.brew) }
+                WegaStatCard(label: "npm -g", value: npmGlobals.count, sublabel: "CLI", color: .wegaInfo, active: false, onTap: nil)
                     .accessibilityLabel(trf("Globalne pakiety npm: %@", "\(npmGlobals.count)"))
                     .help(trf("Globalne pakiety npm: %@", "\(npmGlobals.count)"))
-                WegaStatCard(label: tr("Razem"),     value: apps.count,       sublabel: tr("wszystkie"),      color: .primary,    active: filter == .all)        { setFilter(.all) }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 16)
             .padding(.bottom, 10)
 
             filterToolbar(rowCount: rows.count)
@@ -155,34 +163,7 @@ struct InventoryView: View {
                     .padding(.bottom, 8)
             }
 
-            // The read time and the two scan buttons get a line of their own: beside the filters
-            // they would not fit the 740 pt detail column at the window's minimum width.
-            HStack(spacing: 10) {
-                if let read = inventory.lastReadAt {
-                    let when = CheckedAtCopy.day(read, now: clock.now)
-                    Text(inventory.isStale(given: changes) ? trf("Odczytano %@ — spis mógł się zmienić", when) : trf("Odczytano %@", when))
-                        .font(.wega(.subheadline))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                Spacer(minLength: 8)
-                Button { Task { await scan() } } label: {
-                    Label(tr("Odśwież spis"), systemImage: "arrow.clockwise")
-                }
-                .controlSize(.small)
-                .disabled(isScanning)
-                .help(tr("Nie sprawdza nowych wersji"))
-
-                // The only scan button on this screen: the toolbar one is hidden here.
-                Button { scanStore.startCheck(); onNavigate?(.updates(.all)) } label: {
-                    Label(tr("Sprawdź aktualizacje"), systemImage: "arrow.triangle.2.circlepath")
-                }
-                .controlSize(.small)
-                .disabled(!scanStore.canStartCheck)
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 10)
+            readLine
 
             if let err = errorMessage {
                 ErrorBanner(message: err).padding(.horizontal, 16).padding(.bottom, 8)
@@ -192,91 +173,17 @@ struct InventoryView: View {
                 ErrorBanner(message: exportError).padding(.horizontal, 16).padding(.bottom, 8)
             }
 
-            if sortKey.measuresDisk {
-                InventoryFootprintControls(sortKey: $sortKey, ascending: $sortAsc, measurement: currentMeasurement,
+            if order.measuresDisk {
+                InventoryFootprintControls(order: $order, ascending: $sortAsc, measurement: currentMeasurement,
                                            measuring: measurementRequest != nil && measuredRead != measurementRequest,
                                            failed: measurementFailed,
                                            scope: footprintScope)
             }
 
-            // Table header
-            WegaCard(padded: false) {
-                ProportionalHStack(weights: InventoryRow.columnWeights, spacing: InventoryRow.columnSpacing) {
-                    SortHeaderCell(label: tr("Aplikacja"),   key: .name,       sortKey: $sortKey, sortAsc: $sortAsc)
-                    SortHeaderCell(label: tr("Wersja"),      key: .version,    sortKey: $sortKey, sortAsc: $sortAsc)
-                    SortHeaderCell(label: "Bundle ID",   key: .bundleId,   sortKey: $sortKey, sortAsc: $sortAsc)
-                    SortHeaderCell(label: tr("Źródło"),      key: .source,     sortKey: $sortKey, sortAsc: $sortAsc)
-                    SortHeaderCell(label: sortKey == .diskGrowth ? tr("Zmiana") : tr("Rozmiar"),
-                                   key: sortKey == .diskGrowth ? .diskGrowth : .diskUsage, sortKey: $sortKey, sortAsc: $sortAsc)
-                        .help(tr("Zmierz zajęte miejsce i posortuj aplikacje od największej.") + " " + footprintScope)
-                    SortHeaderCell(label: tr("Aktualizacja"),key: .updateDate, sortKey: $sortKey, sortAsc: $sortAsc)
-                    Text(tr("Sprawdzenie")).font(.wega(.footnote, weight: .semibold))
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(Color.wegaHoney.opacity(0.02))
-                .overlay(alignment: .bottom) { Divider().opacity(0.5) }
+            SortHeader(order: $order, ascending: $sortAsc, footprintScope: footprintScope)
 
-                // Rows
-                if isScanning {
-                    HStack {
-                        Spacer()
-                        SniffingScene(
-                            caption: tr("Obchód wszystkich kątów…"),
-                            thoughts: [
-                                tr("Sniff sniff… ile tego"),
-                                tr("Bundle ID… mhm"),
-                                tr("Kto tu zarządza?"),
-                                tr("Brew, MAS czy ręcznie?"),
-                                tr("Łapię zapach Info.plist"),
-                                tr("Czy widzę ten cask w bazie?"),
-                                tr("Globalne npm pachną odwiecznością"),
-                                "0x4A 0x65 0x6C 0x6C 0x79",
-                                tr("Mhm, jeszcze ten folder"),
-                                tr("Przeczesuję /Applications…")
-                            ],
-                            wegaSize: 110,
-                            height: 150
-                        )
-                        .padding(.vertical, 12)
-                        Spacer()
-                    }
-                } else if largeUnusedOnly && !apps.isEmpty && measuredRead != inventory.lastReadAt {
-                    if measurementFailed {
-                        Text(tr("Pomiar nie powiódł się. Odśwież spis, aby spróbować ponownie.")).padding()
-                    } else {
-                        ProgressView(tr("Obliczanie rozmiarów aplikacji"))
-                            .padding()
-                            .frame(maxWidth: .infinity)
-                    }
-                } else if let empty = InventoryEmptyState.of(
-                    appCount: apps.count, rowCount: rows.count, isScanning: isScanning,
-                    hasError: errorMessage != nil, lastReadAt: inventory.lastReadAt
-                ) {
-                    emptyState(empty)
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array(rows.enumerated()), id: \.element.id) { i, app in
-                                InventoryRow(
-                                    app: app,
-                                    isAlt: i % 2 == 1,
-                                    footprint: currentFootprints[app.installation],
-                                    change: currentMeasurement?.changes[app.installation],
-                                    showingGrowth: sortKey == .diskGrowth,
-                                    showsLocation: app.bundleIdentifier.map(duplicates.contains) ?? false,
-                                    activity: inventory.activity[app.installation],
-                                    reviewUninstall: largeUnusedOnly && onReviewUninstall != nil ? { path in
-                                        onReviewUninstall?(path)
-                                    } : nil,
-                                    checkPresentation: presentation(for: app, checks: checks, now: now)
-                                )
-                                Divider().opacity(0.3)
-                            }
-                        }
-                    }
-                    .scrollEdgeEffectStyle(.soft, for: .top)
-                }
+            WegaCard(padded: false) {
+                list(rows: rows, empty: empty, presentations: presentations, duplicates: duplicates)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
@@ -287,6 +194,7 @@ struct InventoryView: View {
                     .padding(.bottom, 16)
             }
         }
+        .wegaCompanionHidden(isScanning || empty == .nothingRead)
         // UX-11c — native search (`.searchable`) in place of the hand-built toolbar field.
         // `.searchFocused` keeps UX-10's ⌘F able to move focus into it.
         .searchable(text: $search, prompt: tr("Szukaj po nazwie lub bundle ID…"))
@@ -297,28 +205,118 @@ struct InventoryView: View {
         .task { scanStore.restoreLastScan(); if inventory.needsRead(given: changes) { await scan() } }
     }
 
-    private func filterToolbar(rowCount: Int) -> some View {
+    /// "Sprawdź aktualizacje" is the screen's one scan button: the toolbar one is hidden here.
+    private func band(outdated: Int, empty: InventoryEmptyState?) -> some View {
+        let state: ToolMiniBandState = isScanning ? .scanning(progress: nil)
+            : errorMessage != nil && apps.isEmpty ? .failed
+            : empty == .nothingRead ? .empty : .calm
+        let summary = isScanning ? tr("Czytam dane aplikacji…")
+            : state == .failed ? errorMessage ?? ""
+            : trf("%@ · %@ z Homebrew · %@ do aktualizacji", trp("%@ aplikacji", apps.count), "\(brewCount)", "\(outdated)")
+        return ToolMiniBand(
+            title: tr("Spis aplikacji"), summary: summary,
+            action: ToolMiniBandAction(title: tr("Sprawdź aktualizacje")) { scanStore.startCheck(); onNavigate?(.updates(.all)) },
+            state: state, isCollapsed: bandCollapsed
+        )
+        .disabled(!scanStore.canStartCheck)
+    }
+
+    /// The read time and "Odśwież spis" get a line of their own: beside the filters they would
+    /// not fit the 740 pt detail column at the window's minimum width.
+    private var readLine: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 6) {
-                ForEach(SourceFilter.allCases, id: \.self) { option in
-                    WegaPill(label: tr(option.rawValue), value: option, selection: $filter)
+            if let read = inventory.lastReadAt {
+                let when = CheckedAtCopy.day(read, now: clock.now)
+                Text(inventory.isStale(given: changes) ? trf("Odczytano %@ — spis mógł się zmienić", when) : trf("Odczytano %@", when))
+                    .font(.wega(.subheadline))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            Spacer(minLength: 8)
+            Button { Task { await scan() } } label: {
+                Label(tr("Odśwież spis"), systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(WegaSecondaryButtonStyle())
+            .controlSize(.small)
+            .disabled(isScanning)
+            .help(tr("Nie sprawdza nowych wersji"))
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+    }
+
+    @ViewBuilder
+    private func list(rows: [ApplicationInfo], empty: InventoryEmptyState?,
+                      presentations: [InstallationIdentity: InventoryCheckPresentation], duplicates: Set<String>) -> some View {
+        if isScanning {
+            Text(tr("Przeczesuję /Applications…"))
+                .font(.wega(.callout))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+        } else if largeUnusedOnly && !apps.isEmpty && measuredRead != inventory.lastReadAt {
+            if measurementFailed {
+                Text(tr("Pomiar nie powiódł się. Odśwież spis, aby spróbować ponownie.")).padding()
+            } else {
+                ProgressView(tr("Obliczanie rozmiarów aplikacji"))
+                    .padding()
+                    .frame(maxWidth: .infinity)
+            }
+        } else if let empty {
+            emptyState(empty)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(rows, id: \.id) { app in
+                        let presentation = presentations[app.installation] ?? InventoryCheckPresentation(app: app, check: nil, policies: [:])
+                        InventoryRow(
+                            app: app,
+                            order: order,
+                            footprint: currentFootprints[app.installation],
+                            change: currentMeasurement?.changes[app.installation],
+                            showsLocation: app.bundleIdentifier.map(duplicates.contains) ?? false,
+                            activity: inventory.activity[app.installation],
+                            reviewUninstall: largeUnusedOnly && onReviewUninstall != nil ? { path in
+                                onReviewUninstall?(path)
+                            } : nil,
+                            checkPresentation: presentation,
+                            chip: InventoryStatusChip(presentation: presentation, board: scanStore.runBoard)
+                        )
+                        if app.id != rows.last?.id { Divider().opacity(0.3).padding(.leading, 48) }
+                    }
                 }
+                .padding(.horizontal, 6)
+            }
+            .scrollEdgeEffectStyle(.soft, for: .top)
+        }
+    }
+
+    private func filterToolbar(rowCount: Int) -> some View {
+        HStack(spacing: 6) {
+            ForEach(SourceFilter.allCases, id: \.self) { option in
+                WegaPill(label: tr(option.rawValue), value: option, selection: $filter)
             }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { additionalFilters }
-                    .toggleStyle(.button)
-                    .fixedSize()
+                HStack(spacing: 6) {
+                    WegaPill(label: tr("Wymaga sprawdzenia"), value: true, selection: toggling($needsCheckingOnly))
+                    WegaPill(label: tr("Duże i dawno nieotwierane"), value: true, selection: toggling($largeUnusedOnly))
+                }
+                .fixedSize()
                 Menu {
-                    additionalFilters
+                    Toggle(tr("Wymaga sprawdzenia"), isOn: $needsCheckingOnly)
+                    Toggle(tr("Duże i dawno nieotwierane"), isOn: $largeUnusedOnly)
                 } label: {
                     Label(tr("Filtry aplikacji"), systemImage: needsCheckingOnly || largeUnusedOnly
                           ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 }
+                .menuStyle(.button)
+                .controlSize(.small)
+                .fixedSize()
             }
-            .controlSize(.small)
             .frame(idealWidth: 150, alignment: .leading)
 
-            Spacer()
+            Spacer(minLength: 6)
 
             Text(trf("%@ z %@", "\(rowCount)", "\(apps.count)"))
                 .font(.wega(.subheadline))
@@ -342,14 +340,10 @@ struct InventoryView: View {
         .padding(.bottom, 10)
     }
 
-    @ViewBuilder private var additionalFilters: some View {
-        Toggle(tr("Wymaga sprawdzenia"), isOn: $needsCheckingOnly)
-        Toggle(tr("Duże i dawno nieotwierane"), isOn: $largeUnusedOnly)
-    }
-
     private func emptyState(_ state: InventoryEmptyState) -> some View {
         VStack(spacing: 12) {
-            WegaFull(pose: state == .noMatches ? .sniff : .idle, size: 100)
+            WegaHead(pose: state == .noMatches ? .sniff : .idle, size: 88)
+                .accessibilityHidden(true)
             Text(state.message)
                 .font(.wega(.body)).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -360,6 +354,7 @@ struct InventoryView: View {
                     needsCheckingOnly = false
                     largeUnusedOnly = false
                 }
+                .buttonStyle(WegaSecondaryButtonStyle())
                 .controlSize(.small)
             }
         }
@@ -368,6 +363,12 @@ struct InventoryView: View {
     }
 
     private func setFilter(_ f: SourceFilter) { filter = filter == f ? .all : f }
+
+    /// A pill sets its value when pressed; the two extra filters are switches, so pressing the
+    /// active one turns it off.
+    private func toggling(_ flag: Binding<Bool>) -> Binding<Bool> {
+        Binding(get: { flag.wrappedValue }, set: { _ in flag.wrappedValue.toggle() })
+    }
 
     /// UX-11f — the export formats offered by the toolbar menu. The pure text is built
     /// by `InventoryExport` in the core module; this view only picks a destination.
@@ -442,241 +443,76 @@ private struct NpmGlobalsList: View {
     }
 }
 
-private struct UpdateDateCell: View {
-    let date: Date?
 
-    private static let dateFmt: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
-    private func label(for date: Date) -> String {
-        let days = Calendar.current.dateComponents([.day], from: date, to: .now).day ?? 0
-        switch days {
-        case 0:  return tr("dzisiaj")
-        case 1:  return tr("wczoraj")
-        default: return trf("%@ dni temu", "\(days)")
-        }
-    }
-
-    private func color(for date: Date) -> Color {
-        let days = Calendar.current.dateComponents([.day], from: date, to: .now).day ?? 0
-        if days >= 90 { return Color.wegaDanger }
-        if days >= 60 { return .orange }
-        return .secondary
-    }
-
-    var body: some View {
-        if let date {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(Self.dateFmt.string(from: date))
-                    .font(.wega(.subheadline, monospaced: true))
-                    .foregroundStyle(color(for: date))
-                Text(label(for: date))
-                    .font(.wega(.footnote))
-                    .foregroundStyle(color(for: date).opacity(0.7))
-            }
-        } else {
-            Text("—")
-                .font(.wega(.subheadline, monospaced: true))
-                .foregroundStyle(.quaternary)
-        }
-    }
-}
-
-private struct SortHeaderCell: View {
-    let label:   String
-    let key:     InventorySortKey
-    @Binding var sortKey: InventorySortKey
-    @Binding var sortAsc: Bool
-
-    var body: some View {
-        Button {
-            if sortKey == key { sortAsc.toggle() }
-            else { sortKey = key; sortAsc = key.initiallyAscending }
-        } label: {
-            HStack(spacing: 4) {
-                Text(label)
-                    .font(.wega(.footnote, weight: .semibold))
-                    .foregroundStyle(sortKey == key ? Color.wegaHoney : Color.secondary)
-                    .textCase(.uppercase)
-                    .tracking(0.6)
-                if sortKey == key {
-                    Image(systemName: sortAsc ? "chevron.up" : "chevron.down")
-                        .font(.wega(.caption2))
-                        .foregroundStyle(Color.wegaHoney)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
+/// One app on the shared family row: the name, a detail line with its source and last opening,
+/// then the state chip, the measured size, the version and the row's own actions.
 private struct InventoryRow: View {
-    let app:   ApplicationInfo
-    let isAlt: Bool
+    let app: ApplicationInfo
+    let order: InventoryView.Order
     let footprint: InventoryFootprint?
     let change: InventoryFootprintChange?
-    let showingGrowth: Bool
     /// REL-16: only shown for an app installed in more than one place — an
     /// unambiguous row doesn't need its folder spelled out.
     var showsLocation: Bool = false
     let activity: InventoryAppActivity?
     let reviewUninstall: ((URL) -> Void)?
-    var checkPresentation: InventoryCheckPresentation?
+    let checkPresentation: InventoryCheckPresentation
+    let chip: InventoryStatusChip
 
-    @State private var hovered = false
-
-    /// Column weights, shared with the table header so the two never drift apart.
-    static let columnWeights: [CGFloat] = [1.5, 0.6, 0.95, 0.8, 0.75, 1.0, 1.4]
-    static let columnSpacing: CGFloat = 12
-
-    /// Row background: hover wins, otherwise alternating rows get a faint tint.
-    private var rowBackground: Color {
-        if hovered { return Color.wegaHoney.opacity(0.04) }
-        return isAlt ? Color.primary.opacity(0.03) : Color.clear
+    /// The source is classified by the SAME `AppOrigin` the Updates window groups by, so the
+    /// two windows can never disagree about an app's origin. The line also names what the
+    /// list is sorted by when the row shows it nowhere else.
+    private var detail: String {
+        var parts: [String]
+        switch AppOrigin.of(app) {
+        case .brew:     parts = ["Homebrew"] + (app.caskToken.map { [$0] } ?? [])
+        case .appStore: parts = ["App Store"]
+        case .npm, .manual: parts = [tr("Ręcznie")]
+        }
+        if order == .key(.bundleId) { parts.append(app.bundleIdentifier ?? "—") }
+        if order == .key(.updateDate) {
+            parts.append(trf("Aktualizacja %@", app.updateDate?.formatted(date: .numeric, time: .omitted) ?? "—"))
+        }
+        if showsLocation { parts.append(app.locationLabel) }
+        parts.append(activity?.lastOpenedAt.map { trf("Otwarto %@", $0.formatted(date: .numeric, time: .omitted)) }
+            ?? tr("Brak danych o otwarciu"))
+        return parts.joined(separator: " · ")
     }
 
     var body: some View {
-        ProportionalHStack(weights: Self.columnWeights, spacing: Self.columnSpacing) {
-            // Name
-            HStack(spacing: 9) {
-                AppIcon(path: app.path, size: 22)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(app.name)
-                        .font(.wega(.callout, weight: .medium))
-                        .lineLimit(1)
-                    let opened = activity?.lastOpenedAt.map { trf("Otwarto %@", $0.formatted(date: .numeric, time: .omitted)) }
-                        ?? tr("Brak danych o otwarciu")
-                    Text(opened)
-                        .font(.wega(.footnote))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .help(opened)
-                    if showsLocation {
-                        Text(app.locationLabel)
-                            .font(.wega(.footnote, monospaced: true))
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    if let reviewUninstall, let activity {
-                        if let path = activity.uninstallReviewTarget(for: app) {
-                            Button(tr("Odinstaluj…")) { reviewUninstall(path) }
-                                .buttonStyle(.link)
-                                .font(.wega(.footnote))
-                                .accessibilityLabel(trf("Przejrzyj odinstalowanie %@", app.name))
-                        } else if let protection = activity.protection {
-                            Image(systemName: "lock")
-                                .accessibilityLabel(UninstallProtectionPresentation.protectionReason(protection))
-                                .help(UninstallProtectionPresentation.protectionReason(protection))
-                        }
-                    }
-                }
+        HStack(spacing: 10) {
+            WegaFamilyRow(icon: "app", title: app.name, detail: detail)
+                .help(detail)
+            InventoryCheckCell(presentation: checkPresentation, chip: chip)
+                .fixedSize()
+            if footprint != nil || order.measuresDisk {
+                InventoryFootprintCell(footprint: footprint, change: change, showingGrowth: order == .key(.diskGrowth))
+                    .fixedSize()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Version
             Text(app.version ?? "—")
                 .font(.wega(.subheadline, monospaced: true))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Bundle ID
-            Text(app.bundleIdentifier ?? "—")
-                .font(.wega(.subheadline, monospaced: true))
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Source — classified by the SAME `AppOrigin` the Updates window
-            // groups by, so the two windows can never disagree about an app's origin.
-            HStack(spacing: 6) {
-                switch AppOrigin.of(app) {
-                case .brew:
-                    WegaBadge(label: "Brew", variant: .brew)
-                    if let token = app.caskToken {
-                        Text(token)
-                            .font(.wega(.footnote, monospaced: true))
-                            .foregroundStyle(.quaternary)
-                            .lineLimit(1)
-                    }
-                case .appStore:
-                    WegaBadge(label: "App Store", variant: .appStore)
-                    if let id = app.masAppID {
-                        Text(id)
-                            .font(.wega(.footnote, monospaced: true))
-                            .foregroundStyle(.quaternary)
-                            .lineLimit(1)
-                    }
-                case .npm, .manual:
-                    WegaBadge(label: tr("Ręcznie"), variant: .manual)
-                }
-                // UX-14: an app Wega has no known way to update can be reported to the catalog.
-                // `.manual` provenance alone is not enough — a hand-installed app the catalog
-                // already tracks has a source — so this is gated on `CatalogReporting`, not the badge.
-                if !CatalogReporting.hasKnownUpdateSource(app, catalog: .shared) {
-                    ReportAppButton(app: app)
+                .frame(minWidth: 56, alignment: .trailing)
+            // UX-14: an app Wega has no known way to update can be reported to the catalog.
+            // `.manual` provenance alone is not enough — a hand-installed app the catalog
+            // already tracks has a source — so this is gated on `CatalogReporting`, not the badge.
+            if !CatalogReporting.hasKnownUpdateSource(app, catalog: .shared) {
+                ReportAppButton(app: app)
+            }
+            if let reviewUninstall, let activity {
+                if let path = activity.uninstallReviewTarget(for: app) {
+                    Button(tr("Odinstaluj…")) { reviewUninstall(path) }
+                        .buttonStyle(.link)
+                        .font(.wega(.footnote))
+                        .accessibilityLabel(trf("Przejrzyj odinstalowanie %@", app.name))
+                } else if let protection = activity.protection {
+                    Image(systemName: "lock")
+                        .accessibilityLabel(UninstallProtectionPresentation.protectionReason(protection))
+                        .help(UninstallProtectionPresentation.protectionReason(protection))
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            InventoryFootprintCell(footprint: footprint, change: change, showingGrowth: showingGrowth)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Update date
-            UpdateDateCell(date: app.updateDate)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            InventoryCheckCell(presentation: checkPresentation ?? InventoryCheckPresentation(app: app, check: nil, policies: [:]))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(rowBackground)
-        .onHover { hovered = $0 }
-    }
-}
-
-/// Lays out its subviews side by side with widths proportional to `weights` (M5).
-///
-/// Replaces `.frame(maxWidth: .infinity * weight)`, which reads like proportional sizing
-/// but is not: `infinity * 1.6` and `infinity * 0.6` are the same number, so every column
-/// asked for the same unbounded width and the stack split the row evenly.
-struct ProportionalHStack: Layout {
-    let weights: [CGFloat]
-    var spacing: CGFloat = 0
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-        let width = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width }
-        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
-        let widths = ColumnLayout.proportionalWidths(total: bounds.width, weights: weights, spacing: spacing)
-        guard widths.count == subviews.count else {
-            // Weight/subview mismatch is a programming error; fall back to equal columns
-            // rather than dropping views on the floor.
-            let equal = ColumnLayout.proportionalWidths(
-                total: bounds.width, weights: subviews.map { _ in 1 }, spacing: spacing)
-            place(subviews, widths: equal, in: bounds)
-            return
-        }
-        place(subviews, widths: widths, in: bounds)
-    }
-
-    private func place(_ subviews: Subviews, widths: [CGFloat], in bounds: CGRect) {
-        var x = bounds.minX
-        for (subview, width) in zip(subviews, widths) {
-            subview.place(
-                at: CGPoint(x: x, y: bounds.midY),
-                anchor: .leading,
-                proposal: ProposedViewSize(width: width, height: bounds.height)
-            )
-            x += width + spacing
-        }
+        .padding(.trailing, 8)
     }
 }

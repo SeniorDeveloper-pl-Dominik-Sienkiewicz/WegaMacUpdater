@@ -300,7 +300,7 @@ final class UpdateBandViewTests: XCTestCase {
     /// would cover the run's stop button.
     func testTheBandsEdgesStayQuiet() throws {
         XCTAssertEqual(WegaLayout.bandSummaryWidth, 190, "spec §4.3 allows 150–190")
-        let text = try source("Sources/MacUpdater/UpdateBand.swift")
+        let text = try source("Sources/MacUpdater/WegaBandBackdrop.swift")
         XCTAssertTrue(text.contains("@Environment(\\.colorSchemeContrast) private var contrast"))
         XCTAssertTrue(text.contains("if contrast != .increased {"), "no glows under Increase Contrast")
         XCTAssertTrue(text.contains("color.opacity(0.45)"))

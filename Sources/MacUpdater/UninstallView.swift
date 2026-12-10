@@ -32,8 +32,6 @@ struct UninstallView: View {
     @EnvironmentObject private var migration: MigrationStore
     @EnvironmentObject private var cleanup: CleanupStore
     @State private var filter: UninstallFilter = .all
-    /// Set once "Duże" or the review needs sizes; the measurement then follows each new read.
-    @State private var measuresFootprints = false
     @State private var bandCollapsed = false
     private let announcer: any AccessibilityAnnouncing = LiveAccessibilityAnnouncer()
     @State private var showDialog:     Bool              = false
@@ -106,8 +104,11 @@ struct UninstallView: View {
         return inventory.lastReadAt != nil && inventory.footprintFailureRead == inventory.lastReadAt ? [:] : nil
     }
 
-    private var measurementRequest: Date? {
-        measuresFootprints && !inventory.isScanning ? inventory.lastReadAt : nil
+    /// The read whose sizes the list shows, measured as soon as it lands, so the rows, the band's
+    /// total and "Duże" fill without a visit to Spis aplikacji. The store joins a measurement already
+    /// running and skips one already finished for that read.
+    static func footprintRead(of inventory: InventoryStore) -> Date? {
+        inventory.isScanning ? nil : inventory.lastReadAt
     }
 
     /// The pill in effect: the duplicate review hides the pills and lists every copy.
@@ -229,11 +230,8 @@ struct UninstallView: View {
                 await inventory.scan(model: model, changes: changes) { state in onWegaState?(state) }
             }
         }
-        .task(id: measurementRequest) {
-            if let read = measurementRequest { await inventory.measureFootprints(for: read) }
-        }
-        .onChange(of: filter) { _, pill in
-            if pill == .large { measuresFootprints = true }
+        .task(id: Self.footprintRead(of: inventory)) {
+            if let read = Self.footprintRead(of: inventory) { await inventory.measureFootprints(for: read) }
         }
     }
 
@@ -241,7 +239,7 @@ struct UninstallView: View {
         ToolMiniBand(
             title: tr("Odinstaluj aplikacje"),
             summary: bandSummary,
-            action: ToolMiniBandAction(title: tr("Przejrzyj i odinstaluj")) { openReview() },
+            action: ToolMiniBandAction(title: tr("Przejrzyj i odinstaluj")) { Task { await presentUninstallDialog() } },
             state: bandState,
             isCollapsed: bandCollapsed
         )
@@ -428,12 +426,6 @@ struct UninstallView: View {
     private func toggleAll() {
         guard duplicateBundleIdentifier == nil else { return }
         selected = UninstallSelection.togglingVisible(filtered, in: selected, protections: protections)
-    }
-
-    /// The review needs the selected apps' sizes, so opening it starts their measurement too.
-    private func openReview() {
-        measuresFootprints = true
-        Task { await presentUninstallDialog() }
     }
 
     /// UX-13: freezes the confirmation targets (UX-01), then plans their home-folder

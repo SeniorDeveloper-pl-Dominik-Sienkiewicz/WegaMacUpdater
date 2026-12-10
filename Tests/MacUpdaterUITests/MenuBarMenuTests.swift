@@ -73,25 +73,13 @@ struct MenuBarMenuTests {
         withLanguage(.en) { #expect(MenuBarMenuCopy.checkTitle(isChecking: false, consentCount: 1) == "Check and update in background (1)") }
     }
 
-    @Test func aRowNamesTheVersionsAndFlagsAPossibleFix() {
-        let entry = MenuBarOutdatedEntry(key: "m:/Applications/Slack.app", name: "Slack", from: "4.47", to: "4.48", possibleSecurityFix: true)
-        #expect(MenuBarMenuCopy.entryTitle(entry) == "⚠︎ Slack 4.47 → 4.48")
-        let unversioned = MenuBarOutdatedEntry(key: "c:zoom", name: "Zoom", from: nil, to: "6.0", possibleSecurityFix: false)
-        #expect(MenuBarMenuCopy.entryTitle(unversioned) == "Zoom")
-        withLanguage(.pl) {
-            #expect(MenuBarStatusPresentation(count: 3, isChecking: false, failed: false, incomplete: false, lastCheck: now, securityCount: 1).statusText
-                    == trp("%@ aktualizacji dostępnych", 3) + " · " + trp("%@ z możliwą poprawką bezp.", 1))
-            #expect(MenuBarStatusPresentation(count: 3, isChecking: false, failed: false, incomplete: true, lastCheck: now, securityCount: 1).statusText
-                    == trp("%@ aktualizacji dostępnych", 3) + " · " + tr("skan niepełny") + " · "
-                    + trp("%@ z możliwą poprawką bezp.", 1),
-                    "the incomplete note comes before the nuance, as in the band")
-        }
-        withLanguage(.en) { #expect(tr("Otwórz Wegę") == "Open Wega" && tr("Zakończ Wegę") == "Quit Wega") }
-    }
-
+    /// Jedna Wega R6 — the rows, the route and the check title moved from the menu to the panel,
+    /// which lists five rows instead of ten. The row's ⚠︎ and the status texts are pinned in
+    /// `MenuBarPanelTests`.
     @Test func aRowOpensItselfInTheWindow() throws {
-        let menu = try source("Sources/MacUpdater/MenuBarScene.swift")
+        let menu = try source("Sources/MacUpdater/MenuBarPanel.swift")
         #expect(menu.contains("ForEach(agent.outdatedEntries.prefix(Self.maxListedApps), id: \\.key)"))
+        #expect(MenuBarPanel.maxListedApps == 5)
         #expect(menu.contains("NotificationRouter.shared.route(to: .updates(.all))"))
         #expect(menu.contains("agent.revealInWindow?(entry.key)"))
         #expect(menu.contains("MenuBarMenuCopy.checkTitle(isChecking: agent.checkInProgress, consentCount: consents.consents.count)"))
@@ -143,7 +131,7 @@ struct MenuBarMenuTests {
     /// Only the menu and Wega's card watch the clock: the agent drives the menu-bar label, and a
     /// change there rebuilds the whole App body.
     @Test func theMenuAndTheCardReadTheClock() throws {
-        let menu = try source("Sources/MacUpdater/MenuBarScene.swift")
+        let menu = try source("Sources/MacUpdater/MenuBarPanel.swift")
         #expect(menu.contains("@ObservedObject private var clock = DayClock.shared"))
         #expect(menu.contains("CheckedAtCopy.checked(at: last, now: clock.now)"))
         #expect(menu.contains("isChecking: agent.checkInProgress, now: clock.now)"))

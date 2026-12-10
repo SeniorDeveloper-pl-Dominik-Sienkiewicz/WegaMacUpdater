@@ -88,7 +88,7 @@ struct RunVisibilityTests {
         let running = WindowRunStatus(completedUnits: 1, totalUnits: 4, isStopping: false)
         #expect(running.stopLabel == tr("Zatrzymaj po rozpoczętych instalacjach") && running.canStop)
 
-        let menu = try source("Sources/MacUpdater/MenuBarScene.swift")
+        let menu = try source("Sources/MacUpdater/MenuBarPanel.swift")
         #expect(menu.contains("Button(run.stopLabel) { agent.stopWindowRun?() }"))
         #expect(menu.contains(".disabled(!run.canStop)"))
     }

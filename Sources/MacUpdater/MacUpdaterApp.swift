@@ -81,7 +81,7 @@ struct WegaMacUpdaterApp: App {
         .windowResizability(.contentSize)
 
         MenuBarExtra {
-            MenuBarContent(agent: menuBar)
+            MenuBarPanel(agent: menuBar)
                 .environment(localization)
         } label: {
             MenuBarLabel(status: MenuBarStatusPresentation(
@@ -90,6 +90,7 @@ struct WegaMacUpdaterApp: App {
                 windowScanning: menuBar.windowScanRunning
             ))
         }
+        .menuBarExtraStyle(.window)
     }
 }
 

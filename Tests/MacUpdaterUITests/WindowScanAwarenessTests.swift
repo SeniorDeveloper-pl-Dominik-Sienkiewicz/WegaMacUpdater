@@ -47,7 +47,7 @@ struct WindowScanAwarenessTests {
     @Test func theMenuStandsDownWhileTheWindowScans() throws {
         let agent = try source("Sources/MacUpdater/MenuBarAgent.swift")
         #expect(agent.contains("guard !isChecking, !windowScanRunning else { return }"))
-        let menu = try source("Sources/MacUpdater/MenuBarScene.swift")
+        let menu = try source("Sources/MacUpdater/MenuBarPanel.swift")
         #expect(menu.contains("MenuBarMenuCopy.checkTitle(isChecking: agent.checkInProgress, consentCount: consents.consents.count)"))
         #expect(menu.contains(".disabled(agent.checkInProgress)"))
         #expect(menu.contains("isChecking: agent.checkInProgress, now: clock.now)"))

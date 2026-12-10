@@ -38,7 +38,7 @@ struct BG02LaunchFocusTests {
     /// the user asked for it. This is what stops the fix above from being read as "remove every
     /// activate call" by whoever touches this next.
     @Test func activationSurvivesOnTheUserInitiatedPaths() throws {
-        let menuBar = try read("Sources/MacUpdater/MenuBarScene.swift")
+        let menuBar = try read("Sources/MacUpdater/MenuBarPanel.swift")
         let openCommand = try slice(menuBar, from: "Button(tr(\"Otwórz Wegę\"))", to: "Divider()")
 
         #expect(openCommand.contains("activate("),

@@ -40,5 +40,6 @@ extension Translations {
         "Czekające kopie: %@ · najbliższa wygasa %@": "Copies waiting: %@ · the soonest expires %@",
         "Wpisy: %@ · błędy: %@": "Entries: %@ · errors: %@",
         "Wpisy pojawią się tu, gdy Wega zacznie pracować.": "Entries will appear here once Wega starts working.",
+        "i jeszcze %@ w Wedze": "and %@ more in Wega",
     ]
 }

@@ -402,7 +402,6 @@ struct ContinuousMotionTests {
         "Every view with a perpetual animation observes the setting",
         arguments: [
             "WegaViews.swift",
-            "PlayfulWega.swift",
             "UpdateViewSupport.swift",
             "SniffingScene.swift",
             "SidebarList.swift",

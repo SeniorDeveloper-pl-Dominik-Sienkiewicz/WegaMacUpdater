@@ -5,10 +5,9 @@ import SwiftUI
 /// A ball rolls past, Wega glances after it, runs off the way it went and comes back with it
 /// from the other side.
 ///
-/// Written once, in the drawing's own units, so the full Wega on calm empty states
-/// (`PlayfulWega`) and the portrait in the sidebar card (`WegaCompanionCardContent`) tell the
-/// same story. Both play it from an idle loop that "Ogranicz ruch" switches off, and both move
-/// only by offset and rotation, so neither changes the layout around it.
+/// Written in the drawing's own units for the portrait in the sidebar card
+/// (`WegaCompanionCardContent`). It plays from an idle loop that "Ogranicz ruch" switches off,
+/// and moves only by offset and rotation, so it never changes the layout around it.
 struct BallChase: Equatable {
     /// +1: the ball rolls left to right; −1: right to left.
     let direction: CGFloat

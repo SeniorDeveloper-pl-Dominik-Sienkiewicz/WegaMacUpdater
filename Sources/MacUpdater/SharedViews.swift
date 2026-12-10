@@ -438,16 +438,14 @@ struct EmptyHero: View {
     var message: String
     var action: AnyView? = nil
     var compact: Bool    = false
-    /// When true, Wega idles and pulls random tricks instead of standing still.
+    /// Kept so the callers' initializer stays the same; the head-only hero draws one large
+    /// head in `pose` either way, so the screen shows a single Wega.
     var playful: Bool    = false
 
     var body: some View {
         VStack(spacing: 16) {
-            if playful {
-                PlayfulWega(restPose: pose, size: compact ? 130 : 170)
-            } else {
-                WegaFull(pose: pose, size: compact ? 130 : 170, showBall: pose == .idle)
-            }
+            WegaHead(pose: pose, size: compact ? 88 : 104)
+                .accessibilityHidden(true)
             VStack(spacing: 6) {
                 Text(title)
                     .font(.wega(.title, weight: .semibold))

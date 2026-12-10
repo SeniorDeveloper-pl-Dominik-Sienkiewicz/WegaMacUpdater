@@ -294,24 +294,11 @@ struct UninstallView: View {
     private var list: some View {
         if isLoading {
             Spacer()
-            SniffingScene(
-                caption: tr("Skanowanie aplikacji…"),
-                thoughts: [
-                    tr("Co tu można wynieść?"),
-                    tr("Sniff sniff… kandydat"),
-                    tr("Łapię zapach Library/Caches"),
-                    tr("Mhm, czy używasz tego jeszcze?"),
-                    tr("Bundle ID… znajomy"),
-                    tr("Kto zostawił tę apkę?"),
-                    tr("Czy brew o tym wie?"),
-                    tr("Mhm… stare receipty"),
-                    tr("Pachnie zajętym miejscem"),
-                    tr("Aport albo zostaw?")
-                ],
-                wegaSize: 110,
-                height: 150
-            )
-            .padding(.vertical, 12)
+            // The band's sniffing head is the scan's only Wega (R4.7); the page only names it.
+            Text(tr("Skanowanie aplikacji…"))
+                .font(.wega(.callout))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
             Spacer()
         } else if listState == .scanFailed {
             // REL-14: a failed scan must not read as "no apps"; "Odśwież" above is its retry.

@@ -7,6 +7,7 @@ struct MigrationView: View {
 
     @EnvironmentObject private var model: AppViewModel
     @EnvironmentObject private var migration: MigrationStore
+    @State private var bandCollapsed = false
 
     init(onWegaState: ((WegaState) -> Void)? = nil, onNavigate: ((SidebarTab) -> Void)? = nil) {
         self.onWegaState = onWegaState
@@ -85,7 +86,48 @@ struct MigrationView: View {
         MigrationPlanner.unmatched(candidates: candidates, masAppIDs: Set(masCandidates.map { $0.app.id }))
     }
 
+    private var bandState: ToolMiniBandState {
+        switch status {
+        case .ready:    .empty
+        case .scanning: .scanning(progress: nil)
+        case .results:  .calm
+        }
+    }
+
+    private var bandSummary: String {
+        switch status {
+        case .ready:
+            return tr("Jeszcze nie sprawdzone")
+        case .scanning:
+            return tr("Skanowanie /Applications")
+        case .results:
+            return trp("Zeskanowano /Applications · znalazłam %@ aplikacji poza zarządzaniem",
+                       matchable.count + migrated.count + masCandidates.count + unmatched.count)
+        }
+    }
+
     var body: some View {
+        VStack(spacing: 0) {
+            ToolMiniBand(
+                title: tr("Do Homebrew"),
+                summary: bandSummary,
+                action: ToolMiniBandAction(title: status == .results ? tr("Skanuj ponownie") : tr("Skanuj /Applications")) {
+                    Task { await scan() }
+                },
+                state: bandState,
+                isCollapsed: bandCollapsed
+            )
+            .padding([.top, .horizontal], 16)
+            .padding(.bottom, 12)
+            content
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: Bool.self) { ToolMiniBandLayout.isCollapsed(availableHeight: $0.size.height) } action: { bandCollapsed = $0 }
+        .wegaCompanionHidden(status != .results)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch status {
         case .ready:    readyView
         case .scanning: scanningView
@@ -97,67 +139,20 @@ struct MigrationView: View {
         EmptyHero(
             pose: .idle,
             title: tr("Zwęszyć aplikacje poza Homebrew?"),
-            message: tr("Wega zajrzy do /Applications i poszuka programów zainstalowanych ręcznie, które dałoby się przepiąć pod Brew."),
-            action: AnyView(
-                Button { Task { await scan() } } label: {
-                    Label(tr("Skanuj /Applications"), systemImage: "sparkle.magnifyingglass")
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.wegaHoneyFill)
-                .foregroundStyle(Color.wegaInk)
-                .controlSize(.large)
-            )
+            message: tr("Wega zajrzy do /Applications i poszuka programów zainstalowanych ręcznie, które dałoby się przepiąć pod Brew.")
         )
     }
 
     private var scanningView: some View {
-        VStack(spacing: 18) {
-            WegaCard {
-                HStack(spacing: 12) {
-                    ProgressView().controlSize(.small).tint(Color.wegaHoney)
-                    Text(tr("Skanowanie /Applications"))
-                        .font(.wega(.callout, monospaced: true))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-            }
-
-            SniffingScene(
-                caption: tr("Trop! Wega wącha każdy folder w /Applications…"),
-                thoughts: [
-                    tr("Czy ta aplikacja żyje poza Homebrew?"),
-                    tr("Sniff sniff… kandydat na migrację"),
-                    tr("Hmm, kto cię tu postawił?"),
-                    tr("Pachnie ręczną instalacją"),
-                    tr("Czy znajdę cię w bazie casków?"),
-                    tr("Trop prowadzi do /Applications"),
-                    tr("Węszę w App Store…"),
-                    tr("Może by tak pod brew?")
-                ],
-                wegaSize: 130
-            )
-        }
-        .padding(24)
+        Text(tr("Trop! Wega wącha każdy folder w /Applications…"))
+            .font(.wega(.callout))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var resultsView: some View {
         ScrollView {
             VStack(spacing: 14) {
-                // Header
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(tr("Kandydaci do migracji"))
-                            .font(.wega(.title2, weight: .semibold))
-                        Text(trp("Zeskanowano /Applications · znalazłam %@ aplikacji poza zarządzaniem", matchable.count + migrated.count + masCandidates.count + unmatched.count))
-                            .font(.wega(.subheadline))
-                            .foregroundStyle(.tertiary)
-                    }
-                    Spacer()
-                    Button { Task { await scan() } } label: {
-                        Label(tr("Skanuj ponownie"), systemImage: "arrow.clockwise")
-                    }
-                }
-
                 if let err = errorMessage { ErrorBanner(message: err) }
                 if let b = banner { BannerView(data: b, onAction: { if case .openLogs = $0 { onNavigate?(.logs) } }, onClose: { banner = nil }) }
 
@@ -183,7 +178,7 @@ struct MigrationView: View {
                                 onMigrate: { confirmingApp = app }
                             )
                             if app.id != matchable.last?.id {
-                                Divider().opacity(0.4).padding(.leading, 54)
+                                Divider().opacity(0.4).padding(.leading, 48)
                             }
                         }
                     }
@@ -204,51 +199,43 @@ struct MigrationView: View {
                                        note: tr("ryzyko rozjazdu wersji w PATH"))
 
                         ForEach(npmBrewDuplicates, id: \.npmPackage) { dup in
-                            HStack(spacing: 12) {
-                                Image(systemName: "shippingbox").foregroundStyle(.secondary).frame(width: 22)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 8) {
-                                        Text(dup.npmPackage).font(.wega(.callout, weight: .medium))
-                                        Image(systemName: "arrow.left.arrow.right").font(.wega(.footnote)).foregroundStyle(.tertiary)
-                                        Text(dup.brewToken).font(.wega(.callout, weight: .medium))
+                            HStack(spacing: 8) {
+                                WegaFamilyRow(
+                                    icon: "shippingbox",
+                                    title: "\(dup.npmPackage) ⇄ \(dup.brewToken)",
+                                    detail: tr("Zostaw jedną — usuń duplikat z npm albo z brew.")
+                                )
+                                Button {
+                                    dupConfirm = .init(dup: dup, side: .npm)
+                                } label: {
+                                    if dupBusy == "npm:\(dup.npmPackage)" {
+                                        ProgressView().controlSize(.small)
+                                    } else {
+                                        Label(tr("Usuń z npm"), systemImage: "trash")
                                     }
-                                    Text(tr("Zostaw jedną — usuń duplikat z npm albo z brew."))
-                                        .font(.wega(.subheadline))
-                                        .foregroundStyle(.tertiary)
                                 }
-                                Spacer()
-                                HStack(spacing: 6) {
-                                    Button {
-                                        dupConfirm = .init(dup: dup, side: .npm)
-                                    } label: {
-                                        if dupBusy == "npm:\(dup.npmPackage)" {
-                                            ProgressView().controlSize(.small)
-                                        } else {
-                                            Label(tr("Usuń z npm"), systemImage: "trash")
-                                        }
-                                    }
-                                    .controlSize(.small)
-                                    .disabled(dupBusy != nil)
-                                    .accessibilityLabel(trf("Usuń %@ z npm", dup.npmPackage))
+                                .buttonStyle(WegaSecondaryButtonStyle())
+                                .controlSize(.small)
+                                .disabled(dupBusy != nil)
+                                .accessibilityLabel(trf("Usuń %@ z npm", dup.npmPackage))
 
-                                    Button {
-                                        dupConfirm = .init(dup: dup, side: .brew)
-                                    } label: {
-                                        if dupBusy == "brew:\(dup.brewToken)" {
-                                            ProgressView().controlSize(.small)
-                                        } else {
-                                            Label(tr("Usuń z brew"), systemImage: "trash")
-                                        }
+                                Button {
+                                    dupConfirm = .init(dup: dup, side: .brew)
+                                } label: {
+                                    if dupBusy == "brew:\(dup.brewToken)" {
+                                        ProgressView().controlSize(.small)
+                                    } else {
+                                        Label(tr("Usuń z brew"), systemImage: "trash")
                                     }
-                                    .controlSize(.small)
-                                    .disabled(dupBusy != nil)
-                                    .accessibilityLabel(trf("Usuń %@ z brew", dup.brewToken))
                                 }
+                                .buttonStyle(WegaSecondaryButtonStyle())
+                                .controlSize(.small)
+                                .disabled(dupBusy != nil)
+                                .accessibilityLabel(trf("Usuń %@ z brew", dup.brewToken))
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
+                            .padding(.horizontal, 6)
                             if dup.npmPackage != npmBrewDuplicates.last?.npmPackage {
-                                Divider().opacity(0.4).padding(.leading, 46)
+                                Divider().opacity(0.4).padding(.leading, 48)
                             }
                         }
                     }
@@ -268,7 +255,7 @@ struct MigrationView: View {
                                 onOpen: { migration.openAppStore(masID: item.masID) }
                             )
                             if item.app.id != masCandidates.last?.app.id {
-                                Divider().opacity(0.4).padding(.leading, 54)
+                                Divider().opacity(0.4).padding(.leading, 48)
                             }
                         }
                     }
@@ -283,20 +270,11 @@ struct MigrationView: View {
                                        note: tr("zostaną zarządzane ręcznie"))
 
                         ForEach(unmatched) { app in
-                            HStack(spacing: 12) {
-                                AppIcon(path: app.path, size: 28)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(app.name).font(.wega(.body, weight: .medium))
-                                    Text(app.path.path)
-                                        .font(.wega(.subheadline, monospaced: true))
-                                        .foregroundStyle(.tertiary)
-                                        .lineLimit(1).truncationMode(.middle)
-                                }
-                                Spacer()
+                            HStack(spacing: 8) {
+                                WegaFamilyRow(icon: "questionmark.app", title: app.name, detail: app.path.path)
                                 WegaBadge(label: tr("brak w cask repo"), variant: .manual)
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
+                            .padding(.horizontal, 6)
                             .opacity(0.6)
                         }
                     }
@@ -437,31 +415,13 @@ private struct MigrationRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            AppIcon(path: app.path, size: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    Text(app.name).font(.wega(.body, weight: .medium))
-                    if let v = app.version {
-                        Text(v).font(.wega(.subheadline, monospaced: true)).foregroundStyle(.tertiary)
-                    }
-                }
-                Text(app.path.path)
-                    .font(.wega(.subheadline, monospaced: true))
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1).truncationMode(.middle)
-            }
-            Spacer()
-            HStack(spacing: 10) {
-                confidenceBadge
-                if let token = app.caskToken {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.right").font(.wega(.footnote))
-                        Text(token).font(.wega(.subheadline, monospaced: true)).foregroundStyle(Color.wegaHoney)
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Color.wegaHoney.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
-                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.wegaHoney.opacity(0.13), style: StrokeStyle(lineWidth: 1, dash: [4])))
+        HStack(spacing: 8) {
+            WegaFamilyRow(icon: "app", title: app.name, detail: app.path.path, value: app.version)
+            confidenceBadge
+            if let token = app.caskToken {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.right").font(.wega(.footnote))
+                    Text(token).font(.wega(.subheadline, monospaced: true)).foregroundStyle(Color.wegaHoney)
                 }
             }
             Button {
@@ -470,14 +430,14 @@ private struct MigrationRow: View {
                 if isBusy { ProgressView().controlSize(.small) }
                 else { Label(tr("Przenieś"), systemImage: "arrow.right.doc.on.clipboard") }
             }
+            .buttonStyle(WegaSecondaryButtonStyle())
             .controlSize(.small)
             .disabled(isBusy)
             // UX-02 — every row carries the same button, so "Przenieś" alone tells a
             // VoiceOver user which of them they are on: nothing.
             .accessibilityLabel(trf("Przenieś %@ do Homebrew", app.name))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 6)
     }
 }
 
@@ -487,32 +447,17 @@ private struct AppStoreMigrationRow: View {
     let onOpen: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            AppIcon(path: app.path, size: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    Text(app.name).font(.wega(.body, weight: .medium))
-                    if let v = app.version {
-                        Text(v)
-                            .font(.wega(.subheadline, monospaced: true))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                Text(app.path.path)
-                    .font(.wega(.subheadline, monospaced: true))
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1).truncationMode(.middle)
-            }
-            Spacer()
+        HStack(spacing: 8) {
+            WegaFamilyRow(icon: "basket", title: app.name, detail: app.path.path, value: app.version)
             WegaBadge(label: masID, variant: .appStore)
             Button(action: onOpen) {
                 Label(tr("Otwórz w App Store"), systemImage: "basket")
             }
+            .buttonStyle(WegaSecondaryButtonStyle())
             .controlSize(.small)
             .accessibilityLabel(trf("Otwórz %@ w App Store", app.name))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 6)
     }
 }
 
@@ -523,46 +468,34 @@ private struct MigrationConfirmSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 12) {
-                AppIcon(path: app.path, size: 40)
-                Text(trf("Przenieść %@ do Homebrew?", app.name))
-                    .font(.wega(.title3, weight: .bold))
-            }
-
-            if let token = app.caskToken {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(tr("Polecenie:"))
-                        .font(.wega(.subheadline, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                    Text("brew install --cask --force \(token)")
-                        .font(.wega(.callout, monospaced: true))
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.wegaRecessedSurface, in: RoundedRectangle(cornerRadius: 7))
+        WegaConfirmationSheet(
+            title: trf("Przenieść %@ do Homebrew?", app.name),
+            explanation: trf("Zrobię kopię obecnej aplikacji, a Homebrew zainstaluje najnowszą wersję w jej miejscu. Jeśli nowa wersja nie przejdzie sprawdzenia podpisu, przywrócę kopię. Zamknij %@ przed kontynuowaniem.", app.name),
+            confirmTitle: tr("Przenieś"),
+            role: .standard,
+            onCancel: { dismiss() },
+            onConfirm: {
+                onConfirm()
+                dismiss()
+            },
+            content: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        AppIcon(path: app.path, size: 28)
+                        Text(app.name).font(.wega(.body, weight: .semibold))
+                    }
+                    if let token = app.caskToken {
+                        Text(tr("Polecenie:"))
+                            .font(.wega(.subheadline, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                        Text("brew install --cask --force \(token)")
+                            .font(.wega(.callout, monospaced: true))
+                            .textSelection(.enabled)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-
-            Text(trf("Zrobię kopię obecnej aplikacji, a Homebrew zainstaluje najnowszą wersję w jej miejscu. Jeśli nowa wersja nie przejdzie sprawdzenia podpisu, przywrócę kopię. Zamknij %@ przed kontynuowaniem.", app.name))
-                .font(.wega(.callout))
-                .foregroundStyle(.secondary)
-
-            HStack {
-                Spacer()
-                Button(tr("Anuluj")) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(tr("Przenieś")) {
-                    onConfirm()
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
-                .tint(Color.wegaHoneyFill)
-                .foregroundStyle(Color.wegaInk)
-            }
-        }
-        .padding(24)
-        .frame(width: 420)
+        )
     }
 }
 

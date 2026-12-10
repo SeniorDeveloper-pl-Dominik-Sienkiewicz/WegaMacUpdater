@@ -23,14 +23,13 @@ struct ScanAndMigrationCopyTests {
 
     @Test func wegasScanLinesSpeakHerLanguageNotACompilers() throws {
         let lists = [try list("Sources/MacUpdater/ScanBusyOverlay.swift", after: "static let scanThoughts: [String] = ["),
-                     try list("Sources/MacUpdater/SniffingScene.swift", after: "static let defaultThoughts: [String] = ["),
-                     try list("Sources/MacUpdater/MigrationView.swift", after: "thoughts: [")]
+                     try list("Sources/MacUpdater/SniffingScene.swift", after: "static let defaultThoughts: [String] = [")]
         for (index, lines) in lists.enumerated() {
             for term in Self.jargon { #expect(!lines.contains(term), "list \(index): \(term)") }
         }
         let all = lists.joined()
         for line in ["Sprawdzam, czy aplikacje same się aktualizują…", "Porównuję wersje…",
-                     "Zaglądam do środka aplikacji…", "Węszę w App Store…", "Hau, ta wersja pachnie świeżo!"] {
+                     "Zaglądam do środka aplikacji…", "Hau, ta wersja pachnie świeżo!"] {
             #expect(all.contains("tr(\"\(line)\")"), "\(line)")
         }
         withLanguage(.en) {
@@ -53,10 +52,12 @@ struct ScanAndMigrationCopyTests {
         let view = try source("Sources/MacUpdater/MigrationView.swift")
         let sheet = view[try #require(view.range(of: "private struct MigrationConfirmSheet")).lowerBound...]
         #expect(sheet.contains("trf(\"Przenieść %@ do Homebrew?\", app.name)"))
-        #expect(sheet.contains("Button(tr(\"Przenieś\"))"))
+        #expect(sheet.contains("confirmTitle: tr(\"Przenieś\")"))
+        #expect(sheet.contains("role: .standard"), "Przenieś stays the honey button")
         #expect(!sheet.contains("tr(\"Migruj\")"))
         #expect(!sheet.contains("Homebrew pobierze najnowszą wersję"))
-        #expect(sheet.contains(".keyboardShortcut(.cancelAction)"))
+        #expect(try source("Sources/MacUpdater/WegaConfirmationSheet.swift").contains(".keyboardShortcut(.cancelAction)"),
+                "the shared sheet still closes on Esc")
         withLanguage(.en) {
             #expect(trf("Przenieść %@ do Homebrew?", "Slack") == "Move Slack to Homebrew?")
             #expect(tr("Przenieś") == "Move")

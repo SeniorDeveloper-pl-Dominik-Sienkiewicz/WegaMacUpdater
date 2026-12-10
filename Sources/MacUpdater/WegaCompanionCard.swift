@@ -47,6 +47,9 @@ struct WegaCompanionCardContent: View {
     /// UX-17 — only the live card in the sidebar plays the ball chase; a measured or
     /// previewed card stays still.
     var playsWithBall = false
+    /// Jedna Wega R2 — a tool screen that already shows Wega hides the card. It stays in place
+    /// at its full height and only stops being drawn, heard or clicked.
+    var isHidden = false
 
     @ScaledMetric(relativeTo: .body) private var cardHeight: CGFloat = 84
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -114,6 +117,9 @@ struct WegaCompanionCardContent: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { stageWidth = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Wega")
+        .opacity(isHidden ? 0 : 1)
+        .allowsHitTesting(!isHidden)
+        .accessibilityHidden(isHidden)
         // Restarted whenever what may play changes, so a stale loop never chases over the
         // notification question or after "Ogranicz ruch" is switched on.
         .task(id: [playsWithBall, asksForNotifications, reduceMotion]) { await playLoop() }
@@ -169,6 +175,8 @@ struct WegaCompanionCard: View {
     let quip: String?
     /// UXP-27 — an error, a run or an open confirmation has the user's attention; the ball waits.
     var attentionHeld = false
+    /// Jedna Wega R2 — reported by the tool screens through `WegaCompanionHiddenKey`.
+    var hidden = false
 
     @ObservedObject private var agent = MenuBarAgent.shared
     /// UXP-17 — „Sprawdzono wczoraj, …” after midnight without waiting for another check.
@@ -180,7 +188,8 @@ struct WegaCompanionCard: View {
             asksForNotifications: agent.needsNotificationExplanation,
             onDecline: { agent.declineNotifications() },
             onAgree: { Task { await agent.agreeToNotifications() } },
-            playsWithBall: !attentionHeld
+            playsWithBall: !attentionHeld,
+            isHidden: hidden
         )
         .animation(.easeInOut(duration: 0.2), value: quip)
     }

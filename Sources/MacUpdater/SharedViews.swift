@@ -58,6 +58,8 @@ struct ErrorBanner: View {
 
 enum WegaBadgeVariant {
     case brew, appStore, manual, success, danger, info
+    /// A row that is being worked on right now: honey, a little stronger than the resting tints.
+    case inProgress
 
     var bg: Color {
         switch self {
@@ -67,6 +69,7 @@ enum WegaBadgeVariant {
         case .success:  return Color.wegaSuccess.opacity(0.12)
         case .danger:   return Color.wegaDanger.opacity(0.12)
         case .info:     return Color.wegaInfo.opacity(0.12)
+        case .inProgress: return Color.wegaHoneyFill.opacity(0.35)
         }
     }
     var fg: Color {
@@ -77,6 +80,7 @@ enum WegaBadgeVariant {
         case .success:  return .wegaSuccess
         case .danger:   return .wegaDanger
         case .info:     return .wegaInfo
+        case .inProgress: return .wegaHoney
         }
     }
 }
@@ -118,7 +122,7 @@ struct WegaBadge: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(role == .source ? Color.primary.opacity(0.04) : bg,
-                        in: RoundedRectangle(cornerRadius: 6))
+                        in: Capsule())
     }
 }
 
@@ -172,14 +176,18 @@ struct WegaCard<Content: View>: View {
         VStack(spacing: 0) {
             content()
         }
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(Color.wegaCardSurface)
         .clipShape(RoundedRectangle(cornerRadius: WegaLayout.cardRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: WegaLayout.cardRadius)
+                .strokeBorder(Color.wegaHairline, lineWidth: 1)
+        }
     }
 }
 
 // MARK: - WegaCardHeader
 
-/// The standard header row for a `WegaCard`: a tinted SF Symbol, a 13-pt semibold title,
+/// The standard header row for a `WegaCard`: an SF Symbol in a honey tile, a title,
 /// an optional inline count and note, an optional caption line, and an optional trailing
 /// accessory. It replaces the ~20 hand-rolled copies of the same
 /// `HStack + padding + bottom divider` chrome, so the card-header layout has a single
@@ -187,7 +195,7 @@ struct WegaCard<Content: View>: View {
 ///
 /// Layout, matching the pattern it replaces:
 ///
-///     [icon] title [count] [note] ──Spacer── [trailing]
+///     [tile] title [count] [note] ──Spacer── [trailing]
 ///
 /// with an optional `caption` rendered on a second line under the row. `count` and `note`
 /// sit on the left next to the title; `trailing` sits on the right, after the spacer.
@@ -225,14 +233,18 @@ struct WegaCardHeader<Trailing: View>: View {
     }
 
     var body: some View {
-        // The checkbox is a sibling of the whole text block, not of the header line alone,
-        // so the caption indents under the title by construction — no glyph measuring, and
-        // nothing to re-tune when the system text size changes.
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
+        // The checkbox and the tile are siblings of the whole text block, so the description
+        // indents under the title by construction — no glyph measuring, and nothing to re-tune
+        // when the system text size changes.
+        HStack(alignment: .top, spacing: 0) {
             if let selection {
-                selection.padding(.trailing, WegaLayout.checkboxSpacing)
+                selection
+                    .frame(minHeight: Self.tileSize)
+                    .padding(.trailing, WegaLayout.checkboxSpacing)
             }
-            VStack(alignment: .leading, spacing: 4) {
+            symbolTile
+                .padding(.trailing, 10)
+            VStack(alignment: .leading, spacing: 2) {
                 headerRow
                 if let caption {
                     Text(caption)
@@ -247,10 +259,22 @@ struct WegaCardHeader<Trailing: View>: View {
         .overlay(alignment: .bottom) { Divider().opacity(0.3) }
     }
 
+    private static var tileSize: CGFloat { 28 }
+
+    /// The symbol in a honey square: the card's one splash of colour. It takes the environment's
+    /// font, so the tile grows with the text instead of freezing at one size.
+    private var symbolTile: some View {
+        Image(systemName: icon)
+            .fontWeight(.semibold)
+            .foregroundStyle(Color.wegaInk)
+            .padding(6)
+            .frame(minWidth: Self.tileSize, minHeight: Self.tileSize)
+            .background(Color.wegaHoneyFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
     private var headerRow: some View {
         HStack(spacing: 8) {
-            Image(systemName: icon)
-                .foregroundStyle(titleTinted ? tint : AnyShapeStyle(.secondary))
             Text(title)
                 .font(.wega(.headline))
                 .foregroundStyle(titleTinted ? tint : AnyShapeStyle(.primary))
@@ -265,6 +289,7 @@ struct WegaCardHeader<Trailing: View>: View {
             Spacer()
             trailing
         }
+        .frame(minHeight: Self.tileSize)
     }
 }
 
@@ -413,16 +438,14 @@ struct EmptyHero: View {
     var message: String
     var action: AnyView? = nil
     var compact: Bool    = false
-    /// When true, Wega idles and pulls random tricks instead of standing still.
+    /// Kept so the callers' initializer stays the same; the head-only hero draws one large
+    /// head in `pose` either way, so the screen shows a single Wega.
     var playful: Bool    = false
 
     var body: some View {
         VStack(spacing: 16) {
-            if playful {
-                PlayfulWega(restPose: pose, size: compact ? 130 : 170)
-            } else {
-                WegaFull(pose: pose, size: compact ? 130 : 170, showBall: pose == .idle)
-            }
+            WegaHead(pose: pose, size: compact ? 88 : 104)
+                .accessibilityHidden(true)
             VStack(spacing: 6) {
                 Text(title)
                     .font(.wega(.title, weight: .semibold))

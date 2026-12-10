@@ -142,7 +142,6 @@ struct UpdateBand<Action: View>: View {
     let action: (UpdateBandLayout) -> Action
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var contrast
 
     init(
         presentation: UpdateBandPresentation,
@@ -175,7 +174,7 @@ struct UpdateBand<Action: View>: View {
             naturalContent(width: proxy.size.width)
                 .frame(height: WegaLayout.bandHeight)
                 .foregroundStyle(Color.wegaBandText)
-                .background { backdrop }
+                .background { WegaBandBackdrop(isScanning: scan != nil, cornerRadius: WegaLayout.bandRadius) }
                 .overlay {
                     RoundedRectangle(cornerRadius: WegaLayout.bandRadius, style: .continuous)
                         .strokeBorder(Color.wegaBandBorder, lineWidth: colorScheme == .dark ? 1.5 : 2)
@@ -485,30 +484,5 @@ struct UpdateBand<Action: View>: View {
                 .lineLimit(1)
                 .disabled(!planLinkEnabled)
         }
-    }
-
-    // MARK: Backdrop
-
-    private var backdrop: some View {
-        ZStack {
-            LinearGradient(
-                colors: [.wegaBandStart, .wegaBandMid, .wegaBandEnd],
-                startPoint: UnitPoint(x: 0.1, y: 0), endPoint: UnitPoint(x: 0.9, y: 1)
-            )
-            if contrast != .increased {
-                glow(Color(nsColor: WegaPalette.lavender.dark.nsColor), center: UnitPoint(x: 0.1, y: 0.9))
-                glow(Color(nsColor: WegaPalette.honey.dark.nsColor), center: UnitPoint(x: 0.96, y: 1.1))
-            }
-            ScanCodeBackdrop(isScanning: scan != nil, color: .wegaBandAccentText)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: WegaLayout.bandRadius, style: .continuous))
-        .accessibilityHidden(true)
-    }
-
-    private func glow(_ color: Color, center: UnitPoint) -> some View {
-        RadialGradient(
-            colors: [color.opacity(0.45), color.opacity(0)],
-            center: center, startRadius: 0, endRadius: 130
-        )
     }
 }

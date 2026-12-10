@@ -132,13 +132,13 @@ struct InventoryView: View {
         return VStack(spacing: 0) {
             // Stat cards
             HStack(spacing: 10) {
-                InventoryStatCard(label: "Homebrew",  value: brewCount,        sublabel: tr("cask + formula"), color: .wegaHoney,  active: filter == .brew)      { setFilter(.brew) }
-                InventoryStatCard(label: "App Store", value: masCount,         sublabel: tr("ze sklepu"),      color: .wegaInfo,   active: filter == .appStore)   { setFilter(.appStore) }
-                InventoryStatCard(label: tr("Ręcznie"),   value: manualCount,      sublabel: tr("poza brew/mas"),  color: .wegaDanger, active: filter == .manual)     { setFilter(.manual) }
-                InventoryStatCard(label: "npm -g",    value: npmGlobals.count, sublabel: "CLI",            color: .wegaInfo,   active: false,           onTap: nil)
+                WegaStatCard(label: "Homebrew",  value: brewCount,        sublabel: tr("cask + formula"), color: .wegaHoney,  active: filter == .brew)      { setFilter(.brew) }
+                WegaStatCard(label: "App Store", value: masCount,         sublabel: tr("ze sklepu"),      color: .wegaInfo,   active: filter == .appStore)   { setFilter(.appStore) }
+                WegaStatCard(label: tr("Ręcznie"),   value: manualCount,      sublabel: tr("poza brew/mas"),  color: .wegaDanger, active: filter == .manual)     { setFilter(.manual) }
+                WegaStatCard(label: "npm -g",    value: npmGlobals.count, sublabel: "CLI",            color: .wegaInfo,   active: false,           onTap: nil)
                     .accessibilityLabel(trf("Globalne pakiety npm: %@", "\(npmGlobals.count)"))
                     .help(trf("Globalne pakiety npm: %@", "\(npmGlobals.count)"))
-                InventoryStatCard(label: tr("Razem"),     value: apps.count,       sublabel: tr("wszystkie"),      color: .primary,    active: filter == .all)        { setFilter(.all) }
+                WegaStatCard(label: tr("Razem"),     value: apps.count,       sublabel: tr("wszystkie"),      color: .primary,    active: filter == .all)        { setFilter(.all) }
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)
@@ -299,7 +299,11 @@ struct InventoryView: View {
 
     private func filterToolbar(rowCount: Int) -> some View {
         HStack(spacing: 10) {
-            FilterPills(selection: $filter)
+            HStack(spacing: 6) {
+                ForEach(SourceFilter.allCases, id: \.self) { option in
+                    WegaPill(label: tr(option.rawValue), value: option, selection: $filter)
+                }
+            }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) { additionalFilters }
                     .toggleStyle(.button)
@@ -478,82 +482,6 @@ private struct UpdateDateCell: View {
                 .font(.wega(.subheadline, monospaced: true))
                 .foregroundStyle(.quaternary)
         }
-    }
-}
-
-private struct InventoryStatCard: View {
-    let label:    String
-    let value:    Int
-    let sublabel: String
-    let color:    Color
-    let active:   Bool
-    let onTap:    (() -> Void)?
-
-    @State private var hovered = false
-
-    var body: some View {
-        if let onTap {
-            Button(action: onTap) { card }
-                .buttonStyle(.plain)
-                .onHover { hovered = $0 }
-        } else {
-            card.accessibilityElement(children: .ignore)
-        }
-    }
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.wega(.footnote, weight: .semibold))
-                .foregroundStyle(.tertiary)
-                .textCase(.uppercase)
-                .tracking(0.8)
-            Text("\(value)")
-                .font(.wega(.largeTitle, weight: .bold))
-                .foregroundStyle(active ? color : .primary)
-            Text(sublabel)
-                .font(.wega(.footnote))
-                .foregroundStyle(.tertiary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(active ? color.opacity(0.06) : Color(NSColor.controlBackgroundColor))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(active ? color.opacity(0.30) : Color.wegaHairline, lineWidth: 1))
-        )
-        .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(color)
-                .opacity(active ? 1 : 0.4)
-                .frame(width: 3)
-                .padding(.vertical, 8)
-        }
-    }
-}
-
-private struct FilterPills: View {
-    @Binding var selection: SourceFilter
-
-    var body: some View {
-        HStack(spacing: 1) {
-            ForEach(SourceFilter.allCases, id: \.self) { opt in
-                let active = selection == opt
-                Button { selection = opt } label: {
-                    Text(tr(opt.rawValue))
-                        .font(.wega(.subheadline, weight: active ? .semibold : .regular))
-                        .foregroundStyle(active ? .primary : .secondary)
-                        .padding(.horizontal, 9)
-                        .frame(height: 22)
-                        .background(active ? Color(NSColor.controlBackgroundColor) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
-                        .shadow(color: active ? .black.opacity(0.25) : .clear, radius: 1, y: 1)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(2)
-        .background(Color(NSColor.controlBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 7))
-        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.wegaHairline, lineWidth: 1))
     }
 }
 

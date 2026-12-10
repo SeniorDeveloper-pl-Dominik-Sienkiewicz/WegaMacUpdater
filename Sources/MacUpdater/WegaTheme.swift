@@ -275,6 +275,17 @@ extension Color {
     /// The hairline that used to be written as `Color.white.opacity(0.06)` — invisible on a
     /// light desktop, because it assumed the window behind it was dark.
     static let wegaHairline = Color(nsColor: .separatorColor)
+    /// The surface of a content card: a full card on the window, with a `wegaHairline` edge
+    /// and no shadow.
+    ///
+    /// Three layers, one rule. Glass is for navigation only (the sidebar, the toolbar and the
+    /// Wega card). Content sits on this full card with a hairline and no shadow. The ink
+    /// outline and its ledge appear only on an element that is clickable or selected.
+    ///
+    /// New code takes its card surface from here. After the stage-4 migration this is the only
+    /// place the raw `controlBackgroundColor` is named. It wraps a system colour, so it is not a
+    /// `WegaAdaptiveColor`.
+    static let wegaCardSurface = Color(nsColor: .controlBackgroundColor)
     /// The recessed surface that used to be written as `Color.black.opacity(…)` — the same
     /// assumption, from the other side.
     static let wegaRecessedSurface = Color(nsColor: .underPageBackgroundColor)
@@ -457,4 +468,29 @@ enum WegaLayout {
     static let bandCompactBreakpoint: CGFloat  = 820
     static let bandNarrowBreakpoint: CGFloat   = 480
     static let bandSummaryWidth: CGFloat       = 190
+    /// The tool mini-band (C-system-komponentow, the tool screens): 112 pt with a 48 pt head,
+    /// collapsing to one 44 pt line with a 20 pt head when the detail column is shorter than
+    /// `miniBandCollapseThreshold`. The threshold sits between the detail heights of a 980×640
+    /// window (588 pt, less the 52 pt toolbar) and a 980×800 one (748 pt); it is provisional
+    /// until a running 980×640 window confirms it.
+    static let miniBandHeight: CGFloat           = 112
+    static let miniBandRadius: CGFloat           = 20
+    static let miniBandHead: CGFloat             = 48
+    static let miniBandCollapsedHeight: CGFloat  = 44
+    static let miniBandCollapsedRadius: CGFloat  = 14
+    static let miniBandCollapsedHead: CGFloat    = 20
+    static let miniBandCollapseThreshold: CGFloat = 668
+    /// Pill (filter and count chips): the 28 pt small target the other controls use, with a
+    /// 2 pt outline and a 2 pt ledge when it is selected or clickable.
+    static let pillHeight: CGFloat   = 28
+    static let pillOutline: CGFloat  = 2
+    static let pillLedge: CGFloat    = 2
+    /// Primary (honey) button: a 2 pt outline and a 3 pt ledge, the offset shadow under it.
+    static let primaryButtonOutline: CGFloat = 2
+    static let primaryButtonLedge: CGFloat   = 3
+    /// Stat card: the card radius, on the same hairline and with no shadow.
+    static let statCardRadius: CGFloat = 12
+    /// Menu-bar panel (the popover from the status item): 340 pt wide with a 14 pt radius.
+    static let menuBarPanelWidth: CGFloat  = 340
+    static let menuBarPanelRadius: CGFloat = 14
 }

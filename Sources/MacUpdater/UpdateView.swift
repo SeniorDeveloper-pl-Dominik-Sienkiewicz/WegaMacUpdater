@@ -236,8 +236,7 @@ struct UpdateView: View {
                 Button { scan.startCheck() } label: {
                     Label(tr("Sprawdź aktualizacje"), systemImage: "arrow.triangle.2.circlepath")
                 }
-                .buttonStyle(.glass)
-                .controlSize(.large)
+                .buttonStyle(WegaPrimaryButtonStyle())
             )
         )
     }

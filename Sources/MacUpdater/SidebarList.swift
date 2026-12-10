@@ -32,6 +32,8 @@ struct SidebarList: View {
     let quip:           String?
     /// UXP-27 — worked out by `DetailColumn`; while it holds, the card's ball waits.
     var wegaAttentionHeld: Bool = false
+    /// Jedna Wega R2 — worked out by `DetailColumn`; the card keeps its place and is not drawn.
+    var companionHidden: Bool = false
 
     /// `List` must be able to express "no selection"; the window never can. Writes of `nil`
     /// (a deselect click) are dropped so a destination always stays chosen. UX-16 — every
@@ -70,9 +72,10 @@ struct SidebarList: View {
         // unbounded AppKit constraints loop. Sticky headers need their own matching inset.
         .safeAreaPadding(.leading, 18)
         // UX-15 — Wega's card. Its height is fixed (see `WegaCompanionCardContent`), so this
-        // inset is the same before, during and after a scan.
+        // inset is the same before, during and after a scan, and whether the card is hidden or not.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            WegaCompanionCard(state: wegaState, lastCheck: lastCheck, quip: quip, attentionHeld: wegaAttentionHeld)
+            WegaCompanionCard(state: wegaState, lastCheck: lastCheck, quip: quip, attentionHeld: wegaAttentionHeld,
+                              hidden: companionHidden)
             .padding(.horizontal, 10)
             .padding(.bottom, 10)
         }

@@ -85,6 +85,9 @@ struct ContentView: View {
     /// UXP-27 — whether the ball waits: set by `DetailColumn`, which sees the banners, the run
     /// and the open dialogs, and read by the sidebar's card.
     @State private var wegaAttentionHeld = false
+    /// Jedna Wega R2 — whether a tool screen already shows Wega: set by `DetailColumn` and read
+    /// by the sidebar's card, which then keeps its place without being drawn.
+    @State private var companionHidden = false
     @State private var securityBadge: Int   = 0
     @State private var appsBadge:     Int   = 0
     @State private var cliBadge:      Int   = 0
@@ -117,7 +120,8 @@ struct ContentView: View {
                 wegaState:      wegaState,
                 lastCheck:      lastCheck,
                 quip:           quip,
-                wegaAttentionHeld: wegaAttentionHeld
+                wegaAttentionHeld: wegaAttentionHeld,
+                companionHidden: companionHidden
             )
             // Fixed, not a range: with a min/ideal/max the split view re-solved the sidebar
             // width against the detail column's changing content and shifted it left during a
@@ -138,6 +142,7 @@ struct ContentView: View {
                 lastCheck:         $lastCheck,
                 quip:              $quip,
                 wegaAttentionHeld: $wegaAttentionHeld,
+                companionHidden:   $companionHidden,
                 securityBadge:     $securityBadge,
                 appsBadge:         $appsBadge,
                 cliBadge:          $cliBadge,

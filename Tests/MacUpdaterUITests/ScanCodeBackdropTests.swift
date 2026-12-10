@@ -33,14 +33,21 @@ struct ScanCodeBackdropTests {
     /// The band draws the code on its gradient and inside its rounded clip, so it never spills
     /// past the band's corners and never lies on the text it sits behind.
     @Test func theBandStreamsTheCodeBehindItsContentWhileItScans() throws {
-        let band = try source("Sources/MacUpdater/UpdateBand.swift")
-        let start = try #require(band.range(of: "private var backdrop: some View"))
-        let backdrop = band[start.upperBound...].prefix(900)
-        let gradient = try #require(backdrop.range(of: "LinearGradient("))
-        let stream = try #require(backdrop.range(of: "ScanCodeBackdrop(isScanning: scan != nil, color: .wegaBandAccentText)"))
-        let clip = try #require(backdrop.range(of: ".clipShape("))
+        let backdrop = try source("Sources/MacUpdater/WegaBandBackdrop.swift")
+        let start = try #require(backdrop.range(of: "var body: some View"))
+        let body = backdrop[start.upperBound...].prefix(900)
+        let gradient = try #require(body.range(of: "LinearGradient("))
+        let stream = try #require(body.range(of: "ScanCodeBackdrop(isScanning: isScanning"))
+        let clip = try #require(body.range(of: ".clipShape("))
         #expect(gradient.lowerBound < stream.lowerBound, "the code streams over the gradient, not under it")
         #expect(stream.lowerBound < clip.lowerBound, "inside the band's rounded clip")
+    }
+
+    /// The band hands the shared backdrop its scan state and its radius, and draws nothing of its own.
+    @Test func theBandCallsTheSharedBackdropWithItsScanStateAndRadius() throws {
+        let band = try source("Sources/MacUpdater/UpdateBand.swift")
+        #expect(band.contains("WegaBandBackdrop(isScanning: scan != nil, cornerRadius: WegaLayout.bandRadius)"))
+        #expect(!band.contains("ScanCodeBackdrop("))
     }
 
     /// Owner, 2026-11-22 — every result now carries the band, „Wszystko aktualne” included, so the

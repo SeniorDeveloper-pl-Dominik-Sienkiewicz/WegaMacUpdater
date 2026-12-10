@@ -153,6 +153,20 @@ struct SemanticTypographyTests {
         #expect(Font.wega(.caption, monospaced: true) == Font.caption.monospaced(), "the same text style, so nothing moves")
     }
 
+    /// Jedna Wega R2 — the shared components every screen now draws with. `WegaBandBackdrop`
+    /// sets no text, so it is not listed; each listed file must set at least one font.
+    @Test("The shared Wega components take every font from the alias")
+    func theSharedComponentsTextGoesThroughTheAlias() throws {
+        let files = ["WegaButtonStyles.swift", "WegaPill.swift", "WegaStatCard.swift", "WegaFamilyRow.swift",
+                     "ToolMiniBand.swift", "WegaConfirmationSheet.swift"]
+        for name in files {
+            let fonts = try UX03Sources.text(ofFileNamed: name).components(separatedBy: ".font(").dropFirst()
+            #expect(!fonts.isEmpty, "\(name) sets no font; drop it from the list")
+            let raw = fonts.filter { !$0.hasPrefix(".wega(") }
+            #expect(raw.isEmpty, "\(name): \(raw.map { $0.prefix(30) })")
+        }
+    }
+
     @Test("Weight and monospacing modify the style instead of replacing it")
     func modifiersStayOnTopOfTheStyle() {
         #expect(Font.wega(.callout, weight: .medium) == Font.callout.weight(.medium))
@@ -402,7 +416,6 @@ struct ContinuousMotionTests {
         "Every view with a perpetual animation observes the setting",
         arguments: [
             "WegaViews.swift",
-            "PlayfulWega.swift",
             "UpdateViewSupport.swift",
             "SniffingScene.swift",
             "SidebarList.swift",

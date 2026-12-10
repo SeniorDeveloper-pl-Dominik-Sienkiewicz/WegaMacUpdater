@@ -3,8 +3,8 @@ import Testing
 @testable import WegaMacUpdater
 
 /// UX-17 — a ball rolls past, Wega glances after it and runs off to fetch it, then comes
-/// back with it. The choreography is one value both drawings play (the full Wega on calm
-/// empty states and the portrait in the sidebar card), so its rules are pinned once here.
+/// back with it. The choreography is one value the portrait in the sidebar card plays, so its
+/// rules are pinned here.
 @Suite("Ball chase")
 @MainActor
 struct BallChaseTests {
@@ -24,11 +24,6 @@ struct BallChaseTests {
     @Test func theGlanceComesWhileTheBallIsPassing() {
         #expect(BallChase.glanceDelay > .zero)
         #expect(BallChase.glanceDelay < BallChase.ballFlight)
-    }
-
-    @Test func theChaseIsATrickAndTheFirstOneShown() {
-        #expect(PlayfulWega.Trick.allCases.contains(.chase))
-        #expect(PlayfulWega.openingTrick == .chase)
     }
 
     /// The sidebar card plays it only when it is the live card, and never over the

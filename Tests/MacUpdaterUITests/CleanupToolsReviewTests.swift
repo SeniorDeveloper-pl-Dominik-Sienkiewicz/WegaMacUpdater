@@ -91,7 +91,7 @@ final class CleanupToolsReviewTests: XCTestCase {
     func testExpandingOneNativeCardAddsOnlyItsDetailsToTheList() throws {
         let cards = review().cards
         let first = try XCTUnwrap(cards.first)
-        let actions = CleanupFindingActions(canAct: true, copiedCommand: nil, selection: .constant(CleanupSelection()), onRemove: { _ in }, onCopy: { _ in },
+        let actions = CleanupFindingActions(canAct: true, copiedCommand: nil, selection: .constant(CleanupSelection()), onCopy: { _ in },
                                            onKeep: { _ in }, onUninstallApp: { _ in }, onReviewAppCopies: { _ in }, onCheckPath: { _ in })
         func host(_ cards: [CleanupToolsReview.Card], expanded: String?) -> NSView {
             NSHostingView(rootView: VStack(spacing: 12) {

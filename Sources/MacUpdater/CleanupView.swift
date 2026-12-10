@@ -16,15 +16,16 @@ struct CleanupView: View {
     @EnvironmentObject private var store: CleanupStore
     /// The Settings switch for the Files and Folders map; the section follows it, not the stored report.
     @AppStorage(CleanupTCCMap.enabledKey) private var tccMapEnabled = CleanupTCCMap.enabledByDefault
-    @State private var confirming: CleanupFinding?
     @State private var showsPathWarning = false
     @State private var exportError: String?
     @State private var copiedCommand: String?
     @State private var search = ""
     @State private var inspectedTool: String?
     @State private var selection = CleanupSelection()
-    /// Set by the band's "Przejrzyj i posprzątaj": the review of the ticked items opens from it.
-    @State private var reviewingSelection = false
+    /// Set by the band's "Przejrzyj i posprzątaj": the ticked items the review sheet lists.
+    @State private var reviewing: CleanupReviewRequest?
+    /// Whether the tools batch's lines show above the list; a scan the user starts hides them.
+    @State private var showsBatchLines = false
     @State private var bandCollapsed = false
     private var page: CleanupPage { store.filePage }
     @FocusState private var searchFocused: Bool
@@ -50,11 +51,10 @@ struct CleanupView: View {
         } message: {
             Text(tr("Wega raz uruchomi konfigurację Twojej powłoki (np. ~/.zshrc), żeby odczytać PATH. Jeśli teraz pojawi się jakieś pytanie lub okno, pochodzi ono z tej konfiguracji, nie z Wegi. Zapisana zostanie tylko lista katalogów PATH."))
         }
-        .sheet(item: $confirming) { finding in
-            CleanupConfirmationSheet(store: store, finding: finding) { confirming = nil }
-        }
-        .wegaAttention(confirming != nil || showsPathWarning || !errorMessages.isEmpty)
+        .sheet(isPresented: isReviewing) { reviewSheet }
+        .wegaAttention(isReviewing.wrappedValue || showsPathWarning || !errorMessages.isEmpty)
         .onChange(of: store.phase) { old, new in announce(from: old, to: new) }
+        .onChange(of: store.lastBatch) { _, new in showsBatchLines = new != nil }
         .onAppear { store.applyTCCMapSetting() }
         .onChange(of: page) {
             search = ""
@@ -100,8 +100,42 @@ struct CleanupView: View {
 
     // MARK: - Band
 
-    /// The band's "Przejrzyj i posprzątaj": the review of the ticked items opens from `reviewingSelection`.
-    private func reviewSelection() { reviewingSelection = true }
+    // MARK: - Review
+
+    /// The band's "Przejrzyj i posprzątaj": the review lists every ticked item of the active pill,
+    /// including any search hides, as they stand now.
+    private func reviewSelection() {
+        if page == .tools {
+            guard let report = store.report else { return }
+            reviewing = .tools(CleanupReviewList.findings(selected: selection, in: report, home: store.home, mapEnabled: tccMapEnabled))
+        } else {
+            reviewing = .files(CleanupReviewList.files(selected: selection, in: fileReview.files ?? []), fileReview)
+        }
+    }
+
+    /// Open while a review is shown and while a tools batch waits at an item in use, so the
+    /// in-use step is never left without its sheet.
+    private var isReviewing: Binding<Bool> {
+        Binding(get: { reviewing != nil || store.pausedBatch != nil }, set: { if !$0 { reviewing = nil } })
+    }
+
+    @ViewBuilder
+    private var reviewSheet: some View {
+        switch reviewing {
+        case .files(let files, let review):
+            CleanupFilesReviewSheet(store: review, files: files, home: store.home) { reviewing = nil }
+        case .tools(let findings):
+            CleanupToolsReviewSheet(store: store, findings: findings) { reviewing = nil }
+        case nil:
+            CleanupToolsReviewSheet(store: store, findings: []) { reviewing = nil }
+        }
+    }
+
+    /// A scan the user starts hides the last batch's lines; the batch's own rescan keeps them.
+    private func scanTools() {
+        showsBatchLines = false
+        store.scan()
+    }
 
     /// What the band says on the tools pill: the scan, the clean result or the ticked findings.
     private var toolsBand: CleanupBandContent {
@@ -125,7 +159,7 @@ struct CleanupView: View {
     }
 
     private var toolsRecheck: ToolMiniBandAction {
-        ToolMiniBandAction(title: store.report == nil ? tr("Sprawdź narzędzia") : tr("Sprawdź ponownie")) { store.scan() }
+        ToolMiniBandAction(title: store.report == nil ? tr("Sprawdź narzędzia") : tr("Sprawdź ponownie")) { scanTools() }
     }
 
     // MARK: - Tools page
@@ -141,7 +175,7 @@ struct CleanupView: View {
             Button(tr("Anuluj")) { store.cancel() }
         }
         if let report = store.report {
-            Button { store.scan() } label: {
+            Button { scanTools() } label: {
                 Label(tr("Sprawdź ponownie"), systemImage: "arrow.clockwise").labelStyle(.iconOnly)
             }
             .help(tr("Sprawdź ponownie"))
@@ -153,6 +187,9 @@ struct CleanupView: View {
     @ViewBuilder
     private var toolsPage: some View {
         messages.padding(.top, 8)
+        if let removed = batchLines.removed {
+            CleanupBatchRemovedLine(text: removed).padding([.top, .horizontal], 16)
+        }
         if let report = store.report {
             let review = toolsReview(report)
             if Self.isClean(review) && search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -163,7 +200,7 @@ struct CleanupView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding([.top, .horizontal], 16)
                 CleanupToolsResultsView(review: review, searching: !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                                        actions: actions(for: report))
+                                        actions: actions)
             }
         } else if store.phase == .scanning {
             Text(tr("Przeglądam katalogi z PATH i wersje narzędzi. Niczego nie zmieniam."))
@@ -192,10 +229,10 @@ struct CleanupView: View {
         .help(tr("Opcje raportu"))
     }
 
-    private func actions(for report: CleanupReport) -> CleanupFindingActions {
+    private var actions: CleanupFindingActions {
         CleanupFindingActions(
             canAct: isIdle, copiedCommand: copiedCommand, selection: $selection,
-            onRemove: { id in confirming = report.findings.first { $0.id == id } }, onCopy: copy, onKeep: { store.keep($0) },
+            onCopy: copy, onKeep: { store.keep($0) },
             onUninstallApp: onUninstallApp, onReviewAppCopies: onReviewAppCopies,
             onCheckPath: { name in
                 inspectedTool = name
@@ -211,7 +248,12 @@ struct CleanupView: View {
             store.lastScanFailed ? tr("Skan nie powiódł się. Poprzedni wynik, jeśli był, zostaje na ekranie.") : nil,
             CleanupPresentation.pathReadMessage(store.pathReadResult),
             exportError,
+            batchLines.stopped,
         ].compactMap { $0 }
+    }
+
+    private var batchLines: CleanupBatchLines {
+        showsBatchLines ? CleanupBatchLines(tools: store.lastBatch) : CleanupBatchLines(removed: nil, stopped: nil)
     }
 
     private var messages: some View {
@@ -251,6 +293,24 @@ struct CleanupView: View {
         } else if old == .scanning, new == .idle {
             onWegaState(CleanupPresentation.scanEndedState(failed: store.lastScanFailed, cancelled: store.lastScanCancelled))
         }
+    }
+}
+
+/// The ticked items the review sheet lists, captured as it opens; a file pill's review also
+/// carries the store that trashes them.
+private enum CleanupReviewRequest {
+    case tools([CleanupFinding])
+    case files([ReviewedCleanupFile], CleanupFileReviewStore)
+}
+
+/// The calm count line a completed batch leaves above the refreshed list.
+struct CleanupBatchRemovedLine: View {
+    let text: String
+
+    var body: some View {
+        Label(text, systemImage: "checkmark.circle")
+            .font(.wega(.subheadline))
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -458,7 +518,6 @@ struct CleanupFindingActions {
     let copiedCommand: String?
     /// The ticks of the tools pill, which every circle on the page reads and writes.
     let selection: Binding<CleanupSelection>
-    let onRemove: (String) -> Void
     let onCopy: (String) -> Void
     let onKeep: (String) -> Void
     let onUninstallApp: (URL) -> Void
@@ -482,10 +541,8 @@ struct CleanupFindingButton: View {
             Group {
                 switch button {
                 case .trash, .brew, .brewCleanup:
-                    if let id = row.findingID {
-                        Button(CleanupPresentation.buttonTitle(button)) { actions.onRemove(id) }
-                            .disabled(!actions.canAct)
-                    }
+                    // A removal is ticked on its circle and confirmed in the review sheet.
+                    EmptyView()
                 case .copyCommand(let command):
                     Button(actions.copiedCommand == command ? tr("Skopiowano") : CleanupPresentation.buttonTitle(button)) {
                         actions.onCopy(command)

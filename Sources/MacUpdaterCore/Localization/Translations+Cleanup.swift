@@ -173,7 +173,6 @@ extension Translations {
         "samodzielna kopia": "standalone copy",
 
         // Confirmation sheet
-        "Potwierdź usunięcie": "Confirm removal",
         "Rozmiar": "Size",
         "Powód": "Reason",
         "Działanie": "Action",

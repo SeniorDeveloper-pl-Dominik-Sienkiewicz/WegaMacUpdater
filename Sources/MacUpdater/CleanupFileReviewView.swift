@@ -34,7 +34,7 @@ struct CleanupFileReviewView: View {
             }
         }
         .sheet(isPresented: $showsRuntimes) { SimulatorRuntimeReviewView(store: store) }
-        .wegaAttention(store.error != nil || showsRuntimes)
+        .wegaAttention(store.error != nil || CleanupBatchLines(files: store.batchResult).stopped != nil || showsRuntimes)
     }
 
     private var xcodeReview: some View {
@@ -149,7 +149,10 @@ struct CleanupFileReviewStatus: View {
     @ObservedObject var store: CleanupFileReviewStore
 
     @ViewBuilder var body: some View {
+        let batch = CleanupBatchLines(files: store.batchResult)
         if let error = store.error { ErrorBanner(message: error) }
+        if let stopped = batch.stopped { ErrorBanner(message: stopped) }
+        if let removed = batch.removed { CleanupBatchRemovedLine(text: removed) }
         if let name = store.movedName {
             Label(trf("Przeniesiono do Kosza: %@", name), systemImage: "checkmark.circle")
                 .font(.wega(.subheadline))

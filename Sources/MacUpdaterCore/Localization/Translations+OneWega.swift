@@ -15,5 +15,12 @@ extension Translations {
         "Nic do sprzątnięcia · ostatnio sprawdzone %@": "Nothing to clean up · last checked %@",
         "Czysto! Nic tu po mnie.": "All clean! Nothing for me here.",
         "Wrócę z miotłą, gdy coś się nazbiera.": "I'll be back with my broom when something piles up.",
+        "Posprzątać zaznaczone pozycje?": "Clean up the selected items?",
+        "Sprawdzę każdą pozycję jeszcze raz tuż przed usunięciem i zatrzymam się na pierwszej, której nie da się usunąć.":
+            "I'll check each item again just before removing it and stop at the first one that can't be removed.",
+        "Ta pozycja jest teraz w użyciu": "This item is in use right now",
+        "Zatrzymałam się przed nią. Usunę ją tylko, jeśli potwierdzisz poniżej; kolejne pozycje sprawdzę jak wcześniej.":
+            "I stopped before it. I'll remove it only if you confirm below, and I'll check the items after it as before.",
+        "Kontynuuj": "Continue",
     ]
 }

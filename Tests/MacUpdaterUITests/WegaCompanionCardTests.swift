@@ -77,6 +77,11 @@ struct WegaCompanionCardTests {
         #expect(height(quiet) > 0)
         #expect(height(talkative) == height(quiet))
         #expect(height(asking) == height(quiet))
+        let hidden = WegaCompanionCardContent(
+            presentation: WegaCompanionPresentation(state: state, quip: nil, lastCheck: nil),
+            isHidden: true
+        )
+        #expect(height(hidden) == height(quiet), "hidden keeps its place in the sidebar's safe area")
     }
 
     @Test func theFooterTheBubbleAndTheStripAreGone() throws {

@@ -64,6 +64,9 @@ struct DetailColumn: View {
     @Binding var quip:              String?
     /// UXP-27 — whether the sidebar card's ball waits; see `holdsBall`.
     @Binding var wegaAttentionHeld: Bool
+    /// Jedna Wega R2 — an empty or scanning tool screen already shows Wega, reported through
+    /// `WegaCompanionHiddenKey`; the sidebar's card steps aside.
+    @Binding var companionHidden:   Bool
     @Binding var securityBadge:     Int
     @Binding var appsBadge:         Int
     @Binding var cliBadge:          Int
@@ -109,6 +112,7 @@ struct DetailColumn: View {
             tabBody
                 // UXP-27 — read on the always-drawn tab body: the screens that report it come and go.
                 .onPreferenceChange(WegaAttentionKey.self) { dialogOpen = $0 }
+                .onPreferenceChange(WegaCompanionHiddenKey.self) { companionHidden = $0 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) { banners }
         }

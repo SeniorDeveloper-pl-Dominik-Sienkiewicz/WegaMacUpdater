@@ -18,8 +18,20 @@ final class ScanLayoutTests: XCTestCase {
         XCTAssertEqual(scanningWidth, idleWidth, accuracy: 0.5)
     }
 
+    /// Jedna Wega R2 — a tool screen hides Wega's card while it is empty or scanning; the card
+    /// keeps its place, so the sidebar keeps its width either way.
     @MainActor
-    private func fittingWidth(for activity: UpdateActivity) -> CGFloat {
+    func testSidebarKeepsItsWidthWhenTheCompanionIsHidden() {
+        for activity in [UpdateActivity.idle, .scanning] {
+            let shownWidth = fittingWidth(for: activity, companionHidden: false)
+            let hiddenWidth = fittingWidth(for: activity, companionHidden: true)
+
+            XCTAssertEqual(hiddenWidth, shownWidth, accuracy: 0.5)
+        }
+    }
+
+    @MainActor
+    private func fittingWidth(for activity: UpdateActivity, companionHidden: Bool = false) -> CGFloat {
         let view = SidebarList(
             selection: .constant(.initial),
             appsBadge: 0,
@@ -30,7 +42,8 @@ final class ScanLayoutTests: XCTestCase {
             updateActivity: activity,
             wegaState: .forTab(.update),
             lastCheck: nil,
-            quip: nil
+            quip: nil,
+            companionHidden: companionHidden
         )
         let hostingView = NSHostingView(rootView: view)
 

@@ -2,8 +2,10 @@ import SwiftUI
 import AppKit
 import MacUpdaterCore
 
-// MARK: - Native uninstall sheet
+// MARK: - Review sheet
 
+/// The Odinstaluj review: the frozen targets in the shared destructive confirmation sheet. Every
+/// selected app is listed, hidden by search or by the pill or not, and each can be taken out again.
 struct UninstallDialog: View {
     let targets: [ApplicationInfo]
     let duplicateReview: Bool
@@ -26,6 +28,12 @@ struct UninstallDialog: View {
     var routes: [String: UninstallRouteDecision] = [:]
     /// The list is being rescanned; confirming has to wait until it finishes.
     var isRefreshing: Bool = false
+    /// Each target's measured size, by app id; an app without one shows none.
+    var sizes: [String: String] = [:]
+    /// "zostaje — używa jej też …" for a leftover an app taken out of the review also uses.
+    var keptNote: (LeftoverItem) -> String? = { _ in nil }
+    /// Takes an app out of the review; `nil` hides the control.
+    var onRemove: ((String) -> Void)?
     /// UX-13: the leftover paths the user has ticked for the Trash. Bound to the caller so
     /// the confirmed selection survives the sheet dismissal.
     @Binding var selectedLeftovers: Set<String>
@@ -44,6 +52,9 @@ struct UninstallDialog: View {
         runningStates: [String: RunningApplicationResolution] = [:],
         routes: [String: UninstallRouteDecision] = [:],
         isRefreshing: Bool = false,
+        sizes: [String: String] = [:],
+        keptNote: @escaping (LeftoverItem) -> String? = { _ in nil },
+        onRemove: ((String) -> Void)? = nil,
         selectedLeftovers: Binding<Set<String>> = .constant([]),
         onCancel: @escaping () -> Void,
         onConfirm: @escaping (Bool) -> Void
@@ -59,6 +70,9 @@ struct UninstallDialog: View {
         self.runningStates = runningStates
         self.routes = routes
         self.isRefreshing = isRefreshing
+        self.sizes = sizes
+        self.keptNote = keptNote
+        self.onRemove = onRemove
         self._selectedLeftovers = selectedLeftovers
         self.onCancel = onCancel
         self.onConfirm = onConfirm
@@ -108,227 +122,167 @@ struct UninstallDialog: View {
     private var hasMixed: Bool { brewCount > 0 && trashCount > 0 }
     private var hasNonBrew: Bool { trashCount > 0 }
 
+    /// Every target is blocked: confirming removes and quits nothing, it only reports why, so the
+    /// button is not dressed as destructive.
+    var confirmRole: WegaConfirmationRole { counts.removesNothing ? .standard : .destructive }
+
+    private var blockedLine: String { trf("%@ nie da się usunąć — szczegóły poniżej", "\(blockedCount)") }
+
+    private var explanation: String {
+        if hasMixed { return trf("%@ przez brew · %@ do Kosza", "\(brewCount)", "\(trashCount)") }
+        if hasNonBrew { return tr("Aplikacje trafią do Kosza") }
+        if blockedCount > 0, counts.removesNothing { return blockedLine }
+        return tr("Wybierz, co zostawić")
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            HStack(alignment: .top, spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 11)
-                        .fill(Color.wegaDanger.opacity(0.12))
-                        .frame(width: 44, height: 44)
-                    Image(systemName: "trash")
+        WegaConfirmationSheet(
+            title: trp("Odinstalować %@ aplikacji?", totalCount),
+            explanation: explanation,
+            confirmTitle: confirmLabel,
+            role: confirmRole,
+            dangerNote: scanIncomplete
+                ? tr("Skan aplikacji był niekompletny — lista celów może nie zawierać wszystkich instalacji. Zweryfikuj przed usunięciem.")
+                : nil,
+            isConfirmEnabled: !isRefreshing && !targets.isEmpty,
+            onCancel: {
+                UninstallDialogKeyboardBehavior.perform(.cancel, zapMode: zapMode, onCancel: onCancel, onConfirm: onConfirm)
+            },
+            onConfirm: confirm,
+            content: { content }
+        )
+    }
+
+    private var content: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if blockedCount > 0, !counts.removesNothing {
+                    Text(blockedLine)
+                        .font(.wega(.callout))
                         .foregroundStyle(Color.wegaDanger)
-                        .font(.wega(.title2))
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(trp("Odinstalować %@ aplikacji?", totalCount))
-                        .font(.wega(.title3, weight: .semibold))
-                    if hasMixed {
-                        Text(trf("%@ przez brew · %@ do Kosza", "\(brewCount)", "\(trashCount)"))
-                            .font(.wega(.callout))
-                            .foregroundStyle(.secondary)
-                    } else if hasNonBrew {
-                        Text(tr("Aplikacje trafią do Kosza"))
-                            .font(.wega(.callout))
-                            .foregroundStyle(.secondary)
-                    } else if blockedCount == 0 {
-                        Text(tr("Wybierz, co zostawić"))
-                            .font(.wega(.callout))
-                            .foregroundStyle(.secondary)
-                    }
-                    if blockedCount > 0 {
-                        Text(trf("%@ nie da się usunąć — szczegóły poniżej", "\(blockedCount)"))
-                            .font(.wega(.callout))
-                            .foregroundStyle(Color.wegaDanger)
-                    }
-                }
-            }
-            .padding(.horizontal, 22)
-            .padding(.top, 20)
-            .padding(.bottom, 16)
-
-            ScrollView {
-                VStack(spacing: 0) {
-                    if scanIncomplete {
-                        HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(Color.wegaDanger)
-                                .font(.wega(.body))
-                            Text(tr("Skan aplikacji był niekompletny — lista celów może nie zawierać wszystkich instalacji. Zweryfikuj przed usunięciem."))
-                                .font(.wega(.subheadline))
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(12)
-                        .background(
-                            Color.wegaDanger.opacity(0.06),
-                            in: RoundedRectangle(cornerRadius: 10)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(Color.wegaDanger.opacity(0.28), lineWidth: 1)
-                        )
-                        .padding(.horizontal, 22)
-                        .padding(.bottom, 12)
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(tr("Dokładne cele"))
-                            .font(.wega(.callout, weight: .semibold))
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(targets) { app in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(app.name).font(.wega(.callout, weight: .medium))
-                                    if let kept = keptCopies[app.id], !kept.isEmpty {
-                                        Text(tr("Usuniesz")).font(.wega(.footnote, weight: .semibold))
-                                        copyPath(app.path)
-                                        Text(tr("Zachowasz")).font(.wega(.footnote, weight: .semibold))
-                                        ForEach(kept, id: \.self) { path in copyPath(path) }
-                                    } else {
-                                        copyPath(app.path)
-                                    }
-                                    if let routeNote = Self.routeNote(for: routes[app.id]) {
-                                        Text(routeNote)
-                                            .font(.wega(.footnote))
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    if let note = Self.runningNote(for: runningStates[app.id], route: routes[app.id]) {
-                                        Text(note)
-                                            .font(.wega(.footnote))
-                                            .foregroundStyle(Color.wegaDanger)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                    }
-                    .padding(12)
-                    .background(
-                        Color(NSColor.controlBackgroundColor),
-                        in: RoundedRectangle(cornerRadius: 10)
-                    )
-                    .padding(.horizontal, 22)
-                    .padding(.bottom, 12)
-
-                    // Options — only shown when brew casks are selected
-                    if !brewOptionsTargets.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(tr("Czyszczenie danych przez Homebrew"))
-                                .font(.wega(.callout, weight: .semibold))
-                            Text(brewOptionsTargets.map(\.name).joined(separator: ", "))
-                                .font(.wega(.footnote))
-                                .foregroundStyle(.secondary)
-                            UninstallOption(
-                                title:       tr("Tylko aplikacja"),
-                                subtitle:    tr("Usuwa plik .app. Preferencje i cache zostają w ~/Library."),
-                                command:     "brew uninstall",
-                                recommended: true,
-                                isSelected:  !zapMode,
-                                onSelect:    { zapMode = false }
-                            )
-                            UninstallOption(
-                                title:       tr("Aplikacja + resztki"),
-                                subtitle:    tr("Zabiera też pliki w ~/Library/Preferences, Caches i Application Support. Tego nie da się cofnąć."),
-                                command:     "brew uninstall --zap",
-                                recommended: false,
-                                isSelected:  zapMode,
-                                onSelect:    { zapMode = true }
-                            )
-                        }
-                        .padding(.horizontal, 22)
-                    }
-
-                    if !counts.removesNothing {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(UninstallScopeSummary.text(
-                                counts: counts, leftovers: selectedLeftovers.count, zapMode: zapMode))
-                        }
+                targetRows
+                if !brewOptionsTargets.isEmpty { brewOptions }
+                if !counts.removesNothing {
+                    Text(UninstallScopeSummary.text(counts: counts, leftovers: selectedLeftovers.count, zapMode: zapMode))
                         .font(.wega(.footnote))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 22)
-                        .padding(.top, 10)
-                    }
-
-                    if hasNonBrew {
-                        HStack(spacing: 8) {
-                            Image(systemName: "info.circle")
-                                .foregroundStyle(Color.wegaInfo)
-                                .font(.wega(.body))
-                            Text(trp("%@ aplikacji nie jest zarządzanych przez Homebrew — trafią do Kosza.", trashCount))
-                                .font(.wega(.callout))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                        }
-                        .padding(.horizontal, 22)
-                        .padding(.top, brewCount > 0 ? 10 : 0)
-                    }
-
-                    // UX-13: "app + leftovers" for non-brew apps — what the app left in the
-                    // home folder, presented so the user reviews and consents before it goes
-                    // to the (recoverable) Trash.
-                    if UninstallLeftoverPresentation.showsSection(
-                        groups: leftoverGroups, catalogUnavailable: leftoverCatalogUnavailable
-                    ) {
-                        UninstallLeftoverSelection(
-                            groups: leftoverGroups,
-                            selected: $selectedLeftovers,
-                            catalogUnavailable: leftoverCatalogUnavailable,
-                            applicationsIncomplete: applicationsIncomplete,
-                            measure: measureLeftover
-                        )
-                        .padding(.horizontal, 22)
-                        .padding(.top, 12)
-                    }
                 }
-            }
-            .frame(minHeight: 240, idealHeight: 480, maxHeight: 560)
-
-            // Footer buttons
-            HStack(spacing: 8) {
+                if hasNonBrew {
+                    Label {
+                        Text(trp("%@ aplikacji nie jest zarządzanych przez Homebrew — trafią do Kosza.", trashCount))
+                    } icon: {
+                        Image(systemName: "info.circle").foregroundStyle(Color.wegaInfo)
+                    }
+                    .font(.wega(.callout))
+                    .foregroundStyle(.secondary)
+                }
+                // UX-13: "app + leftovers" for non-brew apps — what the app left in the home folder,
+                // presented so the user reviews and consents before it goes to the (recoverable) Trash.
+                if UninstallLeftoverPresentation.showsSection(
+                    groups: leftoverGroups, catalogUnavailable: leftoverCatalogUnavailable
+                ) {
+                    Divider()
+                    UninstallLeftoverSelection(
+                        groups: leftoverGroups,
+                        selected: $selectedLeftovers,
+                        catalogUnavailable: leftoverCatalogUnavailable,
+                        applicationsIncomplete: applicationsIncomplete,
+                        measure: measureLeftover,
+                        keptNote: keptNote
+                    )
+                }
                 if let note = Self.confirmUnavailableNote(isRefreshing: isRefreshing) {
                     Text(note)
                         .font(.wega(.footnote))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer()
-                Button(tr("Anuluj"), role: .cancel) {
-                    UninstallDialogKeyboardBehavior.perform(
-                        .cancel,
-                        zapMode: zapMode,
-                        onCancel: onCancel,
-                        onConfirm: onConfirm
-                    )
-                }
-                .keyboardShortcut(.cancelAction)
-                if counts.removesNothing {
-                    // Every target is blocked: confirming removes and quits nothing, it only
-                    // reports why, so the button is not dressed as destructive.
-                    Button(confirmLabel) { confirm() }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(isRefreshing)
+            }
+            .padding(12)
+        }
+        .frame(minHeight: 200, idealHeight: 420, maxHeight: 480)
+    }
+
+    private var targetRows: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(tr("Dokładne cele"))
+                .font(.wega(.callout, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            ForEach(targets) { app in
+                if app.id != targets.first?.id { Divider().opacity(0.5) }
+                targetRow(app)
+            }
+        }
+    }
+
+    private func targetRow(_ app: ApplicationInfo) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.name).font(.wega(.callout, weight: .medium))
+                if let kept = keptCopies[app.id], !kept.isEmpty {
+                    Text(tr("Usuniesz")).font(.wega(.footnote, weight: .semibold))
+                    copyPath(app.path)
+                    Text(tr("Zachowasz")).font(.wega(.footnote, weight: .semibold))
+                    ForEach(kept, id: \.self) { path in copyPath(path) }
                 } else {
-                    Button(confirmLabel, role: .destructive) { confirm() }
-                        .lineLimit(nil)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .keyboardShortcut(.delete, modifiers: .command)
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color.wegaDanger)
-                        .disabled(isRefreshing)
+                    copyPath(app.path)
+                }
+                if let routeNote = Self.routeNote(for: routes[app.id]) {
+                    Text(routeNote)
+                        .font(.wega(.footnote))
+                        .foregroundStyle(.secondary)
+                }
+                if let note = Self.runningNote(for: runningStates[app.id], route: routes[app.id]) {
+                    Text(note)
+                        .font(.wega(.footnote))
+                        .foregroundStyle(Color.wegaDanger)
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 16)
-            .padding(.bottom, 18)
-            .background(Color.wegaRecessedSurface)
-            .overlay(alignment: .top) { Divider().opacity(0.5) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let size = sizes[app.id] {
+                Text(size)
+                    .font(.wega(.footnote, monospaced: true))
+                    .foregroundStyle(.secondary)
+            }
+            if let onRemove {
+                Button { onRemove(app.id) } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.wega(.body))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(trf("Usuń z wyboru: %@", app.name))
+                .help(trf("Usuń z wyboru: %@", app.name))
+            }
         }
-        .background(Color(NSColor.windowBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.wegaHairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.5), radius: 40, y: 12)
-        .frame(width: 480)
+    }
+
+    private var brewOptions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(tr("Czyszczenie danych przez Homebrew"))
+                .font(.wega(.callout, weight: .semibold))
+            Text(brewOptionsTargets.map(\.name).joined(separator: ", "))
+                .font(.wega(.footnote))
+                .foregroundStyle(.secondary)
+            UninstallOption(
+                title:       tr("Tylko aplikacja"),
+                subtitle:    tr("Usuwa plik .app. Preferencje i cache zostają w ~/Library."),
+                command:     "brew uninstall",
+                recommended: true,
+                isSelected:  !zapMode,
+                onSelect:    { zapMode = false }
+            )
+            UninstallOption(
+                title:       tr("Aplikacja + resztki"),
+                subtitle:    tr("Zabiera też pliki w ~/Library/Preferences, Caches i Application Support. Tego nie da się cofnąć."),
+                command:     "brew uninstall --zap",
+                recommended: false,
+                isSelected:  zapMode,
+                onSelect:    { zapMode = true }
+            )
+        }
     }
 
     private func copyPath(_ url: URL) -> some View {
@@ -349,6 +303,20 @@ struct UninstallDialog: View {
     }
 }
 
+extension UninstallReviewList {
+    /// This review, as it opened, with `ticked` as the leftover selection and `removed` taken out in
+    /// order. The view keeps the opened review and replays the removals, so a tick changed since the
+    /// sheet opened is kept and `keptNote(for:)` still names every app taken out.
+    func replaying(_ removed: [String], ticked: Set<String>) -> UninstallReviewList {
+        var review = UninstallReviewList(
+            installed: targets, selected: selected, protections: [:], routes: routes, runningStates: runningStates,
+            copies: copies, leftoverGroups: leftoverGroups, selectedLeftovers: ticked
+        )
+        removed.forEach { review.remove($0) }
+        return review
+    }
+}
+
 struct UninstallOption: View {
     let title:       String
     let subtitle:    String
@@ -366,7 +334,7 @@ struct UninstallOption: View {
             HStack(alignment: .top, spacing: 12) {
                 ZStack {
                     Circle()
-                        .fill(isSelected ? Color.wegaHoneyFill : Color(NSColor.controlBackgroundColor))
+                        .fill(isSelected ? Color.wegaHoneyFill : Color.wegaCardSurface)
                         .frame(width: 16, height: 16)
                     if isSelected {
                         Circle().fill(Color.wegaInk).frame(width: 6, height: 6)
@@ -406,7 +374,7 @@ struct UninstallOption: View {
         .accessibilityAddTraits(semantics.isSelected ? .isSelected : [])
         .background(
             RoundedRectangle(cornerRadius: 10)
-                .fill(isSelected ? Color.wegaHoney.opacity(0.06) : Color(NSColor.controlBackgroundColor))
+                .fill(isSelected ? Color.wegaHoney.opacity(0.06) : Color.wegaCardSurface)
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(isSelected ? Color.wegaHoney.opacity(0.32) : Color.wegaHairline, lineWidth: 1))
         )
     }

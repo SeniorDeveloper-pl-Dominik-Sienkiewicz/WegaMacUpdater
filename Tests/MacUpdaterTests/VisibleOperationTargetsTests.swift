@@ -37,14 +37,23 @@ struct VisibleOperationTargetsTests {
 
     @Test func uninstallUsesOneFrozenCollectionForCountConfirmationAndExecution() throws {
         let view = try source("Sources/MacUpdater/UninstallView.swift")
+        let dialog = try source("Sources/MacUpdater/UninstallDialog.swift")
 
         #expect(!view.contains("\"\\(selected.count)\""),
                 "UX-01: the counter must count only selected installations that still exist and are eligible")
-        #expect(view.contains("\"\\(targets.count)\""))
+        #expect(view.contains("UninstallSelectionSummary(selected: targets,"),
+                "UX-01: the band counts the eligible selection")
+        #expect(dialog.contains("title: trp(\"Odinstalować %@ aplikacji?\", totalCount)")
+                && dialog.contains("private var totalCount: Int { targets.count }"),
+                "UX-01: the review sheet's question counts the frozen targets it lists")
         #expect(view.contains("pendingUninstallTargets = targets"),
                 "UX-01: opening confirmation must freeze all eligible installations in the selection")
         #expect(view.range(of: #"UninstallDialog\(\s*targets:\s*pendingUninstallTargets\b"#, options: .regularExpression) != nil,
                 "UX-01: confirmation must show the frozen targets")
+        #expect(view.contains("pendingUninstallTargets = review.targets"),
+                "taking an app out of the review takes it out of the frozen targets execution consumes")
+        #expect(view.contains("guard !pendingUninstallTargets.isEmpty, operations.beginQuitPhase() else { return }"),
+                "an emptied review confirms nothing")
         #expect(view.contains("let targets = pendingUninstallTargets"))
         #expect(view.range(of: #"await quitThenUninstall\(\s*targets:\s*targets\b"#, options: .regularExpression) != nil)
         #expect(view.contains("operations.runQuitPhase(targets: targets,"))

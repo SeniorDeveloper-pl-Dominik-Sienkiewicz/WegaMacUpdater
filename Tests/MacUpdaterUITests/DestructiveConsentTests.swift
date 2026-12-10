@@ -35,11 +35,19 @@ struct DestructiveConsentTests {
         return UninstallDialogCounts(targets: targets, routes: routes)
     }
 
+    /// The uninstall confirm is the shared sheet's destructive button, labelled with the scope it
+    /// removes; neither the dialog nor that button carries Return.
     @Test func returnNeverConfirmsADestructiveUninstall() throws {
         let view = try source("Sources/MacUpdater/UninstallDialog.swift")
-        let destructive = try #require(view.range(of: "Button(confirmLabel, role: .destructive)"))
-        let tail = view[destructive.upperBound...].prefix(200)
-        #expect(!tail.contains(".keyboardShortcut(.defaultAction)"))
+        #expect(view.contains("confirmTitle: confirmLabel,"))
+        #expect(view.contains("role: confirmRole,"))
+        #expect(!view.contains(".keyboardShortcut(.defaultAction)"))
+        let shared = try source("Sources/MacUpdater/WegaConfirmationSheet.swift")
+        let destructive = try #require(shared.range(of: "case .destructive:"))
+        let standard = try #require(shared.range(of: "case .standard:"))
+        #expect(!shared[destructive.upperBound..<standard.lowerBound].contains(".keyboardShortcut("))
+        let dialog = UninstallDialog(targets: [app("Manual")], onCancel: {}, onConfirm: { _ in })
+        #expect(dialog.confirmRole == .destructive)
     }
 
     @Test func restartAsksTheAppToQuitBeforeAnyForce() throws {

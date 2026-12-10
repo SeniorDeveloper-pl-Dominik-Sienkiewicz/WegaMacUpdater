@@ -57,6 +57,9 @@ struct UninstallView: View {
     @State private var pendingRunningStates: [String: RunningApplicationResolution] = [:]
     /// The sheet is being prepared (routes and leftovers awaited); a second press is ignored.
     @State private var isPreparingDialog: Bool = false
+    /// The review as the sheet opened and the apps taken out of it since, in order.
+    @State private var reviewOpened: UninstallReviewList?
+    @State private var reviewRemoved: [String] = []
     @State private var forceQuitApps: [ApplicationInfo] = []
     @State private var showForceQuit: Bool = false
     @State private var forceQuitAnswer: CheckedContinuation<UninstallForceQuitChoice, Never>?
@@ -201,6 +204,9 @@ struct UninstallView: View {
                 runningStates: pendingRunningStates,
                 routes: pendingRoutes,
                 isRefreshing: operations.isScanning,
+                sizes: Dictionary(uniqueKeysWithValues: pendingUninstallTargets.compactMap { app in sizeText(app).map { (app.id, $0) } }),
+                keptNote: { [review = currentReview] in review?.keptNote(for: $0) },
+                onRemove: removeFromReview,
                 selectedLeftovers: $selectedLeftovers,
                 onCancel: cancelUninstall,
                 onConfirm: confirmUninstall
@@ -234,9 +240,7 @@ struct UninstallView: View {
         ToolMiniBand(
             title: tr("Odinstaluj aplikacje"),
             summary: bandSummary,
-            action: ToolMiniBandAction(
-                title: targets.isEmpty ? tr("Odinstaluj") : trf("Odinstaluj (%@)", "\(targets.count)")
-            ) { openReview() },
+            action: ToolMiniBandAction(title: tr("Przejrzyj i odinstaluj")) { openReview() },
             state: bandState,
             isCollapsed: bandCollapsed
         )
@@ -469,6 +473,7 @@ struct UninstallView: View {
         pendingLeftoverCatalogUnavailable = leftovers.catalogUnavailable
         pendingApplicationsIncomplete = applicationsIncomplete
         selectedLeftovers.removeAll()
+        beginReview()
         showDialog = true
     }
 
@@ -483,6 +488,40 @@ struct UninstallView: View {
         pendingRunningStates = [:]
         pendingRoutes = [:]
         selectedLeftovers = []
+        endReview()
+    }
+
+    private func beginReview() {
+        reviewOpened = UninstallReviewList(
+            installed: pendingUninstallTargets, selected: Set(pendingUninstallTargets.map(\.id)), protections: [:],
+            routes: pendingRoutes, runningStates: pendingRunningStates, copies: pendingCopies,
+            leftoverGroups: pendingLeftoverGroups, selectedLeftovers: []
+        )
+        reviewRemoved = []
+    }
+
+    private func endReview() {
+        reviewOpened = nil
+        reviewRemoved = []
+    }
+
+    private var currentReview: UninstallReviewList? {
+        reviewOpened?.replaying(reviewRemoved, ticked: selectedLeftovers)
+    }
+
+    /// Takes one app out of the open review: it leaves the selection and every frozen piece of the
+    /// confirmation, with its leftovers. The leftover plan is not recomputed.
+    private func removeFromReview(_ id: String) {
+        guard reviewOpened != nil else { return }
+        reviewRemoved.append(id)
+        guard let review = currentReview else { return }
+        pendingUninstallTargets = review.targets
+        pendingRoutes = review.routes
+        pendingRunningStates = review.runningStates
+        pendingCopies = review.copies
+        pendingLeftoverGroups = review.leftoverGroups
+        selectedLeftovers = review.selectedLeftovers
+        selected.remove(id)
     }
 
     private func answerForceQuit(_ choice: UninstallForceQuitChoice) {
@@ -516,7 +555,7 @@ struct UninstallView: View {
     }
 
     private func confirmUninstall(zap: Bool) {
-        guard operations.beginQuitPhase() else { return }
+        guard !pendingUninstallTargets.isEmpty, operations.beginQuitPhase() else { return }
         let targets = pendingUninstallTargets
         let routes = pendingRoutes
         let copies = pendingCopies
@@ -534,6 +573,7 @@ struct UninstallView: View {
         pendingRunningStates = [:]
         pendingRoutes = [:]
         selectedLeftovers = []
+        endReview()
         Task {
             await quitThenUninstall(
                 targets: targets, routes: routes, zap: zap,

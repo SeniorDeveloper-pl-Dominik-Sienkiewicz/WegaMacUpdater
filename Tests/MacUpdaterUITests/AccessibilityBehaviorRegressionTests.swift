@@ -120,7 +120,8 @@ final class AccessibilityBehaviorRegressionTests: XCTestCase {
       )
     )
 
-    XCTAssertGreaterThanOrEqual(hostingView.fittingSize.width, 480)
+    // The review sits in the shared confirmation sheet, which is a fixed 460 points wide.
+    XCTAssertGreaterThanOrEqual(hostingView.fittingSize.width, 460)
     XCTAssertGreaterThan(hostingView.fittingSize.height, 300)
   }
 

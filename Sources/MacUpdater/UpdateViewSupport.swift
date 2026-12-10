@@ -402,67 +402,6 @@ struct PinVersionSheet: View {
     }
 }
 
-/// LT-01 — the updates the user can still take back: every committed upgrade whose
-/// pre-upgrade snapshot is inside the retention window, newest first. This is the row the
-/// whole journal exists for: "nowa wersja psuje mój workflow" gets a button, not a
-/// support ticket.
-struct UndoUpdateSection: View {
-    let items: [UndoableUpdate]
-    let busyToken: String?
-    let onUndo: (UndoableUpdate) -> Void
-
-    var body: some View {
-        WegaCard {
-            WegaCardHeader(
-                icon: "arrow.uturn.backward.circle",
-                title: tr("Cofnij aktualizację"),
-                count: items.count,
-                caption: tr("Kopie sprzed aktualizacji są trzymane przez 7 dni — w tym czasie możesz wrócić do poprzedniej wersji. Wega przypnie przywróconą wersję, żeby nie proponować jej od razu ponownie.")
-            )
-            ForEach(items) { item in
-                HStack(spacing: 12) {
-                    AppIcon(path: URL(fileURLWithPath: item.appPath), size: 28)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(CaskDisplayName.name(token: item.token, appPath: URL(fileURLWithPath: item.appPath)))
-                            .fontWeight(.medium)
-                        if item.token != CaskDisplayName.name(token: item.token, appPath: URL(fileURLWithPath: item.appPath)) {
-                            Text(item.token)
-                                .font(.wega(.caption, monospaced: true))
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(subtitle(for: item))
-                            .font(.wega(.subheadline))
-                            .foregroundStyle(.tertiary)
-                        RollbackScopeNotice(scope: item.rollbackScope, compact: true)
-                    }
-                    Spacer()
-                    if busyToken == item.token {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Button(tr("Cofnij")) { onUndo(item) }
-                            .disabled(busyToken != nil)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
-                .overlay(alignment: .bottom) {
-                    if item.id != items.last?.id { Divider().opacity(0.4).padding(.leading, 54) }
-                }
-            }
-        }
-        .padding(.top, 12)
-    }
-
-    private func subtitle(for item: UndoableUpdate) -> String {
-        let restored = item.restoredVersion.map { trf("przywróci wersję %@", "\($0)") }
-            ?? tr("przywróci poprzednią wersję")
-        return trf("%@ · zaktualizowano %@ · kopia do %@",
-                   restored,
-                   item.updatedAt.formatted(date: .abbreviated, time: .shortened),
-                   item.expiresAt.formatted(date: .abbreviated, time: .omitted))
-    }
-}
-
 struct ManualUpdateSection: View {
     let items:     [ManualOutdatedApp]
     let busyToken: String?

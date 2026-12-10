@@ -24,18 +24,39 @@ struct RollbackView: View {
 
     var onNavigate: ((SidebarTab) -> Void)?
 
+    @State private var bandCollapsed = false
+
     var body: some View {
         VStack(spacing: 0) {
+            ToolMiniBand(
+                title: tr("Cofnij aktualizacje"),
+                summary: bandSummary,
+                action: nil,
+                state: scan.undoableUpdates.isEmpty ? .empty : .calm,
+                isCollapsed: bandCollapsed
+            )
+            .padding([.top, .horizontal], 16)
+            .padding(.bottom, 12)
             ScanBannerHost(onNavigate: onNavigate)
             content
         }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: Bool.self) { ToolMiniBandLayout.isCollapsed(availableHeight: $0.size.height) } action: { bandCollapsed = $0 }
+            .wegaCompanionHidden(scan.undoableUpdates.isEmpty)
             .undoConfirmation(target: $undoTarget, isPresented: $showUndoConfirmation)
             .wegaAttention(showUndoConfirmation)
             // The retention sweep can drop a snapshot between the last refresh and the
             // moment this destination is opened, so the list is re-read on arrival rather
             // than trusted from whenever the Updates tab last looked.
             .onAppear { scan.refreshUndoableUpdates() }
+    }
+
+    /// How many copies wait and how long the one that goes first still does.
+    private var bandSummary: String {
+        guard let soonest = scan.undoableUpdates.map(\.expiresAt).min() else { return tr("Nic do cofnięcia") }
+        return trf("Czekające kopie: %@ · najbliższa wygasa %@",
+                   "\(scan.undoableUpdates.count)",
+                   soonest.formatted(date: .abbreviated, time: .omitted))
     }
 
     @ViewBuilder
@@ -58,7 +79,8 @@ struct RollbackView: View {
                         showUndoConfirmation = true
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
             .scrollEdgeEffectStyle(.soft, for: .top)
         }

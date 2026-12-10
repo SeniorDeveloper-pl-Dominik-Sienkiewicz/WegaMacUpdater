@@ -116,6 +116,9 @@ final class CleanupStore: ObservableObject {
     /// The last scan was stopped, so the report on screen is the one from before it. Cleared when
     /// a scan starts.
     @Published private(set) var lastScanCancelled = false
+    /// How the last batch from the tools page ended: what it removed and, when it stopped early,
+    /// which item stopped it and why. Nil until a batch ends; cleared when the next batch starts.
+    @Published private(set) var lastBatch: CleanupBatchResult?
 
     /// The running operation `phase` names. Internal so tests can await it.
     private(set) var task: Task<Void, Never>?
@@ -220,14 +223,38 @@ final class CleanupStore: ObservableObject {
         }
         start(.removing(findingID: intent.finding.id)) {
             self.lastOutcome = nil
-            let outcome = await self.dependencies.remove(intent)
+            let outcome = await self.removeItemOfRunningRemoval(intent)
             self.lastOutcome = outcome
             guard outcome == .removed else { return }
-            self.removalCount += 1
-            WegaLog.info(.app, Self.removalLogLine(for: intent.finding, home: self.dependencies.home))
-            self.phase = .scanning
-            await self.performScan()
+            await self.rescanAfterRemoval()
         }
+    }
+
+    /// One item of a running removal, single or batch: names it in `phase`, reads
+    /// `.changedSinceScan` when the report no longer backs it, otherwise sends it through the
+    /// guarded remover (which re-validates it under a write lease) and counts and logs it when it
+    /// went. Only inside an operation `start(.removing(...))` began.
+    func removeItemOfRunningRemoval(_ intent: CleanupRemovalIntent) async -> CleanupRemovalOutcome {
+        guard case .removing = phase else { return .notRemovable }
+        phase = .removing(findingID: intent.finding.id)
+        guard reportStillBacks(intent.finding) else { return .changedSinceScan }
+        let outcome = await dependencies.remove(intent)
+        if outcome == .removed {
+            removalCount += 1
+            WegaLog.info(.app, Self.removalLogLine(for: intent.finding, home: dependencies.home))
+        }
+        return outcome
+    }
+
+    /// The one rescan after a removal took something off the disk, still inside its operation.
+    func rescanAfterRemoval() async {
+        phase = .scanning
+        await performScan()
+    }
+
+    /// Publishes how a batch ended, or clears it as the next batch starts.
+    func publishBatchResult(_ result: CleanupBatchResult?) {
+        lastBatch = result
     }
 
     private func reportStillBacks(_ confirmed: CleanupFinding) -> Bool {
@@ -260,7 +287,7 @@ final class CleanupStore: ObservableObject {
 
     /// Starts `work` unless another operation is running; `phase` returns to idle when it ends,
     /// and a switch turned off meanwhile is applied to the report the operation left.
-    private func start(_ phase: Phase, _ work: @escaping @MainActor () async -> Void) {
+    func start(_ phase: Phase, _ work: @escaping @MainActor () async -> Void) {
         guard self.phase == .idle else { return }
         self.phase = phase
         task = Task {

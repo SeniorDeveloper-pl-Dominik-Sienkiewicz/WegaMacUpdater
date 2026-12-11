@@ -14,18 +14,62 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ## [Unreleased]
 
+## [0.10.4] — 2026-12-11
+
+### Added
+
+- **Menu-bar panel.** The menu-bar item now opens a compact panel instead of a plain menu. It shows:
+  - today's status, when Wega last checked and when it will try next
+  - up to five apps with updates, each with its security marker and version change, plus a count of any more waiting in Wega
+  - **Sprawdź teraz**, **Otwórz Wegę**, the check interval and **Zakończ Wegę**
+
+  Opening Wega, picking an app or starting a check closes the panel. Changing the interval leaves it open.
+- **Batch cleanup in Porządki.** You can tick several items and review them together with **Przejrzyj i posprzątaj**. The review lists every ticked item, including ones hidden by search, with:
+  - its path, size and reason
+  - any risk warnings
+  - the exact action and its effect
+  - processes seen during the scan
+
+  Confirming removes the items in order and stops at the first problem, naming the item. If a tool is in use, the batch pauses on it so you can acknowledge and continue, or cancel. Afterwards a single summary line shows what was removed.
+- **Review before uninstalling.** **Przejrzyj i odinstaluj** opens a review sheet listing each selected app and its size. You can take apps out of the uninstall from the sheet. Leftover files still used by an app you took out are marked and kept. The confirm button acts only on the apps that remain.
+- **Sorting in Spis aplikacji.** The list header sorts by Nazwa, Stan or Wersja. A **Sortuj** menu adds Bundle ID, Źródło, Rozmiar, Zmiana and Aktualizacja. Apps can now be sorted by their update-check state.
+- **Filters in Odinstaluj.** Filter pills (Wszystkie, Nieużywane od 90 dni, Duże), select-all and a running total of the selected apps and their combined size.
+
 ### Changed
 
-- **Updates use the app's new shared look:** The scope filter above the update list is now a row of pills with counts, and the "ready to update" button uses the new honey button style. The update band is unchanged.
-- **Shared building blocks for the other screens:** Cards have a hairline edge and a honey icon tile, badges are capsules, and the installed-apps filters and counters use the same pills and stat cards. A mini-band, a confirmation sheet and a family row are ready for the tool screens that follow.
-- **Calmer empty states:** An empty screen now shows one large Wega head instead of the animated full-body figure.
-- **Every tool screen is built the same way:** Spis aplikacji, Odinstaluj, Porządki, Do Homebrew, Cofnij and Logi now share one look: a slim band with the screen's one action, filter pills with counts, and rows with a small status chip. Spis aplikacji can be sorted by name, state or version, and checks that found something come first.
-- **Odinstaluj shows what you picked before it removes anything:** The filter pills (all, large, protected and so on) and a summary of the selected apps sit above the list. "Przejrzyj i odinstaluj" opens a review of every selected app, including ones a search hides, and each can be taken out of the review before you confirm. Removal confirmations across the app now use one sheet, and Return never confirms a destructive one.
-- **Porządki cleans several items at once:** Tick the tools, installers or other files you want gone, review the whole list, then clean them in one go. Wega stops at the first error and names the item, and if a tool is in use she pauses there so you can resume or drop the rest. The list is rescanned once at the end.
-- **The sidebar's Wega steps aside on tool screens:** While a tool screen is scanning, empty or showing a scan error, its own band's Wega is the only one on screen.
-- **Settings sit on the Wega card:** Every card in Settings now uses the same card as the rest of the app, with a honey icon tile, a short description and hairline-separated rows, and the switches are honey. No setting was added, removed or moved.
-- **The menu-bar item opens a Wega panel:** Instead of a menu it shows a 340 pt panel with the update count, the last check, up to five updates (with a marker for a possible security fix and "and N more in Wega"), "Check now", "Open Wega", the check interval and "Quit Wega". "Open Wega", a row and "Check now" close the panel behind them.
-- **Cleanup after the redesign: WCAG AA contrast, minimum window, docs:** Text and chips in the Wega palette now read at WCAG AA in light, dark and both increased-contrast appearances; the active filter pill label and the "in progress" chip were darkened where they fell short. Every tool screen's top bar fits Polish text at the 980×640 minimum window. No view draws a shadow, a raw card colour or a raw font any more, which a source guard now enforces. The feature docs describe the new mini-band, pills, review sheets and menu-bar panel. Rows in Odinstaluj and Spis aplikacji show each app's own icon instead of a blank square that looked like a second checkbox. Odinstaluj measures app sizes as soon as it lists the apps, so the rows show sizes and "Duże" fills without first sorting Spis aplikacji by size.
+- **"Jedna Wega" redesign.** Odinstaluj, Spis aplikacji, Porządki, Do Homebrew, Cofnij and Logi now share one layout:
+  - a compact header band with the tool name, a one-line summary and one main action
+  - filter pills instead of segmented controls
+  - consistent app rows
+  - on smaller windows, the header collapses to a single line
+- **One Wega at a time.** A tool screen now hides the Wega card in the sidebar when it shows Wega itself, for example while scanning or on an empty screen. You no longer see two Wegas at once, and the sidebar layout stays stable.
+- **Empty screens** show a single large Wega head and fit the minimum window size.
+- **Spis aplikacji** shows summary cards for app, Homebrew and to-update counts. Each row shows a status chip, and **Sprawdź aktualizacje** sits in the header band.
+- **Logi** uses level filter pills and a quieter clear button.
+- **Settings** cards have a new look with captions, hairline dividers and honey-coloured switches. All settings keep their existing values.
+- **Updates** uses the new pill style for the update scope and the new primary button for the main action.
+- **Confirmation dialogs** share one consistent sheet with a single clearly marked confirm button.
+- **Cleaner surfaces.** Decorative shadows were removed from content.
+- **Documentation.** The README, user guide and feature docs describe the new screens, review sheets and menu-bar panel, with new dark-mode screenshots and an updated social preview. Outdated mentions of a Settings uninstall shortcut and a toolbar scan control were removed.
+
+### Fixed
+
+- Odinstaluj now shows app sizes as soon as the app list loads. Before, sizes appeared only after picking **Duże**, opening the review, or sorting Spis aplikacji by size.
+- Rows in Odinstaluj and Spis aplikacji show each app's own icon. Before, every row showed a generic symbol that looked like an empty checkbox. Protected apps keep their lock icon.
+- Odinstaluj's activity indicators no longer stay on indefinitely after the app list fails to load.
+- Confirmation sheets use the system's destructive and cancel roles:
+  - pressing Return never confirms a destructive action
+  - Escape cancels
+- Better legibility, meeting WCAG AA contrast in every appearance:
+  - the label on the active filter pill, including in dark mode
+  - the "in progress" status chip
+- If the Touch ID "open in Terminal" fallback fails to launch, the failure is now logged instead of silently ignored.
+
+### Maintenance
+
+- Added automated checks for contrast across light, dark and Increase Contrast appearances.
+- Added automated checks that every tool screen fits the 980×640 minimum window in Polish.
+- Added code-wide guards for shadows, card colours, fonts and glass/Material use.
 
 ## [0.10.3] — 2026-12-04
 
@@ -938,7 +982,8 @@ their terms are still theirs.
   what changed in it, because there is no published predecessor to have changed from.
 -->
 
-[Unreleased]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.3...HEAD
+[Unreleased]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.4...HEAD
+[0.10.4]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.0...v0.10.1

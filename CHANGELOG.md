@@ -14,6 +14,10 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ## [Unreleased]
 
+### Added
+
+- **Terminal-free Homebrew installation.** On Apple Silicon, the *"install Homebrew"* card now guides you through installing Apple's Command Line Tools (when missing) and downloads, verifies (Gatekeeper + Homebrew Developer ID Team ID), and opens Homebrew's official `.pkg` installer in macOS Installer, automatically detecting Homebrew and starting a scan when finished. The Terminal command remains available under **Wolisz Terminal?** / **Prefer Terminal?** and as the primary option on Intel.
+
 ## [0.10.4] — 2026-12-11
 
 ### Added

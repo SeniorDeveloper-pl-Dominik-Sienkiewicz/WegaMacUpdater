@@ -42,6 +42,7 @@ public enum Translations {
         ("uxFollowup", uxFollowup),
         ("oneWega", oneWega),
         ("sudoPromptGate", sudoPromptGate),
+        ("homebrewInstall", homebrewInstall),
     ]
 
     public static let en: [String: String] = {

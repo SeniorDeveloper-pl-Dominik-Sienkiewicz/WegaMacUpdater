@@ -38,8 +38,8 @@ struct WegaCalloutTests {
         let shared = try source("Sources/MacUpdater/SharedViews.swift")
         let banner = try slice(shared, from: "struct BannerView: View", to: "/// F3 — the per-app opt-in")
         let error = try slice(shared, from: "struct ErrorBanner: View", to: "// MARK: - WegaBadge")
-        let detail = try source("Sources/MacUpdater/DetailColumn.swift")
-        let brew = try slice(detail, from: "private struct BrewInviteCard: View", to: "struct DetailColumn: View")
+        let brewSource = try source("Sources/MacUpdater/BrewInviteCard.swift")
+        let brew = brewSource[...]
         let update = try source("Sources/MacUpdater/UpdateView.swift")
         // Up to the next declaration: the comment it used to end at went with UXP-25.
         let stale = try slice(update, from: "private var staleCaskCard: some View", to: "private var selectAllState: SelectAllState")

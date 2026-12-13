@@ -122,16 +122,7 @@ public enum CodeSignatureVerifier {
             try verifyStaticCode(at: url, expectedTeamID: expectedTeamID, bundleID: bundleID)
             try verifyVersion(ofBundleAt: url, expectedVersion: expectedVersion)
         case .pkg:
-            try assessGatekeeper(at: url, type: "install")
-            // SEC-04 — fail-closed. This pin used to run only when `pkgutil` happened to
-            // answer, so any notarized package with an unreadable signature block sailed
-            // through on the Gatekeeper verdict alone.
-            guard let found = pkgTeamID(at: url) else {
-                throw VerifyError.teamIDUnavailable(expected: expectedTeamID)
-            }
-            guard found == expectedTeamID else {
-                throw VerifyError.teamIDMismatch(found: found, expected: expectedTeamID)
-            }
+            try verifyPackageSignature(at: url, allowedTeamIDs: [expectedTeamID])
             try PackagePayloadVerifier.verify(
                 at: url, teamID: expectedTeamID, bundleID: bundleID, expectedVersion: expectedVersion
             )
@@ -144,6 +135,29 @@ public enum CodeSignatureVerifier {
             )
         case .other(let ext):
             throw VerifyError.unsupportedArtifact(ext)
+        }
+    }
+
+    /// Verifies that a `.pkg` installer passes Gatekeeper and is signed by one of
+    /// `allowedTeamIDs`. Used both for Wega's own `.pkg` (before payload verification)
+    /// and for third-party `.pkg` installers such as Homebrew's official release package.
+    public static func verifyPackageSignature(at url: URL, allowedTeamIDs: Set<String>) throws {
+        guard case .pkg = artifact(for: url) else {
+            throw VerifyError.unsupportedArtifact(url.pathExtension.lowercased())
+        }
+        guard !allowedTeamIDs.isEmpty, allowedTeamIDs.allSatisfy(isWellFormedTeamID) else {
+            throw VerifyError.badRequirement
+        }
+        try assessGatekeeper(at: url, type: "install")
+        let expectedTeamID = allowedTeamIDs.sorted().joined(separator: "/")
+        // SEC-04 — fail-closed. This pin used to run only when `pkgutil` happened to
+        // answer, so any notarized package with an unreadable signature block sailed
+        // through on the Gatekeeper verdict alone.
+        guard let found = pkgTeamID(at: url) else {
+            throw VerifyError.teamIDUnavailable(expected: expectedTeamID)
+        }
+        guard allowedTeamIDs.contains(found) else {
+            throw VerifyError.teamIDMismatch(found: found, expected: expectedTeamID)
         }
     }
 

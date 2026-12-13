@@ -15,6 +15,7 @@ import Foundation
 /// call site read its endpoint from configuration.
 public struct AppEndpoints: Decodable, Sendable, Equatable {
     public static let projectGitHubRepository = "SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater"
+    public static let homebrewGitHubRepository = "Homebrew/brew"
 
     public let jetbrainsReleases: String
     public let chatgptAppcast: String

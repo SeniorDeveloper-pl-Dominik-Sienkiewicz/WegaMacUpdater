@@ -30,10 +30,13 @@ see [`CONTRIBUTING.md`](CONTRIBUTING.md). To report a security problem, see
   is absent.
 
 You do **not** need to open a terminal for everyday use, and Wega never asks for your Homebrew
-or App Store passwords. Two setups can still send you there: installing Homebrew itself (the
-*"install Homebrew"* card shows the command and a **Copy command** button), and turning on
-Touch ID for `sudo` on or off when the optional Wega helper is not installed or is out of date
-(the Touch ID card can then show a one-line command to paste into Terminal).
+or App Store passwords. On Apple Silicon, you can install Homebrew directly from Wega's
+*"install Homebrew"* card: Wega checks Apple's Command Line Tools (`xcode-select`), downloads
+Homebrew's official signed `.pkg` from GitHub Releases, verifies its Apple Developer ID
+signature, and opens macOS Installer — detecting Homebrew automatically when finished (the
+Terminal command remains available under **Prefer Terminal?** and as the primary option on
+Intel). Turning Touch ID for `sudo` on or off when the optional Wega helper is not installed
+or is out of date can still show a one-line command to paste into Terminal.
 
 ### Install the app
 

@@ -2,47 +2,6 @@ import Combine
 import SwiftUI
 import MacUpdaterCore
 
-// MARK: - Brew invitation (F4)
-
-/// Homebrew unlocks the brew formula/cask sources. Its absence is an invitation, not an
-/// error: Wega still checks the Mac App Store, Sparkle, the nine vendor feeds and npm, so
-/// the app stays fully usable and this card sits above the working UI rather than in front
-/// of it. The install command remains copyable, but it is no longer a toll gate.
-private struct BrewInviteCard: View {
-    let onRecheck: () -> Void
-
-    private let installCommand = AppEndpoints.shared.homebrewInstallCommand
-
-    @State private var copied = false
-
-    var body: some View {
-        // UX-15 — an invitation, so the callout's info level; the recheck is no longer drawn
-        // as a prominent button, which belongs to the update itself.
-        WegaCallout(
-            .info,
-            title: tr("Zainstaluj Homebrew, żeby odblokować więcej aktualizacji"),
-            message: tr("Wega działa bez niego — sprawdza Mac App Store, Sparkle, feedy producentów i npm. Homebrew dokłada formuły i caski."),
-            symbol: "shippingbox.fill"
-        ) {
-            Text(installCommand)
-                .font(.wega(.footnote, monospaced: true))
-                .foregroundStyle(.tertiary)
-                .textSelection(.enabled)
-                .lineLimit(1)
-                .truncationMode(.tail)
-        } actions: {
-            Button(copied ? tr("Skopiowano") : tr("Kopiuj polecenie")) {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(installCommand, forType: .string)
-                copied = true
-            }
-            Button(tr("Sprawdź ponownie"), action: onRecheck)
-        }
-        .padding(.horizontal, WegaLayout.listGutter)
-        .padding(.top, 8)
-    }
-}
-
 /// The right-hand column: banners and the tab body. Wega's lines, the scan's freshness and
 /// the notification question live in the sidebar's `WegaCompanionCard` (UX-15).
 ///
@@ -170,7 +129,13 @@ struct DetailColumn: View {
     private var banners: some View {
         VStack(spacing: 0) {
             if !brewInstalled {
-                BrewInviteCard { brewInstalled = BinaryLocator().locateBrew() != nil }
+                BrewInviteCard {
+                    let installed = BinaryLocator().locateBrew() != nil
+                    brewInstalled = installed
+                    if installed, !scan.updating {
+                        scan.startCheck()
+                    }
+                }
             }
             if selection.tab == .update, scan.status == .results {
                 ReadinessCard(hasUpdates: scan.updateCount.badgeCount > 0)

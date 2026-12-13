@@ -2,7 +2,7 @@
 
 **Designed and maintained by [Dominik Sienkiewicz](https://www.linkedin.com/in/dominik-sienkiewicz/), built with AI coding agents:** I set the architecture, write the specifications, define the quality gates enforced in CI and review every change.
 
-Native macOS app that keeps every application on your Mac up to date — Homebrew casks, Mac App Store, JetBrains IDEs, GitHub Releases, and Sparkle apps — from a single window. Daily use never needs a terminal; installing Homebrew itself, and turning Touch ID for `sudo` on or off without the optional Wega helper, are the two things that do.
+Native macOS app that keeps every application on your Mac up to date — Homebrew casks, Mac App Store, JetBrains IDEs, GitHub Releases, and Sparkle apps — from a single window. Daily use never needs a terminal; on Apple Silicon, Homebrew itself can be installed from inside Wega via its signed `.pkg` installer (Terminal remains a fallback on Intel or on demand), leaving Touch ID for `sudo` without the optional Wega helper as the one setup step that uses Terminal.
 
 The Updates screen puts a band above the list — how many updates there are, what is queued, how many of
 those an undo covers, and the one button that starts them. The rows stay readable during

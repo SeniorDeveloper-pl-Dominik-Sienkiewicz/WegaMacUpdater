@@ -166,6 +166,7 @@ Every pull request to `main` runs the jobs defined in the **reusable workflow** 
 | **Package** | `scripts/build-pkg.sh` builds a universal `.pkg`, then `scripts/verify-bundle.sh` gates bundle layout, helper signature and required resources (notarization/stapling on signed release builds) |
 | **Catalog signature** | verifies the catalog's Ed25519 signature, in whichever shape it ships — see below |
 | **SonarCloud** | static analysis + coverage gate (skipped until `SONAR_TOKEN` is set); defined in `ci.yml` |
+| **Weakened tests** | a warning, never a failure, about tests the pull request removes, changes or disables; defined in `test-weakening.yml` |
 
 ## The catalog signature gate
 

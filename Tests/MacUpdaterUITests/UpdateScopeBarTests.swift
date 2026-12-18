@@ -31,12 +31,12 @@ struct UpdateScopeBarTests {
     }
 
     @Test func eachScopeCountsItsOwnRows() {
-        let counts = UpdateScopeCounts(apps: 7, cli: 5, security: 2)
+        let counts = UpdateScopeCounts(apps: 7, cli: 5, security: 2, attention: 4)
         let options = UpdateScopeOption.options(counts: counts)
 
-        #expect(options.map(\.filter) == [.all, .apps, .cli, .security])
-        #expect(options.map(\.count) == [12, 7, 5, 2])
-        #expect(options.map(\.title) == [tr("Wszystkie"), tr("Aplikacje"), tr("Narzędzia CLI"), tr("Poprawki bezp.")])
+        #expect(options.map(\.filter) == [.all, .apps, .cli, .security, .attention])
+        #expect(options.map(\.count) == [12, 7, 5, 2, 4])
+        #expect(options.map(\.title) == [tr("Wszystkie"), tr("Aplikacje"), tr("Narzędzia CLI"), tr("Poprawki bezp."), tr("Wymaga uwagi")])
     }
 
     @Test func theFilterRowsLeaveTheSidebarForTheScopeBar() throws {

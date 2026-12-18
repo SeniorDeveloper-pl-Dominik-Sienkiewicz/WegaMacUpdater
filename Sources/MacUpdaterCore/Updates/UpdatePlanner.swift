@@ -230,9 +230,8 @@ public enum UpdatePlanner {
             return items.filter { $0.kind.category == .apps }
         case .cli:
             return items.filter { $0.kind.category == .cli }
-        case .security:
-            // The security view currently contains only manually-checked apps, which
-            // have per-row install actions and do not participate in the batch plan.
+        case .security, .attention:
+            // These scopes contain manually checked apps and individually approved replacements.
             return []
         }
     }

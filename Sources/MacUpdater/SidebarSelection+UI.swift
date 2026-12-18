@@ -40,6 +40,7 @@ extension SidebarSelection {
         case .updates(.apps):     return "square.grid.2x2"
         case .updates(.cli):      return "terminal"
         case .updates(.security): return "shield.lefthalf.filled"
+        case .updates(.attention): return "exclamationmark.triangle"
         case .migration:          return "arrow.right.doc.on.clipboard"
         case .inventory:          return "tablecells"
         case .rollback:           return "arrow.uturn.backward.circle"

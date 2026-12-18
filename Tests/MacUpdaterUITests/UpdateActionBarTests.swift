@@ -104,42 +104,38 @@ struct UpdateActionBarTests {
         case unexpected([String])
     }
 
-    @Test func theUpdateButtonLivesInTheBand() throws {
+    @Test func theUpdateButtonLivesInThePersistentQueue() throws {
         let view = try source("Sources/MacUpdater/UpdateView.swift")
-        let band = try slice(view, from: "private var resultsBand: some View", to: "private var screenBody: some View")
-
+        let band = try slice(view, from: "private var resultsBand: some View", to: "private var resultsQueue: some View")
+        let queue = try slice(view, from: "private var resultsQueue: some View", to: "private var bandPresentation:")
         let screen = try slice(view, from: "private var resultsView: some View", to: "private var listHeader: some View")
         let listHeader = try slice(view, from: "private var listHeader: some View", to: "private var resultsBand: some View")
-        for (name, part) in [("resultsView", screen), ("listHeader", listHeader)] {
-            #expect(!part.contains("requestUpdate"), "only the band starts an update, not \(name)")
+        for (name, part) in [("resultsView", screen), ("resultsBand", band), ("listHeader", listHeader)] {
+            #expect(!part.contains("requestUpdate"), "only the queue starts an update, not \(name)")
         }
-        #expect(band.contains("UpdateBandButton("))
-        #expect(band.contains("action: requestUpdate"))
-        #expect(!(try source("Sources/MacUpdater/UpdateBand.swift")).contains("SelectionCheckbox("),
-                "the band carries the update, not the selection")
-        #expect(band.contains(".disabled(!allowsUpdateRun)"))
-        #expect(band.contains(".help(updateButtonHelp)"))
-        let bandBody = try slice(view, from: "private var resultsBand: some View", to: "private var bandPresentation:")
-        #expect(bandBody.contains("let presentation = bandPresentation"))
-        #expect(bandBody.components(separatedBy: "bandPresentation").count == 2, "the band reads one presentation")
-        #expect(!view.contains("private var actionBar"), "the bar under the list is gone")
-        #expect(!view.contains(".safeAreaInset(edge: .bottom, spacing: 0) { actionBar }"))
-        let header = try slice(view, from: "private var listHeader: some View", to: "private var resultsBand: some View")
-        #expect(header.contains("SelectionCheckbox("), "the list header carries the list-wide queue circle")
-        #expect(header.contains("QueueColumnPlaceholder()"),
-                "with nothing to select the header keeps the column so the scope bar stays put")
+        #expect(queue.contains("UpdateResultsQueue("))
+        #expect(queue.contains("onRun: requestUpdate"))
+        #expect(queue.contains("allowsRun: allowsUpdateRun && displayedReport == nil"))
+        #expect(queue.contains("help: updateButtonHelp"))
+        let queueView = try source("Sources/MacUpdater/UpdateResultsQueue.swift")
+        #expect(queueView.contains(".disabled(!allowsRun)"))
+        #expect(queueView.contains(".buttonStyle(WegaPrimaryButtonStyle())"))
+        #expect(queueView.contains(".help(help)"))
+        #expect(!queueView.contains("SelectionCheckbox("))
+        #expect(listHeader.contains("SelectionCheckbox("), "the list header carries the list-wide queue circle")
+        #expect(listHeader.contains("QueueColumnPlaceholder()"), "the header keeps the selection column")
     }
 
-    @Test func thePlanOpensFromTheBandAsASheet() throws {
+    @Test func thePlanOpensFromTheQueueAsASheet() throws {
         let view = try source("Sources/MacUpdater/UpdateView.swift")
-        let band = try slice(view, from: "private var resultsBand: some View", to: "private var screenBody: some View")
-
-        #expect(band.contains("scan.showPlanPreview = true"))
+        let queue = try slice(view, from: "private var resultsQueue: some View", to: "private var bandPresentation:")
+        #expect(queue.contains("scan.showPlanPreview = true"))
         #expect(view.contains(".sheet(isPresented: $scan.showPlanPreview)"))
-        #expect(!view.contains("WegaDisclosure(isExpanded: $scan.showPlanPreview)"),
-                "the plan no longer pushes the list down from inside the screen")
-        #expect(band.contains("planLinkEnabled: ScanSelectionGate.allowsScreenInteraction(isUpdating: scan.updating)"),
-                "a running update owns the screen, the plan preview included")
+        #expect(!view.contains("WegaDisclosure(isExpanded: $scan.showPlanPreview)"))
+        #expect(queue.contains("allowsPlan: ScanSelectionGate.allowsScreenInteraction(isUpdating: scan.updating)"))
+        #expect(queue.contains("&& !scan.isRefreshing && displayedReport == nil"))
+        let queueView = try source("Sources/MacUpdater/UpdateResultsQueue.swift")
+        #expect(queueView.contains(".disabled(!allowsPlan || !presentation.showsPlanLink)"))
     }
 
     /// During a run the button is disabled because the run owns the screen, not because the

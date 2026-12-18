@@ -153,7 +153,7 @@ struct RowAccessibilityTests {
         let row = try #require(shared.range(of: "struct PackageRow: View")).lowerBound
         let rowEnd = try #require(shared.range(of: "// MARK: - Rollback badge", range: row..<shared.endIndex)).lowerBound
         let packageRow = shared[row..<rowEnd]
-        for (rows, name, indent) in [(packageRow, "PackageRow", "            "), (manualRows, "manual row", "                    ")] {
+        for (rows, name, indent) in [(packageRow, "PackageRow", "            "), (manualRows, "manual row", "                        ")] {
             for key in [".return", ".space"] {
                 #expect(rows.contains(".onKeyPress(\(key)) {\n\(indent)guard isEnabled else { return .ignored }"),
                         "\(name): \(key) is ignored first thing while the list is disabled")
@@ -166,9 +166,9 @@ struct RowAccessibilityTests {
     /// no rule menu at all, by the same signal its Tab stops and keys follow.
     @Test func aDisabledListOffersNoRuleMenu() throws {
         let support = try source("Sources/MacUpdater/UpdateViewSupport.swift")
-        let gated = ".contextMenu {\n                    if isEnabled {\n                        UpdatePolicyMenu("
-        #expect(support.components(separatedBy: ".contextMenu {").count == 3, "UpdateSection and ManualUpdateSection")
-        #expect(support.components(separatedBy: gated).count == 3, "both menus are empty while the list is disabled")
+        let package = try source("Sources/MacUpdater/PackageRow.swift")
+        #expect(package.contains(".contextMenu { if isEnabled { rowActions } }"))
+        #expect(support.contains(".contextMenu {\n                        if isEnabled {\n                            manualMenu("))
     }
 
     @Test func theSidebarSaysWhatTheRedBadgeMeans() {
@@ -218,7 +218,7 @@ struct RowAccessibilityTests {
         let end = try #require(shared.range(of: "// MARK: - Rollback badge")).lowerBound
         let body = shared[row..<end]
         #expect(body.contains("@FocusState private var menuFocused: Bool"))
-        #expect(body.contains(".focusable(isTabStop)\n                .focused($menuFocused)"))
+        #expect(body.contains(".focusable(isTabStop)\n                    .focused($menuFocused)"))
         let space = try #require(body.range(of: ".onKeyPress(.space) {")).upperBound
         #expect(body[space...].prefix(120).contains("guard !menuFocused else { return .ignored }"))
     }

@@ -24,6 +24,16 @@ struct UpdateBandPresentation: Equatable {
     /// each scan.
     var nothingToUpdate: Bool = false
 
+    var hiddenCount: Int = 0
+
+    var resultsHeadline: String {
+        if nothingToUpdate && hiddenCount == 0 { return upToDateHeadline }
+        var parts = [trp("%@ aktualizacji", totalCount)]
+        if urgentCount > 0 { parts.append(trp("%@ z możliwą poprawką bezp.", urgentCount)) }
+        if hiddenCount > 0 { parts.append(trf("Ukryte przez reguły: %@", "\(hiddenCount)")) }
+        return parts.joined(separator: " · ")
+    }
+
     /// The band's headline when nothing needs updating. REL-09 — only a scan that heard from every
     /// source may call an empty list up to date.
     var upToDateHeadline: String {

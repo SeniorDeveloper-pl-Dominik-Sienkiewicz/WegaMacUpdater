@@ -72,7 +72,7 @@ package is handed to you to run yourself (see [The Wega helper](#the-wega-helper
    (**⌘R**) included — always refreshes the catalog first. The queue still waits until the
    scan ends either way.
 2. Press **⌘R** (or the round ↻ **Check now** button) whenever you want another scan. **⌘R**
-   works on every screen. The round button is on **Updates**, beside the band's big circle —
+   works on every screen. The round button is on **Updates**, beside the scan summary —
    when there is nothing to update too. While a scan runs it turns into ■ **Cancel Scan**
    (**⌘.**).
 
@@ -125,19 +125,17 @@ Wega goes and gets them anyway:
   Pick **Group › by source** next to the categories to group by where each app came from
   (**Homebrew apps**, **App Store**, **Manually installed**, …) — the same grouping the
   Inventory window uses.
-- The band above the list counts the updates ("N updates") and sums up your queue, for
-  example **"4 queued · 2 to finish with the developer"**. Apps Wega installs for you and
-  apps whose own updater or store page has to finish the job are counted apart, so the
-  button never promises something Wega can't do; the second half counts the apps you finish
-  with the developer in the category on screen, and shows only while something is queued. Under
-  it the band says how far an undo reaches (**"Undo: 3 of 4"**, or **"Checking undo
-  availability"** while that is still being worked out; an app Wega could not check counts as
-  not covered). Its button reads **Update N**, or **Nothing selected** while the queue is
-  empty.
-- **With nothing to update the band stays** and says **"Everything up to date"**: Wega asleep,
-  the time of the check and the sources, and a check mark where the button stands. If a source
-  did not answer, it says **"I can't tell whether everything is up to date"** instead, with a
-  question mark — an empty list then proves nothing.
+- Click a column heading to sort within groups. Click again to reverse the order. The
+  shield sorts by undo coverage. Narrow windows move the source below the name. Open a row to
+  read the full versions. Collapse a group to keep its selection and see the selected count.
+- **Needs attention** includes possible security fixes, apps that require action outside
+  Wega and installations that need an explicit Homebrew takeover. An app can appear in
+  several filters and still count once in **All**. Switching filters removes selections
+  outside the new scope. Use the category menu when space is tight.
+- **Sources** shows what was checked. Only a complete scan can report everything up to
+  date. If rules hid updates, open the rules to restore them. If a source failed, retry the scan.
+- The queue stays below the list as you scroll. It shows selected updates, separate
+  handoffs and undo coverage. Open the plan to review the selection before updating.
 - **The window opens with a result, not a blank screen.** Wega restores your last scan
   from disk (or from the background menu-bar check, whichever is newer). If a restored
   result is stale it says so — e.g. *"Found 12 Jul, 21:14"* in a warning tint — rather than
@@ -151,7 +149,7 @@ up to date and how that was checked, that Wega does not know where to update it 
 check failed or that Wega has no current result and will check it next scan, or that one of
 your rules hides it, with **Show Rules** to open them. When Inventory has never been read, the
 row says so; searching never starts that read itself. **Show Rules** comes with an answer
-about your rules, **Open Inventory** with the others. An answer from an Inventory read that may
+about your rules, **Open Inventory** with the others. Opening Inventory from a search carries over the query without starting a new read. An answer from an Inventory read that may
 have changed, or that was incomplete, says so. When the
 name matches nothing on this Mac, the row says it can't see the app among the apps here.
 
@@ -404,7 +402,7 @@ Until your first update finishes with everything installed, a card above the lis
 ### Choose what to update
 
 - Tick individual apps, a whole group with its header checkbox, or all visible package-manager
-  updates using the checkbox above the list. Each ticked row joins the queue, which the band above
+  updates using the checkbox above the list. Each ticked row joins the queue, which the bar below
   the list counts (for example **4 queued**).
 - Select eligible apps in **Updates through Homebrew** individually. The confirmation identifies
   the app and its path, and says whether Homebrew will repair it or take over its installation.
@@ -415,7 +413,7 @@ Until your first update finishes with everything installed, a card above the lis
   opens the menu without queueing anything. VoiceOver reads a row as one sentence — the app,
   the versions, the source, whether an automatic undo is possible and whether it is queued —
   and offers **Show details**, **Don't update** and **Skip this version** as actions on it.
-- **Show exactly what I will do**, in the band, previews the exact commands. Then choose
+- **Show exactly what I will do**, below the list, previews the exact commands. Then choose
   **Update** to run them. The button takes only what you queued; with nothing queued it
   reads **Nothing selected**.
 - **Show exactly what I will do** opens the **dry-run panel**:

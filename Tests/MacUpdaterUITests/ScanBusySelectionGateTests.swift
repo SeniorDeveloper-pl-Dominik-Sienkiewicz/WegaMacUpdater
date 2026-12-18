@@ -40,7 +40,9 @@ struct ScanBusySelectionGateTests {
                 "⌘⏎ must not be a way around the button's guard")
         #expect(!shortcut.contains("!scan.updating && !updateTargets.isEmpty"),
                 "⌘⏎ must not re-derive the condition it shares with the button")
-        #expect(view.contains(".disabled(!allowsUpdateRun)"),
+        let queue = try source("Sources/MacUpdater/UpdateResultsQueue.swift")
+        #expect(view.contains("allowsRun: allowsUpdateRun && displayedReport == nil"))
+        #expect(queue.contains(".disabled(!allowsRun)"),
                 "and the button must read the same property, not a second copy of the rule")
     }
 

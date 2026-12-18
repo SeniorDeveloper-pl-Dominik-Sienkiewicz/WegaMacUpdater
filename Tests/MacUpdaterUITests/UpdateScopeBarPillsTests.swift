@@ -5,20 +5,20 @@ import Testing
 import WegaTestSupport
 @testable import WegaMacUpdater
 
-/// The scope bar draws its four scopes as `WegaPill`s; where they do not fit it keeps falling
+/// The scope bar draws its five scopes as `WegaPill`s; where they do not fit it keeps falling
 /// back to the pop-up menu it had before.
 @Suite("Update scope bar pills") @MainActor
 struct UpdateScopeBarPillsTests {
-    private let counts = UpdateScopeCounts(apps: 7, cli: 5, security: 2)
+    private let counts = UpdateScopeCounts(apps: 7, cli: 5, security: 2, attention: 4)
 
     @Test func everyScopeIsReachableAsAPill() {
         var picked = UpdateFilter.all
         let selection = Binding(get: { picked }, set: { picked = $0 })
         let pills = UpdateScopePills(options: UpdateScopeOption.options(counts: counts), selection: selection)
 
-        #expect(pills.pills.map(\.value) == [.all, .apps, .cli, .security])
-        #expect(pills.pills.map(\.count) == [12, 7, 5, 2])
-        #expect(pills.pills.map(\.label) == [tr("Wszystkie"), tr("Aplikacje"), tr("Narzędzia CLI"), tr("Poprawki bezp.")])
+        #expect(pills.pills.map(\.value) == [.all, .apps, .cli, .security, .attention])
+        #expect(pills.pills.map(\.count) == [12, 7, 5, 2, 4])
+        #expect(pills.pills.map(\.label) == [tr("Wszystkie"), tr("Aplikacje"), tr("Narzędzia CLI"), tr("Poprawki bezp."), tr("Wymaga uwagi")])
     }
 
     @Test func selectingAPillChangesTheBoundScope() {

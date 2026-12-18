@@ -67,6 +67,7 @@ struct UrgencyGroups: Equatable {
         case .apps:     return UrgencyGroups(security: security, apps: apps, cli: [], needsYou: rest)
         case .cli:      return UrgencyGroups(security: [], apps: [], cli: cli, needsYou: [])
         case .security: return UrgencyGroups(security: security, apps: [], cli: [], needsYou: [])
+        case .attention: return UrgencyGroups(security: security, apps: [], cli: [], needsYou: rest)
         }
     }
 }

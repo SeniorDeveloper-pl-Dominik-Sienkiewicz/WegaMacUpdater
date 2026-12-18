@@ -124,8 +124,22 @@ struct UpdateBandUpToDateTests {
         let upper = try #require(view.range(of: "private var listHeader: some View")).lowerBound
         let results = view[lower..<upper]
         #expect(results.contains("resultsBand"))
-        #expect(!results.contains("showsBand") && !view.contains("private var resultsHeading"), "no second heading to switch to")
+        #expect(view.contains("if scan.isRefreshing || scan.updating || displayedReport != nil"))
         #expect(view.contains("nothingToUpdate:   !hasUpdates"), "the band hears what the hero below reads")
+        #expect(view.contains("hiddenCount:       scan.rulesHidingResults.count"))
+        #expect(presentation(incomplete: true).resultsHeadline == tr("Nie wiem, czy wszystko aktualne"))
+    }
+
+    @Test func idleResultsUseCompactHeaderAndPersistentQueue() throws {
+        let view = try source("Sources/MacUpdater/UpdateView.swift")
+        let lower = try #require(view.range(of: "private var resultsView: some View")).upperBound
+        let upper = try #require(view.range(of: "private var listHeader: some View")).lowerBound
+        let results = view[lower..<upper]
+        let list = try #require(results.range(of: "screenBody"))
+        let queue = try #require(results.range(of: "resultsQueue"))
+        #expect(list.lowerBound < queue.lowerBound)
+        #expect(view.contains("UpdateResultsHeader("))
+        #expect(view.contains("UpdateResultsQueue("))
     }
 
     private func source(_ relativePath: String, file: String = #filePath) throws -> String {

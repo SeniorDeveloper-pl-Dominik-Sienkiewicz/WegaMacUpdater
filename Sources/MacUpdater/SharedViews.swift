@@ -723,35 +723,3 @@ struct WegaDisclosure<Content: View, Label: View>: View {
         }
     }
 }
-
-// MARK: - Update row columns (UX-14)
-
-/// The name and version columns every row on the Updates screen shares — package rows and
-/// manually updated apps alike — so versions line up down a card instead of each row kind
-/// placing them its own way. Too narrow for one line, the version drops under the name.
-struct UpdateRowColumns<Identity: View, Version: View>: View {
-    private let identity: Identity
-    private let version: Version
-
-    init(@ViewBuilder _ identity: () -> Identity, @ViewBuilder version: () -> Version) {
-        self.identity = identity()
-        self.version = version()
-    }
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) {
-                identity.fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 8)
-                version
-                    .frame(minWidth: WegaLayout.versionColumnWidth, maxWidth: WegaLayout.versionColumnMaxWidth, alignment: .trailing)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                identity
-                version
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}

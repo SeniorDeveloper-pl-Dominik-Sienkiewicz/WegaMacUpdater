@@ -48,7 +48,9 @@ struct SelectionRequiredBeforeUpdateTests {
         // runs of spaces collapsed — the rule is what is pinned here, not the alignment.
         let unspaced = view.split(separator: " ").joined(separator: " ")
 
-        #expect(view.contains(".disabled(!allowsUpdateRun)"),
+        let queue = try source("Sources/MacUpdater/UpdateResultsQueue.swift")
+        #expect(view.contains("allowsRun: allowsUpdateRun && displayedReport == nil"))
+        #expect(queue.contains(".disabled(!allowsRun)"),
                 "the batch-update button must be disabled by the shared gate, not by its own rule")
         #expect(unspaced.contains("hasTargets: !updateTargets.isEmpty"),
                 "an empty selection must be one of the reasons that gate refuses")

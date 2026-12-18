@@ -156,6 +156,12 @@ struct UpdatesSearchTests {
         #expect(cli.map(\.inCurrentScope) == [true, false])
         let security = UpdatesSearch.rows(items: [], visibleKeys: [], caskAppPaths: [:], manual: [manual, manual], filter: .security, isSecurity: { _ in true })
         #expect(security.map(\.inCurrentScope) == [true, true])
+        let attention = UpdatesSearch.rows(items: [formula], visibleKeys: [], manual: [manual], filter: .attention,
+                                           isSecurity: { _ in false }, isAttention: { _ in true })
+        #expect(attention.map(\.inCurrentScope) == [false, true])
+        let ordinary = UpdatesSearch.rows(items: [], visibleKeys: [], manual: [manual], filter: .attention,
+                                          isSecurity: { _ in false }, isAttention: { _ in false })
+        #expect(ordinary.map(\.inCurrentScope) == [false])
     }
 
     /// A query typed during a scan or a run: the answer lies in `screenBody`, above the list. A

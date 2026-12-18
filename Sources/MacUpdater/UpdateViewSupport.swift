@@ -209,9 +209,6 @@ struct UpdateSection: View {
     /// LT-01 — sources Wega cannot roll back say so under their header, instead of
     /// letting the cask shield imply a safety net the other sections do not have.
     var rollbackCaption: String? = nil
-    /// UX-18 — a card grouped by urgency mixes sources, so each row names its source and,
-    /// where the rollback net cannot reach it, says so itself (LT-01 on the row).
-    var showsSource = false
     @Binding var selected: Set<String>
     var inspectedKey: String? = nil
     var onIgnore: ((OutdatedItem) -> Void)?
@@ -219,6 +216,7 @@ struct UpdateSection: View {
     var onSkip:   ((OutdatedItem) -> Void)? = nil
     var onInspect: ((OutdatedItem) -> Void)? = nil
 
+    @Environment(\.updateDisclosure) private var disclosure
     @FocusState private var focusedKey: String?
     @Environment(\.updatesOnScreen) private var onScreen
     /// C2 §4.6 — the running update, when there is one: row statuses and the batches' notes.
@@ -246,6 +244,7 @@ struct UpdateSection: View {
         WegaCard {
             UpdateGroupHeader(title: title, tint: tint, ordinal: ordinal, count: items.count,
                               note: subtitle, runNote: run?.laneNote(for: Set(items.map(\.kind))), caption: rollbackCaption,
+                              selectedCount: items.filter { selected.contains($0.key) }.count,
                               selection: SelectionCheckbox(
                                   state: groupState,
                                   accessibilityLabel: trf("Zaznacz całą grupę: %@", title),
@@ -255,45 +254,43 @@ struct UpdateSection: View {
                                   toggle: { toggleGroup() }
                               ))
 
-            let keys = items.map(\.key)
-            ForEach(items) { item in
-                VStack(spacing: 0) {
-                    PackageRow(
-                        name:           item.kind == .cask
-                            ? CaskDisplayName.name(token: item.name, appPath: iconPaths[item.name])
-                            : item.name,
-                        token:          item.kind == .cask ? item.name : nil,
-                        iconPath:       iconPaths[item.name],
-                        currentVersion: item.from,
-                        latestVersion:  item.to,
-                        isSelected:     selected.contains(item.key),
-                        isInspected:    item.key == inspectedKey,
-                        rollback:       rollbackProtection[item.name],
-                        source:         showsSource ? (item.kind == .cask ? "Homebrew" : item.kind.sourceLabel) : nil,
-                        rollbackUnavailableReason: showsSource ? UpdateView.rollbackCaption(for: item.kind) : nil,
-                        runStatus: run?.rowStatus(for: item),
-                        runIsStopping: run?.isStopping ?? false,
-                        onToggle:       { toggle(item.key) },
-                        onSelect:       { focus(item.key); onInspect?(item) },
-                        onIgnore:       { onIgnore?(item) },
-                        onPin:          { onPin?(item) },
-                        onSkip:         skipAction(for: item),
-                        backgroundUpdateToken: item.kind == .cask ? item.name : nil,
-                        isTabStop:      UpdateRowFocus.isTabStop(item.key, in: keys, focused: tabStop, onScreen: onScreen && isEnabled),
-                        onMove:         { move(from: item.key, in: keys, $0) }
-                    )
-                    .focused($focusedKey, equals: item.key)
-                    // UX-14 — F1's release notes live in the inspector only: unfolding them
-                    // here gave every row a different height and repeated the inspector.
-                }
-                .opacity(run?.isDimmed(item.key) == true ? 0.55 : 1)
-                .contextMenu {
-                    if isEnabled {
-                        UpdatePolicyMenu(onIgnore: { onIgnore?(item) }, onPin: { onPin?(item) }, onSkip: skipAction(for: item))
+            if !disclosure.isCollapsed {
+                let keys = items.map(\.key)
+                ForEach(items) { item in
+                    VStack(spacing: 0) {
+                        PackageRow(
+                            name:           item.kind == .cask
+                                ? CaskDisplayName.name(token: item.name, appPath: iconPaths[item.name])
+                                : item.name,
+                            token:          item.kind == .cask ? item.name : nil,
+                            iconPath:       iconPaths[item.name],
+                            currentVersion: item.from,
+                            latestVersion:  item.to,
+                            isSelected:     selected.contains(item.key),
+                            isInspected:    item.key == inspectedKey,
+                            rollback:       rollbackProtection[item.name],
+                            source:         item.kind == .cask ? "Homebrew" : item.kind.sourceLabel,
+                            rollbackUnavailableReason: UpdateView.rollbackCaption(for: item.kind),
+                            runStatus: run?.rowStatus(for: item),
+                            runIsStopping: run?.isStopping ?? false,
+                            onToggle:       { toggle(item.key) },
+                            onSelect:       { focus(item.key); onInspect?(item) },
+                            onIgnore:       { onIgnore?(item) },
+                            onPin:          { onPin?(item) },
+                            onSkip:         skipAction(for: item),
+                            backgroundUpdateToken: item.kind == .cask ? item.name : nil,
+                            isTabStop:      UpdateRowFocus.isTabStop(item.key, in: keys, focused: tabStop, onScreen: onScreen && isEnabled),
+                            onMove:         { move(from: item.key, in: keys, $0) }
+                        )
+                        .focused($focusedKey, equals: item.key)
+                        // UX-14 — F1's release notes live in the inspector only: unfolding them
+                        // here gave every row a different height and repeated the inspector.
                     }
-                }
-                .overlay(alignment: .bottom) {
-                    if item.id != items.last?.id { Divider().opacity(0.4).padding(.leading, 54) }
+                    .id(item.key)
+                    .opacity(run?.isDimmed(item.key) == true ? 0.55 : 1)
+                    .overlay(alignment: .bottom) {
+                        if item.id != items.last?.id { Divider().opacity(0.4).padding(.leading, 54) }
+                    }
                 }
             }
         }
@@ -421,6 +418,8 @@ struct ManualUpdateSection: View {
     var onSkip:    ((ManualOutdatedApp) -> Void)? = nil
     var onInspect: ((ManualOutdatedApp) -> Void)? = nil
 
+    @Environment(\.updateDisclosure) private var disclosure
+    @FocusState private var focusedMenuKey: String?
     @FocusState private var focusedKey: String?
     @EnvironmentObject private var scan: ScanStore
     @Environment(\.updatesOnScreen) private var onScreen
@@ -442,124 +441,171 @@ struct ManualUpdateSection: View {
             let keys = items.map(QueuedCaskReplacement.key(for:))
             let queueableKeys = Set(scan.queueableCaskReplacements(for: .all).map(\.key))
             UpdateGroupHeader(title: title, tint: tint, ordinal: ordinal, count: items.count,
-                              note: run != nil && queueableKeys.isDisjoint(with: keys) ? tr("u producenta") : subtitle, caption: caption)
+                              note: run != nil && queueableKeys.isDisjoint(with: keys) ? tr("u producenta") : subtitle, caption: caption,
+                              selectedCount: scan.selected.intersection(keys).count)
 
-            ForEach(items, id: \.path) { item in
-                let key = QueuedCaskReplacement.key(for: item)
-                let isInspected = key == inspectedKey
-                let isQueueable = queueableKeys.contains(key)
-                let isQueued = scan.selected.contains(key)
-                let runStatus = isQueueable ? run?.board.rows[key] : nil
-                VStack(spacing: 0) {
-                // UX-14 — the same columns as a package row: the hand-off mark holds the
-                // queue column, so this icon lines up with every selectable row's, and the
-                // version in the version column rather than under the name. F1's release notes
-                // are in the inspector.
-                HStack(spacing: WegaLayout.checkboxSpacing) {
-                    if isQueueable {
-                        Toggle(isOn: selectionToggleBinding(isOn: isQueued) {
-                            scan.toggleQueuedCaskReplacement(item)
-                        }) {
-                            EmptyView()
-                        }
-                        .toggleStyle(WegaQueueToggleStyle())
-                        .accessibilityLabel(trf("Kolejka: %@", item.name))
-                        .focusable(false)
-                        .disabled(run != nil)
-                    } else {
-                        QueueHandoffMark()
-                    }
-                    AppIcon(path: item.path, size: WegaLayout.updateIconSize)
-                    let isSecurity = item.releaseNotes.map { ReleaseNotesTriage.heuristic($0.plainText).isLikelySecurityFix } ?? false
-                    UpdateRowColumns {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.name).font(.wega(.body, weight: .semibold))
-                            Text((item.path.path as NSString).abbreviatingWithTildeInPath)
-                                .font(.wega(.footnote))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .frame(maxWidth: WegaLayout.rowDetailMaxWidth, alignment: .leading)
-                                .help(item.path.path)
-                            // FEAT-06: doradczy badge z triage notatek wydania (np. GitHub).
-                            if isSecurity {
-                                Label(tr("możliwa poprawka bezpieczeństwa"), systemImage: "shield.lefthalf.filled")
-                                    .font(.wega(.footnote, weight: .medium))
-                                    .foregroundStyle(Color.wegaDanger)
+            if !disclosure.isCollapsed {
+                ForEach(items, id: \.path) { item in
+                    let key = QueuedCaskReplacement.key(for: item)
+                    let isInspected = key == inspectedKey
+                    let isQueueable = queueableKeys.contains(key)
+                    let isQueued = scan.selected.contains(key)
+                    let runStatus = isQueueable ? run?.board.rows[key] : nil
+                    VStack(spacing: 0) {
+                        let isSecurity = item.releaseNotes.map { ReleaseNotesTriage.heuristic($0.plainText).isLikelySecurityFix } ?? false
+                        UpdateTableColumns(spansVersions: runStatus != nil) {
+                            if isQueueable {
+                                Toggle(isOn: selectionToggleBinding(isOn: isQueued) {
+                                    scan.toggleQueuedCaskReplacement(item)
+                                }) { EmptyView() }
+                                .toggleStyle(WegaQueueToggleStyle())
+                                .accessibilityLabel(trf("Kolejka: %@", item.name))
+                                .focusable(false)
+                                .disabled(run != nil)
+                            } else {
+                                QueueHandoffMark()
                             }
+                        } identity: {
+                            HStack(spacing: 6) {
+                                AppIcon(path: item.path, size: WegaLayout.updateIconSize)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(item.name).font(.wega(.body, weight: .semibold))
+                                        .lineLimit(2)
+                                        .help(item.name)
+                                    Text((item.path.path as NSString).abbreviatingWithTildeInPath)
+                                        .font(.wega(.footnote))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                        .help(item.path.path)
+                                    if isSecurity {
+                                        Label(tr("możliwa poprawka bezpieczeństwa"), systemImage: "shield.lefthalf.filled")
+                                            .font(.wega(.footnote, weight: .medium))
+                                            .foregroundStyle(Color.wegaDanger)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        } installed: {
+                            UpdateTableVersion(version: item.installedVersion)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .opacity(runStatus == nil ? 1 : 0)
+                                .overlay(alignment: .leading) {
+                                    if let runStatus {
+                                        UpdateRunStatusChip(status: runStatus, isStopping: run?.isStopping == true)
+                                            .accessibilityLabel(runStatus.title(isStopping: run?.isStopping == true))
+                                    }
+                                }
+                        } available: {
+                            UpdateTableVersion(version: item.availableVersion, previous: item.installedVersion,
+                                emphasis: versionEmphasis(changeKind: versionChangeKind(from: item.installedVersion ?? "", to: item.availableVersion ?? ""),
+                                                          isSecurityFix: isSecurity, requiresForce: false))
+                                .opacity(runStatus == nil ? 1 : 0)
+                        } source: {
+                            Text(item.source.badgeLabel)
+                                .font(.wega(.caption))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                                .help(item.source.badgeLabel)
+                        } rollback: {
+                            if isQueueable {
+                                Image(systemName: "shield.lefthalf.filled")
+                                    .foregroundStyle(Color.wegaSuccess)
+                                    .accessibilityLabel(tr("Chronione automatycznym cofnięciem"))
+                            } else {
+                                Text("—").foregroundStyle(.secondary)
+                            }
+                        } menu: {
+                            Menu {
+                                manualMenu(item, isQueueable: isQueueable, isQueued: isQueued)
+                            } label: {
+                                Image(systemName: "ellipsis").foregroundStyle(.secondary)
+                            }
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .focused($focusedMenuKey, equals: key)
+                            .frame(width: 28, height: 28)
+                            .accessibilityLabel(trf("Więcej działań dla %@", item.name))
                         }
-                    } version: {
-                        if let runStatus {
-                            UpdateRunStatusChip(status: runStatus, isStopping: run?.isStopping == true)
-                                .accessibilityHidden(true)
-                        } else {
-                            VersionArrow(
-                                from: item.installedVersion ?? "—",
-                                to: item.availableVersion ?? "—",
-                                emphasis: versionEmphasis(
-                                    changeKind: versionChangeKind(from: item.installedVersion ?? "", to: item.availableVersion ?? ""),
-                                    isSecurityFix: isSecurity, requiresForce: false
-                                )
-                            )
+                        if isQueueable, item.caskPolicyToken == nil {
+                            Label(tr("Wymaga przekazania do Homebrew"), systemImage: "arrow.right.doc.on.clipboard")
+                                .font(.wega(.caption)).foregroundStyle(Color.wegaToffee)
+                        }
+                        ManualUpdateActionView(item: item, busyToken: busyToken, onInstall: onInstall,
+                                               isQueueableInList: isQueueable)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .padding(.horizontal, WegaLayout.cardPadding)
+                    .padding(.vertical, WegaLayout.updateRowPadding)
+                    .queueRowSelection(isInspected)
+                    .id(key)
+                    .opacity(run?.isDimmed(key) == true ? 0.55 : 1)
+                    .contentShape(Rectangle())
+                    .gesture(TapGesture().onEnded { focus(key); onInspect?(item) })
+                    .focusable(onInspect != nil && UpdateRowFocus.isTabStop(key, in: keys, focused: tabStop, onScreen: onScreen && isEnabled))
+                    .focused($focusedKey, equals: key)
+                    .onKeyPress(.return) {
+                        guard isEnabled else { return .ignored }
+                        guard focusedMenuKey == nil else { return .ignored }
+                        return ManualUpdateRowKeyboardBehavior.handle(
+                            .returnKey,
+                            item: item,
+                            onInspect: onInspect
+                        ) ? .handled : .ignored
+                    }
+                    .onKeyPress(.space) {
+                        guard isEnabled else { return .ignored }
+                        guard focusedMenuKey == nil else { return .ignored }
+                        if isQueueable, run == nil {
+                            scan.toggleQueuedCaskReplacement(item)
+                            return .handled
+                        }
+                        return ManualUpdateRowKeyboardBehavior.handle(
+                            .spaceKey,
+                            item: item,
+                            onInspect: onInspect
+                        ) ? .handled : .ignored
+                    }
+                    .onKeyPress(.upArrow) { move(from: key, in: keys, .up) ? .handled : .ignored }
+                    .onKeyPress(.downArrow) { move(from: key, in: keys, .down) ? .handled : .ignored }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(item.name)
+                    .accessibilityValue(
+                        "\(item.installedVersion ?? "—") → \(item.availableVersion ?? "—")"
+                    )
+                    .accessibilityHint(isQueueable
+                        ? tr("Naciśnij Return, aby pokazać szczegóły, lub spację, aby zmienić kolejkę.")
+                        : tr("Naciśnij Return lub spację, aby pokazać szczegóły."))
+                    .accessibilityAction(named: tr("Pokaż szczegóły")) {
+                        onInspect?(item)
+                    }
+                    .contextMenu {
+                        if isEnabled {
+                            manualMenu(item, isQueueable: isQueueable, isQueued: isQueued)
                         }
                     }
-                    ManualUpdateActionView(item: item, busyToken: busyToken, onInstall: onInstall,
-                                           isQueueableInList: isQueueable)
-                }
-                .padding(.horizontal, WegaLayout.cardPadding)
-                .padding(.vertical, WegaLayout.updateRowPadding)
-                }
-                .queueRowSelection(isInspected)
-                .opacity(run?.isDimmed(key) == true ? 0.55 : 1)
-                .contentShape(Rectangle())
-                .gesture(TapGesture().onEnded { focus(key); onInspect?(item) })
-                .focusable(onInspect != nil && UpdateRowFocus.isTabStop(key, in: keys, focused: tabStop, onScreen: onScreen && isEnabled))
-                .focused($focusedKey, equals: key)
-                .onKeyPress(.return) {
-                    guard isEnabled else { return .ignored }
-                    return ManualUpdateRowKeyboardBehavior.handle(
-                        .returnKey,
-                        item: item,
-                        onInspect: onInspect
-                    ) ? .handled : .ignored
-                }
-                .onKeyPress(.space) {
-                    guard isEnabled else { return .ignored }
-                    if isQueueable, run == nil {
-                        scan.toggleQueuedCaskReplacement(item)
-                        return .handled
+                    .overlay(alignment: .bottom) {
+                        if item.path != items.last?.path { Divider().opacity(0.4).padding(.leading, 54) }
                     }
-                    return ManualUpdateRowKeyboardBehavior.handle(
-                        .spaceKey,
-                        item: item,
-                        onInspect: onInspect
-                    ) ? .handled : .ignored
-                }
-                .onKeyPress(.upArrow) { move(from: key, in: keys, .up) ? .handled : .ignored }
-                .onKeyPress(.downArrow) { move(from: key, in: keys, .down) ? .handled : .ignored }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(item.name)
-                .accessibilityValue(
-                    "\(item.installedVersion ?? "—") → \(item.availableVersion ?? "—")"
-                )
-                .accessibilityHint(isQueueable
-                    ? tr("Naciśnij Return, aby pokazać szczegóły, lub spację, aby zmienić kolejkę.")
-                    : tr("Naciśnij Return lub spację, aby pokazać szczegóły."))
-                .accessibilityAction(named: tr("Pokaż szczegóły")) {
-                    onInspect?(item)
-                }
-                .contextMenu {
-                    if isEnabled {
-                        UpdatePolicyMenu(onIgnore: { onIgnore?(item) }, onPin: { onPin?(item) }, onSkip: skipAction(for: item))
-                    }
-                }
-                .overlay(alignment: .bottom) {
-                    if item.path != items.last?.path { Divider().opacity(0.4).padding(.leading, 54) }
                 }
             }
         }
         .focusSection()
         .onChange(of: focusedKey) { _, key in if let key { focus(key) } }
+    }
+
+    @ViewBuilder
+    private func manualMenu(_ item: ManualOutdatedApp, isQueueable: Bool, isQueued: Bool) -> some View {
+        if let onInspect {
+            Button { onInspect(item) } label: { Label(tr("Pokaż szczegóły"), systemImage: "info.circle") }
+        }
+        if isQueueable, run == nil {
+            Button { scan.toggleQueuedCaskReplacement(item) } label: {
+                Label(tr(isQueued ? "Usuń z kolejki" : "Dodaj do kolejki"),
+                      systemImage: isQueued ? "minus.circle" : "plus.circle")
+            }
+        }
+        UpdatePolicyMenu(onIgnore: { onIgnore?(item) }, onPin: { onPin?(item) }, onSkip: skipAction(for: item))
     }
 
     private func move(from key: String, in keys: [String], _ direction: RowMoveDirection) -> Bool {
@@ -597,7 +643,9 @@ struct ManualUpdateActionView: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
             HStack(spacing: 8) {
-                WegaBadge(label: item.source.badgeLabel, color: item.source.provenance.badgeColor, role: .source)
+                if isQueueableInList == nil {
+                    WegaBadge(label: item.source.badgeLabel, color: item.source.provenance.badgeColor, role: .source)
+                }
                 // REL-07: the Brew action retries a prior auto-rollback with a force-reinstall.
                 if item.rolledBack {
                     WegaBadge(label: tr("cofnięto — ponów próbę"), variant: .danger)

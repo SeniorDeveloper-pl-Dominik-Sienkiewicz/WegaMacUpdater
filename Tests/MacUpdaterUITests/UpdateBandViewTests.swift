@@ -121,7 +121,10 @@ final class UpdateBandViewTests: XCTestCase {
         XCTAssertEqual(UpdateBandLayout.narrow.buttonDiameter, WegaLayout.bandButtonNarrowSize)
         XCTAssertEqual(WegaLayout.bandButtonNarrowSize, 80)
         let view = try source("Sources/MacUpdater/UpdateView.swift")
-        XCTAssertTrue(view.contains("diameter: layout.buttonDiameter"))
+        XCTAssertTrue(view.contains("UpdateResultsQueue("))
+        XCTAssertFalse(view.contains("diameter: layout.buttonDiameter"))
+        let queue = try source("Sources/MacUpdater/UpdateResultsQueue.swift")
+        XCTAssertTrue(queue.contains("Button(presentation.buttonAccessibilityLabel, action: onRun)"))
     }
 
     /// A 980 pt window with the inspector open leaves the band about 368 pt; the narrow layout

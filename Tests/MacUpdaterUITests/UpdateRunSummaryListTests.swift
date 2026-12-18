@@ -349,7 +349,8 @@ struct UpdateRunSummaryListTests {
         let view = try source("Sources/MacUpdater/UpdateView.swift")
         #expect(view.contains("""
                 private var scopeHasUpdates: Bool {
-                    Self.filterHasContent(updateFilter, items: allItems, manual: visibleManual, isSecurity: scan.isSecurityApp)
+                    if updateFilter == .attention { return scan.scopeCounts.attention > 0 }
+                    return Self.filterHasContent(updateFilter, items: allItems, manual: visibleManual, isSecurity: scan.isSecurityApp)
                 }
 
                 private var showsRows: Bool { scopeHasUpdates || !scan.restartCandidates.isEmpty }
@@ -371,7 +372,7 @@ struct UpdateRunSummaryListTests {
         #expect(group.contains("ForEach(scan.unresolvedServiceItems) { item in\n            UnresolvedServiceUpdateRow(item: item) { scan.inspectedKey = item.key }"))
         #expect(group.contains("title: tr(\"Do dokończenia u producenta\"), tint: .wegaToffee,"))
         let groupings = try source("Sources/MacUpdater/UpdateView+ListGroupings.swift")
-        let urgency = try slice(groupings, from: "items: groups.needsYou, busyToken: scan.manualBusy,", to: "if updateFilter == .all || updateFilter == .apps {")
+        let urgency = try slice(groupings, from: "items: groups.needsYou, busyToken: scan.manualBusy,", to: "if updateFilter == .all || updateFilter == .apps || updateFilter == .attention {")
         for closure in ["onInstall: { token in Task { await scan.installManual(token: token) } },",
                         "inspectedKey: scan.inspectedKey, onIgnore: scan.ignoreManual,",
                         "onSkip: scan.skipManual,", "onInspect: { scan.inspectedKey = \"m:\" + $0.path.path }"] {
@@ -413,7 +414,7 @@ struct UpdateRunSummaryListTests {
         let header = try slice(view, from: "private var listHeader: some View", to: "private var resultsBand: some View")
         #expect(!header.contains("runReport"), "listHeader's own body is not wrapped")
         #expect(header.contains("SelectionCheckbox("))
-        #expect(header.contains("toggle: { scan.toggleAll(filter: updateFilter) }"))
+        #expect(header.contains("toggle: { scan.toggleAll(filter: updateFilter, expanded: Set(expandedBatch.map(\\.key))) }"))
         let list = try source(Self.summaryFile)
         let summaryHeader = try slice(list, from: "struct UpdateRunSummaryHeader: View", to: "struct UpdateRunSummaryList<HandOffs: View>")
         #expect(!summaryHeader.contains("SelectionCheckbox("))

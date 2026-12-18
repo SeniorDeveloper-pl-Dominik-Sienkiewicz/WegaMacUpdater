@@ -14,6 +14,7 @@ struct WegaPill<Value: Hashable>: View {
     var count: Int?
     let value: Value
     @Binding var selection: Value
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var isActive: Bool { selection == value }
 
@@ -34,6 +35,7 @@ struct WegaPill<Value: Hashable>: View {
             .background { surface(shape) }
             .padding(.bottom, WegaLayout.pillLedge)
             .contentShape(shape)
+            .wegaControlFocus(shape)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(WegaPillAccessibility.traits(isActive: isActive))
@@ -49,7 +51,12 @@ struct WegaPill<Value: Hashable>: View {
                 }
         } else {
             shape.fill(Color.wegaCardSurface)
-                .overlay { shape.strokeBorder(Color.wegaHairline, lineWidth: 1) }
+                .overlay {
+                    shape.strokeBorder(
+                        contrast == .increased ? Color.primary : Color.wegaHairline,
+                        lineWidth: contrast == .increased ? 2 : 1
+                    )
+                }
         }
     }
 }

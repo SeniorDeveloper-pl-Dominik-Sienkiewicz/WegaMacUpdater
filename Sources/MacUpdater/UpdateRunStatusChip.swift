@@ -43,7 +43,7 @@ struct UpdateRunStatusChip: View {
 
     private var tint: Color {
         switch status {
-        case .installing: return Color.wegaHoney
+        case .installing: return Color.wegaInfo
         case .failed:     return Color.wegaDanger
         default:          return .secondary
         }

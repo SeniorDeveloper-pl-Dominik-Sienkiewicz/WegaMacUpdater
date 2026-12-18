@@ -22,6 +22,7 @@ extension Translations {
         "Cofnięto: %@": "Rolled back: %@",
         "Bez potwierdzenia: %@": "Not confirmed: %@",
         "Nie zaczęłam: %@": "Not started: %@",
+        "U producenta": "With the developer",
         "U producenta: %@": "With the developer: %@",
         "Pokaż podsumowanie": "Show summary",
         "Zamknij podsumowanie": "Close summary",

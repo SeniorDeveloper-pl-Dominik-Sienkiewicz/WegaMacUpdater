@@ -50,7 +50,6 @@ struct ToolMiniBand: View {
     let state: ToolMiniBandState
     var isCollapsed = false
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var radius: CGFloat {
@@ -64,10 +63,6 @@ struct ToolMiniBand: View {
             .frame(height: isCollapsed ? WegaLayout.miniBandCollapsedHeight : WegaLayout.miniBandHeight)
             .foregroundStyle(Color.wegaBandText)
             .background { WegaBandBackdrop(isScanning: state.isScanning, cornerRadius: radius) }
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.wegaBandBorder, lineWidth: colorScheme == .dark ? 1.5 : 2)
-            }
             .accessibilityElement(children: .contain)
     }
 
@@ -88,7 +83,7 @@ struct ToolMiniBand: View {
         } else {
             HStack(spacing: 14) {
                 head(size: WegaLayout.miniBandHead)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: WegaLayout.compactSpacing) {
                     Text(title)
                         .font(.wega(.title2, weight: .bold))
                         .lineLimit(1)

@@ -46,25 +46,47 @@ struct SidebarList: View {
         )
     }
 
+    @Environment(\.openSettings) private var openSettings
+    @State private var groups = SidebarGroups()
+
     var body: some View {
         List(selection: listSelection) {
-            // UX-16 — one row; the categories are the scope bar above the list. The badge
-            // turns red while a security fix is waiting, which its own row used to say.
-            Section {
+            Section(isExpanded: $groups[expanded: .library]) {
                 row(.updates(.all), badge: appsBadge + cliBadge, isDanger: securityBadge > 0, spins: true)
                     .accessibilityLabel(SidebarBadgeCopy.updatesLabel(count: appsBadge + cliBadge, security: securityBadge))
-            } header: { header(tr("Do aktualizacji")) }
-            Section {
-                row(.migration)
                 row(.inventory)
-            } header: { header(tr("Zainstalowane")) }
-            Section {
+            } header: { header(tr("Biblioteka")) }
+            Section(isExpanded: $groups[expanded: .management]) {
                 row(.rollback, badge: rollbackBadge)
+                row(.migration)
                 row(.uninstall)
                 row(.cleanup)
+            } header: { header(tr("Zarządzanie")) }
+            Section(isExpanded: $groups[expanded: .automation]) {
+                Button {
+                    SettingsRoute.shared.open(.policies, with: openSettings)
+                } label: {
+                    Label {
+                        HStack {
+                            Text(tr("Reguły aktualizacji"))
+                            Spacer(minLength: 4)
+                            Image(systemName: "arrow.up.forward")
+                                .font(.wega(.caption)).accessibilityHidden(true)
+                        }
+                    } icon: {
+                        Image(systemName: "slider.horizontal.3").foregroundStyle(Color.wegaLavender)
+                    }
+                }
+                .buttonStyle(.plain)
+                .help(tr("Otwórz reguły aktualizacji w Ustawieniach"))
+                .accessibilityHint(tr("Otwórz reguły aktualizacji w Ustawieniach"))
+            } header: { header(tr("Automatyzacja")) }
+            Section(isExpanded: $groups[expanded: .diagnostics]) {
                 row(.logs, badge: logsErrorBadge, isDanger: true)
-            } header: { header(tr("Narzędzia")) }
+            } header: { header(tr("Diagnostyka")) }
         }
+        .onChange(of: selection, initial: true) { _, destination in groups.reveal(destination) }
+        .tint(Color.wegaLavender)
         .listStyle(.sidebar)
         // On this SDK the sidebar `List` renders with almost no leading inset, so its rows'
         // icons touch the window's left edge. Keep this padding fixed: making it depend on scan
@@ -84,7 +106,7 @@ struct SidebarList: View {
     /// A section header carrying the same leading inset the rows get from `safeAreaPadding`,
     /// which does not reach sticky headers on this SDK.
     private func header(_ title: String) -> some View {
-        Text(title).padding(.leading, 18)
+        Text(title).font(.wega(.footnote, weight: .semibold)).padding(.leading, 18)
     }
 
     @ViewBuilder
@@ -104,7 +126,7 @@ struct SidebarList: View {
             SidebarRowIcon(
                 systemImage: status.symbolName,
                 activity:    activity,
-                isActive:    selection == item
+                isActive:    selection.sidebarRow == item
             )
         }
         .badge(badge(count: count, isDanger: isDanger, activity: activity))
@@ -148,7 +170,7 @@ private struct SidebarRowIcon: View {
         case .scanning, .updating: return .wegaHoney
         case .success:  return .wegaSuccess
         case .error:    return .wegaDanger
-        case .idle:     return isActive ? .wegaHoney : .secondary
+        case .idle:     return isActive ? .wegaLavender : .secondary
         }
     }
 

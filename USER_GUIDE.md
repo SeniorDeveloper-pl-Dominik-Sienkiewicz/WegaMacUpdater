@@ -592,6 +592,23 @@ permission and a failed undo stay banners too.
 You can reopen the latest summary until you start another check or update. Wega keeps
 unresolved developer signature warnings visible when the details are collapsed.
 
+### Finding your way around
+
+Expand or collapse a group using its disclosure arrow. Jumping to another section
+by keyboard reveals its group. The selected Updates category stays selected when
+you click the Updates row again.
+
+| Group | Destinations |
+| --- | --- |
+| Library | Updates and Inventory |
+| Management | Undo updates, To Homebrew, Uninstall and Cleanup |
+| Automation | Update Rules opens the paused updates card in Settings. Closing Settings returns to the current screen. |
+| Diagnostics | Logs |
+
+On a narrow window, opening the Updates inspector can temporarily hide the sidebar.
+Closing the inspector or widening the window restores a sidebar that Wega hid.
+A sidebar you hid yourself stays hidden. Use the sidebar button to show it again.
+
 ### Keyboard shortcuts
 
 Every shortcut is in the **Updates** menu of the menu bar, and **Help → Wega User Guide**
@@ -606,7 +623,13 @@ opens this guide.
 | **⌥⌘I** | **Show Inspector** — opens or closes the details panel. |
 | **⌘F** | **Find on This Screen** — focuses the search field on **Updates** (**Find an app**), **Logs**, **Uninstall**, **Inventory** and **Cleanup** (tools and paths); disabled on the other screens, which have none. |
 | **⇧⌘F** | **Find in inventory** — goes to **Inventory** and focuses its search field, from any screen. |
-| **⌘1** to **⌘7** | Go to a section of the sidebar. |
+| **⌘1** | Updates (all categories). |
+| **⌘2** | To Homebrew. |
+| **⌘3** | Inventory. |
+| **⌘4** | Undo updates. |
+| **⌘5** | Uninstall. |
+| **⌘6** | Cleanup. |
+| **⌘7** | Logs. |
 
 ### When something fails
 

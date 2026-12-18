@@ -173,26 +173,26 @@ enum WegaPalette {
 
     /// C2 band gradient, first stop: dark in both appearances.
     static let bandStart = WegaAdaptiveColor(
-        light: 0x2D1A4C, dark: 0x32205A,
-        lightIncreasedContrast: 0x2D1A4C, darkIncreasedContrast: 0x32205A
+        light: 0x33363B, dark: 0x292C31,
+        lightIncreasedContrast: 0x25282C, darkIncreasedContrast: 0x23262A
     )
 
     /// C2 band gradient, middle stop.
     static let bandMid = WegaAdaptiveColor(
-        light: 0x3D2366, dark: 0x44287A,
-        lightIncreasedContrast: 0x3D2366, darkIncreasedContrast: 0x44287A
+        light: 0x3C4046, dark: 0x32363B,
+        lightIncreasedContrast: 0x2D3034, darkIncreasedContrast: 0x2B2F33
     )
 
     /// C2 band gradient, last stop.
     static let bandEnd = WegaAdaptiveColor(
-        light: 0x2A1646, dark: 0x2C1950,
-        lightIncreasedContrast: 0x2A1646, darkIncreasedContrast: 0x2C1950
+        light: 0x303338, dark: 0x272A2F,
+        lightIncreasedContrast: 0x23262A, darkIncreasedContrast: 0x202327
     )
 
-    /// C2 band border: ink in light, soft lavender in dark.
+    /// Neutral header border, independent of the lavender selection role.
     static let bandBorder = WegaAdaptiveColor(
-        light: 0x241A33, dark: 0x8A7BC0,
-        lightIncreasedContrast: 0x241A33, darkIncreasedContrast: 0xB8A9E6
+        light: 0x454B55, dark: 0x939AA4,
+        lightIncreasedContrast: 0x25282C, darkIncreasedContrast: 0xD4D8DD
     )
 
     /// C2 band primary text: drawn on the band's gradient, never on the window.
@@ -203,8 +203,8 @@ enum WegaPalette {
 
     /// C2 band secondary text.
     static let bandSecondaryText = WegaAdaptiveColor(
-        light: 0xD8CCEC, dark: 0xD8CCEC,
-        lightIncreasedContrast: 0xEDE6F7, darkIncreasedContrast: 0xEDE6F7
+        light: 0xD7DBE0, dark: 0xD7DBE0,
+        lightIncreasedContrast: 0xEDF0F3, darkIncreasedContrast: 0xEDF0F3
     )
 
     /// C2 band accent text: the stale date and the plan link.
@@ -275,6 +275,7 @@ extension Color {
     /// The hairline that used to be written as `Color.white.opacity(0.06)` — invisible on a
     /// light desktop, because it assumed the window behind it was dark.
     static let wegaHairline = Color(nsColor: .separatorColor)
+    static let wegaFocusRing = Color(nsColor: .keyboardFocusIndicatorColor)
     /// The surface of a content card: a full card on the window, with a `wegaHairline` edge
     /// and no shadow.
     ///
@@ -407,6 +408,10 @@ struct WegaState: Equatable {
 
 // MARK: - Layout constants
 enum WegaLayout {
+    static let compactSpacing: CGFloat   = 4
+    static let controlSpacing: CGFloat   = 8
+    static let badgeHorizontalPadding: CGFloat = 8
+    static let badgeVerticalPadding: CGFloat = 3
     static let cardRadius: CGFloat       = 12
     static let rowRadius: CGFloat        = 8
     /// Horizontal padding inside a `WegaCard` — the inset every card header and package

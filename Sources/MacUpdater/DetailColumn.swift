@@ -82,7 +82,11 @@ struct DetailColumn: View {
                     onInstall: { token in Task { await scan.installManual(token: token) } },
                     caskDownloads: scan.caskDownloads
                 )
-                .inspectorColumnWidth(min: 280, ideal: 340, max: 460)
+                .inspectorColumnWidth(
+                    min: WindowColumnLayout.inspectorMinWidth,
+                    ideal: WindowColumnLayout.inspectorIdealWidth,
+                    max: WindowColumnLayout.inspectorMaxWidth
+                )
                 .onPreferenceChange(WegaAttentionKey.self) { inspectorDialogOpen = $0 }
                 .onDisappear { inspectorDialogOpen = false }
             }

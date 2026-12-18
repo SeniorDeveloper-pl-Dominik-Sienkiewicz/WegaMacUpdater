@@ -18,6 +18,11 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 - **Terminal-free Homebrew installation.** On Apple Silicon, the *"install Homebrew"* card now guides you through installing Apple's Command Line Tools (when missing) and downloads, verifies (Gatekeeper + Homebrew Developer ID Team ID), and opens Homebrew's official `.pkg` installer in macOS Installer, automatically detecting Homebrew and starting a scan when finished. The Terminal command remains available under **Wolisz Terminal?** / **Prefer Terminal?** and as the primary option on Intel.
 
+### Changed
+
+- Grouped the sidebar into four collapsible sections with a shortcut to update rules. Existing keyboard shortcuts keep their numbers. The inspector temporarily hides the sidebar in narrow windows and restores it when space permits.
+- Simplified the update and tool headers, strengthened keyboard focus and high-contrast controls, and reduced decorative effects when transparency is limited.
+
 ## [0.10.4] — 2026-12-11
 
 ### Added

@@ -18,6 +18,7 @@ struct SectionHeader: View {
     var body: some View {
         Text(title)
             .font(.wega(.headline))
+            .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -95,6 +96,7 @@ struct WegaBadge: View {
     var variant: WegaBadgeVariant = .brew
     var role: WegaBadgeRole = .status
     private var explicitColor: Color?
+    @Environment(\.colorSchemeContrast) private var contrast
 
     init(label: String, variant: WegaBadgeVariant = .brew, role: WegaBadgeRole = .status) {
         self.label = label
@@ -120,10 +122,14 @@ struct WegaBadge: View {
         Text(label)
             .font(.wega(.subheadline, weight: .medium))
             .foregroundStyle(role == .source ? Color.secondary : fg)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(role == .source ? Color.primary.opacity(0.04) : bg,
-                        in: Capsule())
+            .padding(.horizontal, WegaLayout.badgeHorizontalPadding)
+            .padding(.vertical, WegaLayout.badgeVerticalPadding)
+            .background(role == .source ? Color.wegaRecessedSurface : bg, in: Capsule())
+            .overlay {
+                if contrast == .increased {
+                    Capsule().strokeBorder(role == .source ? Color.secondary : fg, lineWidth: 1)
+                }
+            }
     }
 }
 
@@ -275,17 +281,18 @@ struct WegaCardHeader<Trailing: View>: View {
     }
 
     private var headerRow: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: WegaLayout.controlSpacing) {
             Text(title)
                 .font(.wega(.headline))
                 .foregroundStyle(titleTinted ? tint : AnyShapeStyle(.primary))
+                .accessibilityAddTraits(.isHeader)
             if let count {
                 Text("\(count)")
                     .font(.wega(.callout, monospaced: true))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
             if let note {
-                Text(note).font(.wega(.subheadline)).foregroundStyle(.tertiary)
+                Text(note).font(.wega(.subheadline)).foregroundStyle(.secondary)
             }
             Spacer()
             trailing
@@ -444,12 +451,13 @@ struct EmptyHero: View {
     var playful: Bool    = false
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 12) {
             WegaHead(pose: pose, size: compact ? 88 : 104)
                 .accessibilityHidden(true)
             VStack(spacing: 6) {
                 Text(title)
                     .font(.wega(.title, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
                     .multilineTextAlignment(.center)
                 Text(message)
                     .font(.wega(.body))
@@ -459,7 +467,7 @@ struct EmptyHero: View {
             }
             if let action { action }
         }
-        .padding(compact ? 32 : 48)
+        .padding(compact ? 24 : 32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

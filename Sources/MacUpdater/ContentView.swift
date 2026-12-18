@@ -106,8 +106,16 @@ struct ContentView: View {
         _brewInstalled = State(initialValue: BinaryLocator().locateBrew() != nil)
     }
 
+    @State private var columns = WindowColumnLayout()
+    @State private var compactWindow = false
+
+    private var inspectorVisible: Bool { showInspector && selection.tab == .update }
+
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: Binding(
+            get: { columns.visibility },
+            set: { columns.userSelected($0) }
+        )) {
             SidebarList(
                 selection:      $selection,
                 appsBadge:      appsBadge,
@@ -127,7 +135,7 @@ struct ContentView: View {
             // width against the detail column's changing content and shifted it left during a
             // scan, clipping the section headers. A single value pins it so the sidebar looks
             // identical whatever the detail shows.
-            .navigationSplitViewColumnWidth(240)
+            .navigationSplitViewColumnWidth(WindowColumnLayout.sidebarWidth)
         } detail: {
             DetailColumn(
                 selection:         selection,
@@ -187,6 +195,16 @@ struct ContentView: View {
         // Deliberately no `.background(...)`. An opaque window background would leave every
         // glass surface beneath it refracting a solid rectangle, and the material would vanish.
         .frame(minWidth: WegaLayout.windowMinWidth, minHeight: WegaLayout.windowMinHeight)
+        // Measure the whole window so collapsing a column cannot change the measured breakpoint.
+        .onGeometryChange(for: Bool.self) { proxy in
+            proxy.size.width < WindowColumnLayout.threeColumnWidth
+        } action: { compact in
+            compactWindow = compact
+            columns.adapt(compact: compact, inspectorVisible: inspectorVisible)
+        }
+        .onChange(of: inspectorVisible) { _, visible in
+            columns.adapt(compact: compactWindow, inspectorVisible: visible)
+        }
         // UXP-23 — ⌥⌘I, under the toolbar button's own gate.
         .focusedSceneValue(\.toggleInspectorAction, WegaMenuAction(isEnabled: selection.tab == .update, run: { showInspector.toggle() }))
         .onChange(of: selection) { _, new in wegaState = .forTab(new.tab) }

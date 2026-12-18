@@ -4,24 +4,18 @@ import MacUpdaterCore
 
 /// UX-10 — keyboard shortcuts and menu items. The `.commands` wiring itself is a SwiftUI
 /// scene and not unit-testable, so these tests pin the two pieces of logic behind it: the
-/// ⌘1…⌘6 destination mapping, and the ⌘F focus-request bus.
+/// ⌘1…⌘7 destination mapping, and the ⌘F focus-request bus.
 @MainActor
 final class MenuCommandsTests: XCTestCase {
 
-    /// ⌘1…⌘6 must map to the coarse sidebar sections, top to bottom, each exactly once. The
-    /// Updates section opens on its unfiltered list.
-    ///
-    /// The count grew from five when „Cofnij aktualizacje” became a destination of its own;
-    /// what this pins has not changed. The numbers follow the sidebar, so a new section is
-    /// expected to take its place in the middle and push the ones below it down a digit —
-    /// the failure this guards against is a *visible* destination that no number reaches.
-    func testNumberedDestinationsCoverEverySectionInSidebarOrder() {
+    /// Keep established key equivalents when the sidebar is regrouped.
+    func testNumberedDestinationsPreserveExistingShortcuts() {
         let destinations = WegaMenuNavigation.numberedDestinations
 
         XCTAssertEqual(
             destinations.map(\.tab),
             [.update, .migration, .inventory, .rollback, .uninstall, .cleanup, .logs],
-            "The numbered destinations must follow the sidebar's top-to-bottom order"
+            "Regrouping destinations must preserve existing keyboard shortcuts"
         )
         XCTAssertEqual(
             Set(destinations.map(\.tab)),

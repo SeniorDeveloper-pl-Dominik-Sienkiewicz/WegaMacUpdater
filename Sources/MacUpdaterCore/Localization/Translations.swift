@@ -12,6 +12,7 @@ public enum Translations {
     /// Canonical ordered list of all translation sections (`type_body_length`); keys never overlap.
     static let sections: [(name: String, entries: [String: String])] = [
         ("base", base),
+        ("sidebar", sidebar),
         ("operations", operations),
         ("vendorCompletion", vendorCompletion),
         ("rollbackScope", rollbackScope),
@@ -706,8 +707,6 @@ extension Translations {
         "Nie udało się usunąć nieaktualnych casków": "Could not remove the stale casks",
         "Narzędzia": "Tools",
         // Sidebar taxonomy — update-category filter sections.
-        "Do aktualizacji": "To update",
-        "Zainstalowane": "Installed",
         "Aplikacje": "Apps",
         "Narzędzia CLI": "CLI tools",
         "Poprawki bezp.": "Security fixes",

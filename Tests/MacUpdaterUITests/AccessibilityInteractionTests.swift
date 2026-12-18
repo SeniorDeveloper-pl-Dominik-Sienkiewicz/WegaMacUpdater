@@ -107,8 +107,9 @@ final class AccessibilityInteractionTests: XCTestCase {
         let orderedRows = [
             // UX-16 — the category filters left the sidebar for the scope bar above the list.
             "row(.updates(.all)",
-            "row(.migration)",
             "row(.inventory)",
+            "row(.rollback,",
+            "row(.migration)",
             "row(.uninstall)",
             "row(.cleanup)",
             "row(.logs",

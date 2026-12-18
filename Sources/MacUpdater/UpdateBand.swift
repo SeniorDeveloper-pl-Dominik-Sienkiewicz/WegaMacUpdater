@@ -141,8 +141,6 @@ struct UpdateBand<Action: View>: View {
     let scanButton: ScanRoundButton
     let action: (UpdateBandLayout) -> Action
 
-    @Environment(\.colorScheme) private var colorScheme
-
     init(
         presentation: UpdateBandPresentation,
         scan: UpdateBandScanPresentation?,
@@ -175,10 +173,6 @@ struct UpdateBand<Action: View>: View {
                 .frame(height: WegaLayout.bandHeight)
                 .foregroundStyle(Color.wegaBandText)
                 .background { WegaBandBackdrop(isScanning: scan != nil, cornerRadius: WegaLayout.bandRadius) }
-                .overlay {
-                    RoundedRectangle(cornerRadius: WegaLayout.bandRadius, style: .continuous)
-                        .strokeBorder(Color.wegaBandBorder, lineWidth: colorScheme == .dark ? 1.5 : 2)
-                }
         }
         .frame(height: WegaLayout.bandHeight)
         .accessibilityElement(children: .contain)
@@ -261,7 +255,7 @@ struct UpdateBand<Action: View>: View {
     }
 
     private func textColumn(_ layout: UpdateBandLayout) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: WegaLayout.compactSpacing) {
             eyebrow(layout)
             Text(mode.headline(results: presentation))
                 .font(.wega(layout.headlineStyle, weight: .semibold))

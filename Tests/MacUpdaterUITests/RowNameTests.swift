@@ -15,7 +15,8 @@ struct RowNameTests {
         #expect(body.contains("token:          item.kind == .cask ? item.name : nil"))
         let shared = try source("Sources/MacUpdater/PackageRow.swift")
         let row = try #require(shared.range(of: "private var identity: some View")).upperBound
-        #expect(shared[row...].prefix(700).contains("\"\\(token) · \\($0)\""))
+        #expect(shared[row...].prefix(700).contains("Text(token)"))
+        #expect(shared.contains("Text(source ?? \"—\")"), "the source has its own column")
     }
 
     @Test func theDialogTheInspectorAndUndoSpeakNamesButThePlanKeepsTokens() throws {

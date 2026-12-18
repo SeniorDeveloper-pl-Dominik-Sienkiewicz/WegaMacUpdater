@@ -46,52 +46,63 @@ struct PackageRow: View {
     @FocusState private var menuFocused: Bool
 
     var body: some View {
-        HStack(spacing: WegaLayout.checkboxSpacing) {
-            if let onToggle {
-                Toggle(isOn: selectionToggleBinding(isOn: isSelected, toggle: onToggle)) {
-                    EmptyView()
+        VStack(alignment: .leading, spacing: 4) {
+            UpdateTableColumns(spansVersions: runStatus != nil) {
+                if let onToggle {
+                    Toggle(isOn: selectionToggleBinding(isOn: isSelected, toggle: onToggle)) { EmptyView() }
+                        .toggleStyle(WegaQueueToggleStyle())
+                        .accessibilityLabel(trf("Kolejka: %@", name))
+                        .focusable(false)
+                } else {
+                    QueueHandoffMark()
                 }
-                .toggleStyle(WegaQueueToggleStyle())
-                .accessibilityLabel(trf("Kolejka: %@", name))
-                .focusable(false)
-            }
-            if let path = iconPath {
-                AppIcon(path: path, size: WegaLayout.updateIconSize)
-            } else {
-                PackageLetterIcon(name: name, size: WegaLayout.updateIconSize)
-            }
-            UpdateRowColumns {
-                identity
-            } version: {
-                versionDetails
-            }
-            if onIgnore != nil || onPin != nil || onSkip != nil {
-                Menu {
-                    if let onIgnore {
-                        Button(action: onIgnore) { Label(tr("Nie aktualizuj"), systemImage: "bell.slash") }
+            } identity: {
+                HStack(spacing: 6) {
+                    if let path = iconPath {
+                        AppIcon(path: path, size: WegaLayout.updateIconSize)
+                    } else {
+                        PackageLetterIcon(name: name, size: WegaLayout.updateIconSize)
                     }
-                    if let onSkip {
-                        Button(action: onSkip) { Label(tr("Pomiń tę wersję"), systemImage: "forward.end") }
-                    }
-                    if let onPin {
-                        Button(action: onPin) { Label(tr("Przypnij wersję…"), systemImage: "pin") }
-                    }
-                    if let token = backgroundUpdateToken, rollback == .protected {
-                        Divider()
-                        BackgroundUpdateToggle(token: token)
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.wega(.callout))
-                        .foregroundStyle(.secondary)
+                    identity
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
-                .focusable(isTabStop)
-                .focused($menuFocused)
-                .accessibilityLabel(trf("Więcej działań dla %@", name))
+            } installed: {
+                UpdateTableVersion(version: currentVersion)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .opacity(runStatus == nil ? 1 : 0)
+                    .overlay(alignment: .leading) {
+                        if let runStatus {
+                            UpdateRunStatusChip(status: runStatus, isStopping: runIsStopping)
+                                .accessibilityHidden(true)
+                        }
+                    }
+            } available: {
+                UpdateTableVersion(version: latestVersion, previous: currentVersion, emphasis: emphasis)
+                    .opacity(runStatus == nil ? 1 : 0)
+            } source: {
+                Text(source ?? "—")
+                    .font(.wega(.caption))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .help(source ?? "—")
+            } rollback: {
+                rollbackCell
+            } menu: {
+                if onSelect != nil || onToggle != nil || onIgnore != nil || onPin != nil || onSkip != nil {
+                    Menu {
+                        rowActions
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.wega(.callout))
+                            .foregroundStyle(.secondary)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+                    .focusable(isTabStop)
+                    .focused($menuFocused)
+                    .accessibilityLabel(trf("Więcej działań dla %@", name))
+                }
             }
         }
         .padding(.horizontal, WegaLayout.cardPadding)
@@ -120,6 +131,7 @@ struct PackageRow: View {
         }
         .onKeyPress(.upArrow) { onMove?(.up) == true ? .handled : .ignored }
         .onKeyPress(.downArrow) { onMove?(.down) == true ? .handled : .ignored }
+        .contextMenu { if isEnabled { rowActions } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(PackageRowAccessibility.label(name: name, token: shownToken, from: currentVersion, to: latestVersion,
                                                           source: source, rollback: rollback,
@@ -140,64 +152,69 @@ struct PackageRow: View {
         token == name ? nil : token
     }
 
+    @ViewBuilder
+    private var rowActions: some View {
+        if let onSelect {
+            Button(action: onSelect) { Label(tr("Pokaż szczegóły"), systemImage: "info.circle") }
+        }
+        if let onToggle {
+            Button(action: onToggle) {
+                Label(tr(isSelected ? "Usuń z kolejki" : "Dodaj do kolejki"),
+                      systemImage: isSelected ? "minus.circle" : "plus.circle")
+            }
+        }
+        if let onIgnore {
+            Button(action: onIgnore) { Label(tr("Nie aktualizuj"), systemImage: "bell.slash") }
+        }
+        if let onSkip {
+            Button(action: onSkip) { Label(tr("Pomiń tę wersję"), systemImage: "forward.end") }
+        }
+        if let onPin {
+            Button(action: onPin) { Label(tr("Przypnij wersję…"), systemImage: "pin") }
+        }
+        if let token = backgroundUpdateToken, rollback == .protected {
+            Divider()
+            BackgroundUpdateToggle(token: token)
+        }
+    }
+
     private var identity: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(name).fontWeight(.semibold)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(2)
+                .help(name)
             if let token = shownToken {
-                Text(source.map { "\(token) · \($0)" } ?? token)
+                Text(token)
                     .font(.wega(.caption, monospaced: true))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            } else if let source {
-                Text(source)
-                    .font(.wega(.footnote))
-                    .foregroundStyle(.secondary)
+                    .help(token)
             }
             if rollback == .protected {
                 RollbackScopeNotice(scope: RollbackProtection.scope(token: token ?? name), compact: true)
             }
+
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// During a run the chip takes the version's place; the hidden version keeps the column its
-    /// width, so the row lays out exactly as it does outside the run.
+    private var emphasis: VersionEmphasisKind {
+        versionEmphasis(changeKind: versionChangeKind(from: currentVersion ?? "", to: latestVersion ?? ""),
+                        isSecurityFix: securityFix, requiresForce: requiresForce)
+    }
+
     @ViewBuilder
-    private var versionDetails: some View {
-        if let runStatus {
-            ZStack(alignment: .trailing) {
-                versionContent.hidden().accessibilityHidden(true)
-                // The row's label already speaks the status; the chip is for the eye only.
-                UpdateRunStatusChip(status: runStatus, isStopping: runIsStopping)
-                    .accessibilityHidden(true)
-            }
+    private var rollbackCell: some View {
+        if let rollback {
+            RollbackBadge(verdict: rollback, scope: RollbackProtection.scope(token: token ?? name))
+        } else if let rollbackUnavailableReason {
+            Image(systemName: "shield.slash")
+                .font(.wega(.callout))
+                .foregroundStyle(.secondary)
+                .help(rollbackUnavailableReason)
+                .accessibilityLabel(rollbackUnavailableReason)
         } else {
-            versionContent
-        }
-    }
-
-    private var versionContent: some View {
-        HStack(spacing: 8) {
-            if let rollback {
-                RollbackBadge(verdict: rollback, scope: RollbackProtection.scope(token: token ?? name))
-            } else if let rollbackUnavailableReason {
-                Image(systemName: "shield.slash")
-                    .font(.wega(.callout))
-                    .foregroundStyle(.tertiary)
-                    .help(rollbackUnavailableReason)
-                    .accessibilityLabel(rollbackUnavailableReason)
-            }
-            if let from = currentVersion, let to = latestVersion {
-                let kind = versionChangeKind(from: from, to: to)
-                let emphasis = versionEmphasis(changeKind: kind,
-                                               isSecurityFix: securityFix,
-                                               requiresForce: requiresForce)
-                VersionArrow(from: from, to: to, emphasis: emphasis)
-            } else if let version = currentVersion ?? latestVersion {
-                Text(version)
-                    .font(.wega(.caption, monospaced: true))
-                    .foregroundStyle(.secondary)
-            }
+            Text("—").foregroundStyle(.secondary)
         }
     }
 

@@ -20,6 +20,12 @@ final class SidebarSelectionTests: XCTestCase {
         }
     }
 
+    func testAttentionCanBeRestored() {
+        XCTAssertEqual(SidebarSelection(rawValue: "updates.attention"), .updates(.attention))
+        XCTAssertEqual(SidebarSelection.updates(.attention).rawValue, "updates.attention")
+        XCTAssertTrue(everyCase.contains(.updates(.attention)))
+    }
+
     func testRawValuesAreDistinct() {
         let raws = everyCase.map(\.rawValue)
         XCTAssertEqual(Set(raws).count, everyCase.count, "two cases share a raw value: \(raws)")

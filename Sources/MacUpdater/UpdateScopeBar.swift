@@ -8,6 +8,15 @@ struct UpdateScopeCounts: Equatable {
     let cli: Int
     /// Manually updated apps whose release notes read as a security fix.
     let security: Int
+    /// Items needing manual intervention, explicit takeover approval or possible security fixes.
+    let attention: Int
+
+    init(apps: Int, cli: Int, security: Int, attention: Int = 0) {
+        self.apps = apps
+        self.cli = cli
+        self.security = security
+        self.attention = attention
+    }
 
     var all: Int { apps + cli }
 }
@@ -24,6 +33,7 @@ struct UpdateScopeOption: Equatable {
             UpdateScopeOption(filter: .apps, title: tr("Aplikacje"), count: counts.apps),
             UpdateScopeOption(filter: .cli, title: tr("Narzędzia CLI"), count: counts.cli),
             UpdateScopeOption(filter: .security, title: tr("Poprawki bezp."), count: counts.security),
+            UpdateScopeOption(filter: .attention, title: tr("Wymaga uwagi"), count: counts.attention),
         ]
     }
 }
@@ -47,7 +57,7 @@ struct UpdateScopePills: View {
 }
 
 /// UX-16 — the category filter, above the list it filters. It used to be four sidebar rows,
-/// which made the sidebar count the same updates twice. Too narrow for four pills, it
+/// which made the sidebar count the same updates twice. Too narrow for the five pills, it
 /// becomes a pop-up menu with the same options.
 struct UpdateScopeBar: View {
     let filter: UpdateFilter

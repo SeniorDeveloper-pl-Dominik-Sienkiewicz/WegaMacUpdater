@@ -1,0 +1,114 @@
+import SwiftUI
+import MacUpdaterCore
+
+/// Every header and record receives the same column boundaries from its own available width.
+/// Intrinsic text widths never influence the boundaries, even if a single version is very long.
+struct UpdateTableGeometry: Layout {
+    var spansVersions = false
+    static let spacing: CGFloat = 6
+
+    static let compactThreshold: CGFloat = 460
+
+    static func widths(for width: CGFloat) -> [CGFloat] {
+        let compact = width < compactThreshold
+        let remaining = max(0, width - WegaLayout.queueCircleSize - 32 - 28 - (compact ? 5 : 6) * spacing)
+        if compact {
+            return [WegaLayout.queueCircleSize, remaining * 0.52, remaining * 0.24,
+                    remaining * 0.24, 0, 32, 28]
+        }
+        return [WegaLayout.queueCircleSize, remaining * 0.39, remaining * 0.20,
+                remaining * 0.20, remaining * 0.21, 32, 28]
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 600
+        let widths = Self.widths(for: width)
+        let heights = measuredHeights(subviews, widths: widths)
+        let compact = width < Self.compactThreshold
+        let mainHeight = heights.enumerated().filter { !compact || $0.offset != 4 }.map(\.element).max() ?? 0
+        return CGSize(width: width, height: mainHeight + (compact ? heights[4] + Self.spacing : 0))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = Self.widths(for: bounds.width)
+        let compact = bounds.width < Self.compactThreshold
+        let heights = measuredHeights(subviews, widths: widths)
+        let mainHeight = bounds.height - (compact ? heights[4] + Self.spacing : 0)
+        var x = bounds.minX
+        for index in subviews.indices {
+            if compact, index == 4 {
+                let nameX = bounds.minX + widths[0] + Self.spacing
+                subviews[index].place(at: CGPoint(x: nameX, y: bounds.minY + mainHeight + Self.spacing),
+                                      anchor: .topLeading, proposal: .init(width: widths[1], height: nil))
+            } else {
+                subviews[index].place(at: CGPoint(x: x, y: bounds.minY + mainHeight / 2), anchor: .leading,
+                                      proposal: .init(width: spansVersions && index == 2 ? widths[2] + widths[3] + Self.spacing : widths[index], height: nil))
+                x += widths[index] + Self.spacing
+            }
+        }
+    }
+
+    private func measuredHeights(_ subviews: Subviews, widths: [CGFloat]) -> [CGFloat] {
+        subviews.indices.map { index in
+            let width = index == 4 && widths[4] == 0 ? widths[1] : widths[index]
+            return subviews[index].sizeThatFits(.init(width: width, height: nil)).height
+        }
+    }
+
+}
+
+struct UpdateTableColumns<Queue: View, Identity: View, Installed: View, Available: View,
+                          Source: View, Rollback: View, Menu: View>: View {
+    var spansVersions = false
+    @ViewBuilder let queue: () -> Queue
+    @ViewBuilder let identity: () -> Identity
+    @ViewBuilder let installed: () -> Installed
+    @ViewBuilder let available: () -> Available
+    @ViewBuilder let source: () -> Source
+    @ViewBuilder let rollback: () -> Rollback
+    @ViewBuilder let menu: () -> Menu
+
+    var body: some View {
+        UpdateTableGeometry(spansVersions: spansVersions) {
+            VStack { queue() }
+            VStack(alignment: .leading) { identity() }
+            VStack(alignment: .leading) { installed() }
+            VStack(alignment: .leading) { available() }
+            VStack(alignment: .leading) { source() }
+            VStack { rollback() }.frame(maxWidth: .infinity)
+            VStack { menu() }.frame(maxWidth: .infinity)
+        }
+    }
+}
+
+struct UpdateTableVersion: View {
+    let version: String?
+    var previous: String? = nil
+    var emphasis: VersionEmphasisKind = .normal
+
+    var body: some View {
+        let raw = version ?? "—"
+        let prefix = Self.unchangedPrefix(from: previous, to: raw)
+        let unchanged = Text(prefix).foregroundStyle(.secondary)
+        let changed = Text(String(raw.dropFirst(prefix.count)))
+            .foregroundStyle(previous == nil ? Color.secondary : emphasis.versionColor)
+            .fontWeight(prefix.isEmpty ? .regular : .semibold)
+        Text("\(unchanged)\(changed)")
+            .font(.wega(.caption, monospaced: true))
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .help(raw)
+            .accessibilityLabel(raw)
+    }
+
+    static func unchangedPrefix(from: String?, to: String) -> String {
+        guard let from, from != to,
+              from.wholeMatch(of: /[0-9]+(\.[0-9]+)+/) != nil,
+              to.wholeMatch(of: /[0-9]+(\.[0-9]+)+/) != nil else { return "" }
+        let left = from.split(separator: ".")
+        let right = to.split(separator: ".")
+        guard left.count == right.count else { return "" }
+        let shared = zip(left, right).prefix { $0.0 == $0.1 }.map { String($0.0) }
+        return shared.isEmpty ? "" : shared.joined(separator: ".") + "."
+    }
+}

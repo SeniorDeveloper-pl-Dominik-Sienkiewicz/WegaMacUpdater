@@ -16,9 +16,11 @@ struct UpdateGroupHeader: View {
     let runNote: String?
     let caption: String?
     let selection: SelectionCheckbox?
+    let selectedCount: Int
+    @Environment(\.updateDisclosure) private var disclosure
 
     init(title: String, tint: Color, ordinal: Int? = nil, count: Int, note: String? = nil, runNote: String? = nil,
-         caption: String? = nil, selection: SelectionCheckbox? = nil) {
+         caption: String? = nil, selectedCount: Int = 0, selection: SelectionCheckbox? = nil) {
         self.title = title
         self.tint = tint
         self.ordinal = ordinal
@@ -27,6 +29,7 @@ struct UpdateGroupHeader: View {
         self.runNote = runNote
         self.caption = caption
         self.selection = selection
+        self.selectedCount = selectedCount
     }
 
     /// The visible label: the zero-padded group number and the title, or the title alone.
@@ -37,14 +40,14 @@ struct UpdateGroupHeader: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            if let selection {
+            if let selection, !disclosure.isCollapsed {
                 selection.padding(.trailing, WegaLayout.checkboxSpacing)
             } else {
                 QueueColumnPlaceholder().padding(.trailing, WegaLayout.checkboxSpacing)
             }
             VStack(alignment: .leading, spacing: 4) {
                 headerRow
-                if let caption {
+                if let caption, !disclosure.isCollapsed {
                     Text(caption)
                         .font(.wega(.subheadline))
                         .foregroundStyle(.secondary)
@@ -59,6 +62,15 @@ struct UpdateGroupHeader: View {
 
     private var headerRow: some View {
         HStack(spacing: 8) {
+            if let toggle = disclosure.toggle {
+                Button(action: toggle) {
+                    Image(systemName: disclosure.isCollapsed ? "chevron.right" : "chevron.down")
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(disclosure.isCollapsed ? trf("Rozwiń grupę %@", title) : trf("Zwiń grupę %@", title))
+            }
             Circle().fill(tint).frame(width: 8, height: 8)
                 .accessibilityHidden(true)
             Text(Self.label(ordinal: ordinal, title: title))
@@ -73,7 +85,10 @@ struct UpdateGroupHeader: View {
                 .font(.wega(.callout, monospaced: true))
                 .foregroundStyle(.tertiary)
                 .layoutPriority(1)
-            if let runNote {
+            if disclosure.isCollapsed {
+                Text(trf("Wybrano: %@", "\(selectedCount)"))
+                    .font(.wega(.caption, weight: .semibold))
+            } else if let runNote {
                 // State text, so `.secondary` (UXP-22). One line that gives way to the title: the
                 // batch changes state mid-run, and a header that wrapped would move every row below it.
                 Text(runNote).font(.wega(.subheadline)).foregroundStyle(.secondary)

@@ -13,6 +13,8 @@ public enum Translations {
     static let sections: [(name: String, entries: [String: String])] = [
         ("base", base),
         ("sidebar", sidebar),
+        ("updateTable", updateTable),
+        ("updateChrome", updateChrome),
         ("operations", operations),
         ("vendorCompletion", vendorCompletion),
         ("rollbackScope", rollbackScope),

@@ -709,6 +709,22 @@ final class ScanStore: ObservableObject {
         app.releaseNotes.map { ReleaseNotesTriage.heuristic($0.plainText).isLikelySecurityFix } ?? false
     }
 
+    /// A concrete reason to show this row: possible security fix, vendor/user action or explicit takeover.
+    func requiresAttention(_ app: ManualOutdatedApp) -> Bool {
+        manualUpdates(for: .attention).contains(app)
+    }
+
+    func manualUpdates(for filter: UpdateFilter) -> [ManualOutdatedApp] {
+        switch filter {
+        case .all, .apps: return visibleManual
+        case .cli: return []
+        case .security: return visibleManual.filter(isSecurityApp)
+        case .attention:
+            let automaticKeys = Set(queueableCaskReplacements(for: .all).filter(\.ownsInstallation).map(\.key))
+            return visibleManual.filter { isSecurityApp($0) || !automaticKeys.contains(QueuedCaskReplacement.key(for: $0)) }
+        }
+    }
+
     /// Selections cannot survive invisibly across filters. Keeping this invariant in the
     /// store also protects a rebuilt SwiftUI tree whose first `onChange` never fires.
     func restrictSelection(to filter: UpdateFilter) {
@@ -717,21 +733,22 @@ final class ScanStore: ObservableObject {
     }
 
     /// Cask replacements are selected individually because the app may be taken over by Homebrew.
-    func toggleAll(filter: UpdateFilter) {
+    func toggleAll(filter: UpdateFilter, expanded: Set<String>? = nil) {
         guard status == .results,
               ScanSelectionGate.allowsListSelection(isRefreshing: isRefreshing, isUpdating: updating) else { return }
         restrictSelection(to: filter)
-        selected = UpdatePlanner.toggledGroup(selected: selected, groupKeys: visibleItems(for: filter).map(\.key))
+        let keys = visibleItems(for: filter).map(\.key).filter { expanded?.contains($0) ?? true }
+        selected = UpdatePlanner.toggledGroup(selected: selected, groupKeys: keys)
     }
 
     /// UXP-23 — ⇧⌘A: queues every batch row `filter` shows, never a manual app or a row a rule
     /// hides. Refused, like the select-all checkbox, while no result is on screen or while a
     /// refresh or update owns it.
-    func selectAllVisible(filter: UpdateFilter) {
+    func selectAllVisible(filter: UpdateFilter, expanded: Set<String>? = nil) {
         guard status == .results,
               ScanSelectionGate.allowsListSelection(isRefreshing: isRefreshing, isUpdating: updating) else { return }
         restrictSelection(to: filter)
-        selected.formUnion(visibleItems(for: filter).map(\.key))
+        selected.formUnion(visibleItems(for: filter).map(\.key).filter { expanded?.contains($0) ?? true })
     }
 
     /// Refused while an update runs: the rule would take a row the run may still be installing
@@ -808,8 +825,8 @@ final class ScanStore: ObservableObject {
     /// the menu-bar badge and the notification all read it from here.
     var updateCount: UnifiedUpdateCount {
         UpdatePlanner.unifiedCount(
-            installable: visibleItems(for: .all).count + queueableCaskReplacements(for: .all).count,
-            manual: externalManualUpdates.count + unresolvedDockerItems.count + unresolvedServiceItems.count
+            installable: Set(visibleItems(for: .all).map(\.key) + queueableCaskReplacements(for: .all).map(\.key)).count,
+            manual: Set(externalManualUpdates.map(QueuedCaskReplacement.key(for:)) + unresolvedVendorKeys).count
         )
     }
 
@@ -828,24 +845,30 @@ final class ScanStore: ObservableObject {
         return visibleManual.filter { !queueableKeys.contains(QueuedCaskReplacement.key(for: $0)) }
     }
 
+    private var unresolvedVendorKeys: [String] {
+        (unresolvedDockerItems + unresolvedServiceItems).map(\.key)
+    }
+
     /// M1 — the updates the band says you finish with the developer, counted as the category on
     /// screen lists them: every manual row under All and Apps, only the security-flagged ones
     /// under Security, none under CLI.
     func handOffCount(for filter: UpdateFilter) -> Int {
         switch filter {
-        case .all, .apps: updateCount.manual
+        case .all, .apps, .attention: updateCount.manual
         case .cli:        0
-        case .security:   externalManualUpdates.filter(isSecurityApp).count
+        case .security:   Set(externalManualUpdates.filter(isSecurityApp).map(QueuedCaskReplacement.key(for:))).count
         }
     }
 
     /// UX-16 — the per-category counts the Updates scope bar shows and the sidebar badge sums.
     var scopeCounts: UpdateScopeCounts {
-        UpdateScopeCounts(
-            apps: ServiceVendorUpdatePolicy.batchItems(DockerDesktopUpdatePolicy.batchItems(allItems)).filter { $0.kind.category == .apps }.count
-                + visibleManual.count + unresolvedDockerItems.count + unresolvedServiceItems.count,
-            cli: allItems.filter { $0.kind.category == .cli }.count,
-            security: visibleManual.filter(isSecurityApp).count
+        let unresolved = unresolvedVendorKeys
+        let appKeys = visibleItems(for: .apps).map(\.key) + visibleManual.map(QueuedCaskReplacement.key(for:)) + unresolved
+        return UpdateScopeCounts(
+            apps: Set(appKeys).count,
+            cli: Set(visibleItems(for: .cli).map(\.key)).count,
+            security: Set(manualUpdates(for: .security).map(QueuedCaskReplacement.key(for:))).count,
+            attention: Set(manualUpdates(for: .attention).map(QueuedCaskReplacement.key(for:)) + unresolved).count
         )
     }
 

@@ -10,8 +10,9 @@ updates. On smaller windows, opening the inspector temporarily makes room by hid
 the sidebar. The [keyboard shortcuts](USER_GUIDE.md#keyboard-shortcuts) keep their
 original numbers.
 
-The Updates screen puts a band above the list — how many updates there are, what is queued, how many of
-those an undo covers, and the one button that starts them. The rows stay readable during
+Updates shows the last scan and its sources above a sortable list. Collapse groups or choose
+**Needs attention** to review items that need a decision. A fixed queue below the list shows
+the selection, undo coverage, plan and update button. The rows stay readable during
 scans and updates. After a run, pending updates are ready to act on and the latest result
 is available in a compact summary. Every tool screen (To Homebrew, Inventory, Undo updates, Uninstall, Cleanup and Logs) opens with the same slim band, and the menu-bar item opens a small Wega panel with the pending updates and the check button.
 Wega's portrait — broad ears with rounded tips, dark brows and muzzle, a white chin — is the app icon and the animated mascot.
@@ -23,7 +24,7 @@ Wega's portrait — broad ears with rounded tips, dark brows and muzzle, a white
 
 [![CI](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/actions/workflows/ci.yml/badge.svg)](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/actions/workflows/ci.yml)
 
-![The Updates screen in dark mode after a scan: the band above the list shows when the check ran, how many updates were found and how many are queued, and each row shows the installed and the new version](docs/assets/updates-window.png)
+![The Updates screen in dark mode after a scan: scan status above the version columns and the selected updates in a fixed queue below](docs/assets/updates-window.png)
 
 *The Updates view in Polish, shown in dark mode with sample data.*
 
@@ -204,7 +205,7 @@ sequenceDiagram
     participant Sudo as WegaSudoShim and WegaAskpass
     participant Helper as WegaPrivilegedHelper
 
-    User->>Store: Update in the band, then Update selected
+    User->>Store: Update in the queue, then Update selected
     Note over Store: write lease, upgrade mutex,<br/>download preflight, publisher veto
     Store->>Journal: recordPlanned, requirePersisted
     Store->>Guard: snapshot

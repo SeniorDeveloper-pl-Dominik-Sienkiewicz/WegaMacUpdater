@@ -45,6 +45,7 @@ struct DetailColumn: View {
     /// The same, from the inspector, which draws the list's update controls (Docker's confirmation too).
     @State private var inspectorDialogOpen = false
     /// ⌘F's query on Updates (UXP-35). `UpdatesSearchField` empties it when Updates goes off screen.
+    @State private var inventorySearch: String?
     @State private var updatesSearch = ""
 
     private var holdsBall: Bool {
@@ -120,6 +121,7 @@ struct DetailColumn: View {
                 }
             }
             .onChange(of: selection) { previous, destination in
+                if destination != .inventory { inventorySearch = nil }
                 if destination != .uninstall { duplicateReviewBundleIdentifier = nil }
                 scan.endCleanupSpaceReviewIfLeaving(from: previous, to: destination)
             }
@@ -181,6 +183,7 @@ struct DetailColumn: View {
                 onUndoableCount:  { rollbackBadge = $0 },
                 onScopeChange:    { onNavigate(.updates($0)) },
                 searchQuery: updatesSearch,
+                onOpenInventoryMatch: { inventorySearch = $0; onNavigate(.inventory) },
                 wegaLine: quip ?? wegaState.line
             )
             .opacity(selection.tab == .update ? 1 : 0)
@@ -246,7 +249,7 @@ struct DetailColumn: View {
                         uninstallPreselection = path
                         duplicateReviewBundleIdentifier = nil
                         onNavigate(.uninstall)
-                    })
+                    }, initialSearch: inventorySearch)
                 case .rollback:
                     RollbackView(onNavigate: navigate(fromBanner:))
                 case .logs:

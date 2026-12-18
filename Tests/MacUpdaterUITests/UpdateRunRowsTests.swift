@@ -109,9 +109,9 @@ struct UpdateRunRowsTests {
     /// Final review (Task 4) — the row's one-sentence label already speaks the run status, so the
     /// chip's text, glyph name or spinner must not be a second VoiceOver child of the row.
     @Test func theChipIsNotASecondVoiceOverChild() throws {
-        let row = try slice(try source("Sources/MacUpdater/PackageRow.swift"), from: "private var versionDetails: some View", to: "private var versionContent: some View")
+        let row = try slice(try source("Sources/MacUpdater/PackageRow.swift"), from: "struct PackageRow: View", to: "// MARK: - Rollback badge")
         let chip = try #require(row.range(of: "UpdateRunStatusChip(status: runStatus, isStopping: runIsStopping)"))
-        #expect(row[chip.upperBound...].prefix(80).contains(".accessibilityHidden(true)"))
+        #expect(row[chip.upperBound...].prefix(180).contains(".accessibilityHidden(true)"))
     }
 
     @Test func theChipStopsSpinningUnderReduceMotion() throws {

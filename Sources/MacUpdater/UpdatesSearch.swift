@@ -42,15 +42,20 @@ enum UpdatesSearch {
     /// never among the CLI tools.
     static func rows(
         items: [OutdatedItem], visibleKeys: Set<String>, caskAppPaths: [String: URL] = [:],
-        manual: [ManualOutdatedApp], filter: UpdateFilter, isSecurity: (ManualOutdatedApp) -> Bool
+        manual: [ManualOutdatedApp], filter: UpdateFilter, isSecurity: (ManualOutdatedApp) -> Bool,
+        isAttention: (ManualOutdatedApp) -> Bool = { _ in false }
     ) -> [Row] {
         let batch = items.map { item in
             Row(key: item.key,
                 name: item.kind == .cask ? CaskDisplayName.name(token: item.name, appPath: caskAppPaths[item.name]) : item.name,
                 inCurrentScope: visibleKeys.contains(item.key))
         }
+        let frequencies = Dictionary(grouping: manual, by: \.name)
         let apps = manual.map { app in
-            Row(key: "m:" + app.path.path, name: app.name, inCurrentScope: showsManual(app, under: filter, isSecurity: isSecurity))
+            let duplicate = (frequencies[app.name]?.count ?? 0) > 1
+            let name = duplicate ? "\(app.name) · \((app.path.path as NSString).abbreviatingWithTildeInPath)" : app.name
+            return Row(key: QueuedCaskReplacement.key(for: app), name: name,
+                       inCurrentScope: showsManual(app, under: filter, isSecurity: isSecurity, isAttention: isAttention))
         }
         return batch + apps
     }
@@ -151,10 +156,14 @@ enum UpdatesSearch {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
     }
 
-    private static func showsManual(_ app: ManualOutdatedApp, under filter: UpdateFilter, isSecurity: (ManualOutdatedApp) -> Bool) -> Bool {
+    private static func showsManual(
+        _ app: ManualOutdatedApp, under filter: UpdateFilter, isSecurity: (ManualOutdatedApp) -> Bool,
+        isAttention: (ManualOutdatedApp) -> Bool
+    ) -> Bool {
         switch filter {
         case .all, .apps: true
         case .security: isSecurity(app)
+        case .attention: isAttention(app)
         case .cli: false
         }
     }

@@ -29,6 +29,7 @@ extension SidebarSelection: CaseIterable {
         .updates(.apps),
         .updates(.cli),
         .updates(.security),
+        .updates(.attention),
         .inventory,
         .rollback,
         .migration,
@@ -45,6 +46,7 @@ extension SidebarSelection: RawRepresentable {
         case "updates.apps":     self = .updates(.apps)
         case "updates.cli":      self = .updates(.cli)
         case "updates.security": self = .updates(.security)
+        case "updates.attention": self = .updates(.attention)
         case "migration":        self = .migration
         case "inventory":        self = .inventory
         case "rollback":         self = .rollback
@@ -61,6 +63,7 @@ extension SidebarSelection: RawRepresentable {
         case .updates(.apps):     return "updates.apps"
         case .updates(.cli):      return "updates.cli"
         case .updates(.security): return "updates.security"
+        case .updates(.attention): return "updates.attention"
         case .migration:          return "migration"
         case .inventory:          return "inventory"
         case .rollback:           return "rollback"

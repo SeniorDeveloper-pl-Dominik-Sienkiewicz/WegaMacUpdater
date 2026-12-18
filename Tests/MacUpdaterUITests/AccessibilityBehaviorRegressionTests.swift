@@ -54,6 +54,7 @@ final class AccessibilityBehaviorRegressionTests: XCTestCase {
         .updates(.apps),
         .updates(.cli),
         .updates(.security),
+        .updates(.attention),
         .inventory,
         .rollback,
         .migration,
@@ -62,7 +63,7 @@ final class AccessibilityBehaviorRegressionTests: XCTestCase {
         .logs,
       ]
     )
-    XCTAssertEqual(Set(SidebarFocusPolicy.orderedSelections).count, 10)
+    XCTAssertEqual(Set(SidebarFocusPolicy.orderedSelections).count, 11)
     for (earlier, later) in zip(
       SidebarFocusPolicy.orderedSelections,
       SidebarFocusPolicy.orderedSelections.dropFirst()

@@ -6,6 +6,7 @@ import MacUpdaterCore
 /// The application shell can mount it without creating any of the live stores.
 struct UpdatePreviewWindow: View {
     let scenario: UpdatePreviewScenario
+    @State private var table = UpdateTableState()
 
     var body: some View {
         let fixture = scenario.fixture
@@ -18,9 +19,13 @@ struct UpdatePreviewWindow: View {
                 if fixture.report == nil && !fixture.entries.isEmpty {
                     let cli = fixture.packages.filter { $0.kind == .formula || $0.kind == .npm }.count
                     UpdateScopeBar(filter: .all,
-                                   counts: .init(apps: fixture.entries.count - cli, cli: cli, security: 0),
+                                   counts: .init(apps: fixture.entries.count - cli, cli: cli, security: 0, attention: fixture.manual.count),
                                    onChange: { _ in })
                         .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if fixture.report == nil && !fixture.entries.isEmpty {
+                    UpdateTableHeader(column: table.column, ascending: table.ascending) { table.sort(by: $0) }
+                        .disabled(fixture.isChecking)
                 }
                 if fixture.hiddenCount > 0 {
                     HiddenByRulesRow(count: fixture.hiddenCount, onShow: {})
@@ -28,8 +33,10 @@ struct UpdatePreviewWindow: View {
                 if let report = fixture.report {
                     UpdatePreviewReportRows(report: report)
                 } else {
-                    UpdatePreviewList(fixture: fixture)
+                    UpdatePreviewList(fixture: fixture, table: table)
                 }
+                UpdateResultsQueue(presentation: fixture.band, allowsRun: !fixture.selected.isEmpty && !fixture.isChecking && fixture.report == nil,
+                                   allowsPlan: !fixture.isChecking && fixture.report == nil, help: "", onShowPlan: {}, onRun: {})
             }
         }
         .padding(WegaLayout.listGutter)
@@ -41,26 +48,37 @@ private struct UpdatePreviewBand: View {
     let fixture: UpdatePreviewFixture
 
     var body: some View {
-        let band = fixture.band
-        UpdateBand(presentation: band, scan: fixture.scan, planLinkEnabled: true, onShowPlan: {},
-                   summary: fixture.summary, action: { layout in
-            UpdateBandButton(title: band.buttonTitle, count: band.buttonCount,
-                             accessibilityLabel: band.buttonAccessibilityLabel,
-                             diameter: layout.buttonDiameter, action: {})
-                .disabled(fixture.selected.isEmpty || fixture.isChecking)
-        })
+        var band = fixture.band
+        band.hiddenCount = fixture.hiddenCount
+        return Group {
+            if fixture.scan != nil || fixture.summary != nil {
+                UpdateBand(presentation: band, scan: fixture.scan, planLinkEnabled: false, onShowPlan: {},
+                           summary: fixture.summary, action: { _ in EmptyView() })
+            } else {
+                UpdateResultsHeader(presentation: band, sourceReports: previewReports,
+                                    scanButton: ScanRoundButton(state: .start(enabled: true), onStart: {}, onCancel: {}))
+            }
+        }
     }
+
+    private var previewReports: ScanSourceReports {
+        let successful = ScanSourceReport(outcome: .succeeded)
+        return ScanSourceReports(brewMetadata: successful, brew: successful, mas: successful,
+                                 npm: fixture.incomplete ? .init(outcome: .failed("npm")) : successful, manual: successful)
+    }
+
 }
 
 private struct UpdatePreviewList: View {
     let fixture: UpdatePreviewFixture
+    var table = UpdateTableState()
 
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 if !fixture.packages.isEmpty {
                     UpdateGroupHeader(title: tr("Aktualizacje"), tint: .wegaSuccess, count: fixture.packages.count)
-                    ForEach(fixture.packages) { item in
+                    ForEach(table.ordered(fixture.packages, protection: ["Firefox": .protected])) { item in
                         PackageRow(name: item.name, currentVersion: item.from, latestVersion: item.to,
                                    isSelected: fixture.selected.contains(item.key), isInspected: item.key == "c:firefox",
                                    rollback: item.kind == .cask ? .protected : nil,
@@ -70,7 +88,7 @@ private struct UpdatePreviewList: View {
                 }
                 if !fixture.manual.isEmpty {
                     UpdateGroupHeader(title: tr("U producenta"), tint: .wegaToffee, count: fixture.manual.count)
-                    ForEach(fixture.manual, id: \.path) { app in
+                    ForEach(table.ordered(fixture.manual, replacementKeys: []), id: \.path) { app in
                         PackageRow(name: app.name, token: app.path.path, currentVersion: app.installedVersion,
                                    latestVersion: app.availableVersion, source: manualSource(app))
                         Divider()

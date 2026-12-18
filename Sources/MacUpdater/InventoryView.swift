@@ -13,6 +13,7 @@ struct InventoryView: View {
     /// „Sprawdź aktualizacje” takes the user to Updates, where the scan shows and can be stopped.
     var onNavigate: ((SidebarSelection) -> Void)?
     var onReviewUninstall: ((URL) -> Void)?
+    var initialSearch: String?
 
     @EnvironmentObject private var model: AppViewModel
     @EnvironmentObject private var scanStore: ScanStore
@@ -202,7 +203,11 @@ struct InventoryView: View {
         // ⇧⌘F pressed from another destination navigates here first, so its request is
         // consumed on arrival rather than by `.onChange`.
         .receivesSearchFocusRequests(on: .inventory) { searchFocused = true }
-        .task { scanStore.restoreLastScan(); if inventory.needsRead(given: changes) { await scan() } }
+        .task {
+            scanStore.restoreLastScan()
+            if let initialSearch { search = initialSearch; return }
+            if inventory.needsRead(given: changes) { await scan() }
+        }
     }
 
     /// "Sprawdź aktualizacje" is the screen's one scan button: the toolbar one is hidden here.

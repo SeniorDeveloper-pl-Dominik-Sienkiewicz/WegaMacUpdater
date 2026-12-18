@@ -23,12 +23,39 @@ struct UpdateRowLayoutTests {
         )
 
         for row in [packageRow, manualRows] {
-            #expect(row.contains("UpdateRowColumns {"), "both rows place name and version through one layout")
-            #expect(row.contains("} version: {"))
+            #expect(row.contains("UpdateTableColumns(spansVersions: runStatus != nil) {"), "both rows use the shared table geometry")
+            #expect(row.contains("} installed: {"))
+            #expect(row.contains("} available: {"))
+            #expect(row.contains("} source: {"))
+            #expect(row.contains("} rollback: {"))
+            #expect(row.contains("} menu: {"))
         }
+        let header = try source("Sources/MacUpdater/UpdateTableHeader.swift")
+        #expect(header.contains("UpdateTableColumns {"))
         #expect(manualRows.contains("QueueHandoffMark()"),
                 "a row Wega does not batch shows the hand-off mark in the queue column")
         #expect(!manualRows.contains("SelectionColumnSpacer()"))
+    }
+
+    @Test func columnWidthsStayWithinTheAvailableSpace() {
+        for width: CGFloat in [300, 480, 900] {
+            let widths = UpdateTableGeometry.widths(for: width)
+            #expect(widths.count == 7)
+            let compact = width < UpdateTableGeometry.compactThreshold
+            #expect(abs(widths.reduce(0, +) + (compact ? 5 : 6) * UpdateTableGeometry.spacing - width) < 0.01)
+            #expect(compact == (widths[4] == 0))
+            #expect(widths[0] == WegaLayout.queueCircleSize)
+            #expect(widths[5] == 32 && widths[6] == 28)
+            #expect(widths[2] == widths[3])
+        }
+    }
+
+    @Test func onlyUnambiguousNumericVersionComponentsAreEmphasized() {
+        #expect(UpdateTableVersion.unchangedPrefix(from: "1.20.3", to: "1.20.9") == "1.20.")
+        #expect(UpdateTableVersion.unchangedPrefix(from: "1.20.3", to: "1.21.9") == "1.")
+        #expect(UpdateTableVersion.unchangedPrefix(from: "1.2", to: "1.2.9") == "")
+        #expect(UpdateTableVersion.unchangedPrefix(from: "1.2,abc", to: "1.2,abd") == "")
+        #expect(UpdateTableVersion.unchangedPrefix(from: "1.2", to: "1.2") == "")
     }
 
     @Test func theQueueColumnPlaceholderIsExactlyAsWideAsTheQueueCircle() {

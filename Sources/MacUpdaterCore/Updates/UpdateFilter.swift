@@ -2,7 +2,7 @@ import Foundation
 
 /// Which category of updates the Update list shows, driven by the sidebar.
 public enum UpdateFilter: Equatable, Sendable {
-    case all, apps, cli, security
+    case all, apps, cli, security, attention
 
     /// App-category sections (casks, App Store, self-updating apps) are visible.
     public var allowsApps: Bool { self == .all || self == .apps }

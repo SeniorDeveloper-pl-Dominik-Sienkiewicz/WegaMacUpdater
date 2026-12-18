@@ -8,10 +8,11 @@ extension UpdateView {
     /// window shares, one choice away in the "Grupuj" menu (UX-18).
     @ViewBuilder
     var sourceGroupedSections: some View {
-        let formulae = visibleItems.filter { $0.kind == .formula }
-        let casks    = visibleItems.filter { $0.kind == .cask }
-        let store    = visibleItems.filter { $0.kind == .appStore }
-        let npmPkgs  = visibleItems.filter { $0.kind == .npm }
+        let ranked = table.ordered(visibleItems, icons: scan.caskIconPaths, protection: scan.caskProtection)
+        let formulae = ranked.filter { $0.kind == .formula }
+        let casks    = ranked.filter { $0.kind == .cask }
+        let store    = ranked.filter { $0.kind == .appStore }
+        let npmPkgs  = ranked.filter { $0.kind == .npm }
         if !formulae.isEmpty && updateFilter.allowsCli {
             UpdateSection(
                 title: tr("Narzędzia Homebrew"), subtitle: tr("narzędzia CLI"), tint: .wegaInfo,
@@ -21,6 +22,7 @@ extension UpdateView {
                 onIgnore: scan.ignoreItem, onPin: requestPin, onSkip: scan.skipItem,
                 onInspect: { scan.inspectedKey = $0.key }
             )
+            .updateDisclosure(disclosure(.formula))
         }
         if !casks.isEmpty && updateFilter.allowsApps {
             UpdateSection(
@@ -30,6 +32,7 @@ extension UpdateView {
                 onIgnore: scan.ignoreItem, onPin: requestPin, onSkip: scan.skipItem,
                 onInspect: { scan.inspectedKey = $0.key }
             )
+            .updateDisclosure(disclosure(.cask))
             caskTransparencyNote(casks: casks)
         }
         if !store.isEmpty && updateFilter.allowsApps {
@@ -41,6 +44,7 @@ extension UpdateView {
                 onIgnore: scan.ignoreItem, onPin: requestPin, onSkip: scan.skipItem,
                 onInspect: { scan.inspectedKey = $0.key }
             )
+            .updateDisclosure(disclosure(.appStore))
         }
         if !npmPkgs.isEmpty && updateFilter.allowsCli {
             UpdateSection(
@@ -51,13 +55,17 @@ extension UpdateView {
                 onIgnore: scan.ignoreItem, onPin: requestPin, onSkip: scan.skipItem,
                 onInspect: { scan.inspectedKey = $0.key }
             )
+            .updateDisclosure(disclosure(.npm))
         }
         // Group manual updates by INSTALL ORIGIN (same axis the Inventory
         // window labels), not by update source. A self-updating Homebrew
         // cask (Postman, ChatGPT…) stays under "Aplikacje Homebrew" so
         // both windows agree it's Brew — only genuinely non-package-manager
         // apps land under "Ręcznie zainstalowane".
-        let dockerManual = visibleManual.filter { DockerDesktopUpdatePolicy.isDocker($0) }
+        let replacements = scan.queueableCaskReplacements(for: updateFilter)
+        let replacementKeys = Set(replacements.map(\.key))
+        let manualRows = table.ordered(scan.manualUpdates(for: updateFilter), replacementKeys: replacementKeys)
+        let dockerManual = manualRows.filter { DockerDesktopUpdatePolicy.isDocker($0) }
         let visibleDocker = updateFilter.isSecurityOnly ? dockerManual.filter(scan.isSecurityApp) : dockerManual
         if !visibleDocker.isEmpty && updateFilter != .cli {
             ManualUpdateSection(
@@ -70,13 +78,14 @@ extension UpdateView {
                 onPin: requestPinManual, onSkip: scan.skipManual,
                 onInspect: { scan.inspectedKey = "m:" + $0.path.path }
             )
+            .updateDisclosure(disclosure(.docker))
         }
-        if updateFilter == .all || updateFilter == .apps {
-            ForEach(scan.unresolvedDockerItems) { item in
-                UnresolvedDockerUpdateRow(item: item) { scan.inspectedKey = item.key }
+        if updateFilter == .all || updateFilter == .apps || updateFilter == .attention {
+            ForEach(table.ordered(scan.unresolvedDockerItems)) { item in
+                UnresolvedDockerUpdateRow(item: item) { scan.inspectedKey = item.key }.id(item.key)
             }
         }
-        let serviceManual = visibleManual.filter { ServiceVendorUpdatePolicy.profile(for: $0) != nil }
+        let serviceManual = manualRows.filter { ServiceVendorUpdatePolicy.profile(for: $0) != nil }
         let visibleServices = updateFilter.isSecurityOnly ? serviceManual.filter(scan.isSecurityApp) : serviceManual
         if !visibleServices.isEmpty && updateFilter != .cli {
             ManualUpdateSection(
@@ -89,14 +98,16 @@ extension UpdateView {
                 onPin: requestPinManual, onSkip: scan.skipManual,
                 onInspect: { scan.inspectedKey = "m:" + $0.path.path }
             )
+            .updateDisclosure(disclosure(.services))
         }
-        if updateFilter == .all || updateFilter == .apps {
-            ForEach(scan.unresolvedServiceItems) { item in
-                UnresolvedServiceUpdateRow(item: item) { scan.inspectedKey = item.key }
+        if updateFilter == .all || updateFilter == .apps || updateFilter == .attention {
+            ForEach(table.ordered(scan.unresolvedServiceItems)) { item in
+                UnresolvedServiceUpdateRow(item: item) { scan.inspectedKey = item.key }.id(item.key)
             }
         }
-        queuedCaskSection(scan.queueableCaskReplacements(for: updateFilter))
-        let manualGroups = UpdatePlanner.groupManual(scan.externalManualUpdates.filter {
+        queuedCaskSection(replacements)
+        let manualGroups = UpdatePlanner.groupManual(manualRows.filter {
+            !replacementKeys.contains(QueuedCaskReplacement.key(for: $0)) &&
             !DockerDesktopUpdatePolicy.isDocker($0) && ServiceVendorUpdatePolicy.profile(for: $0) == nil
         })
         let brewManual = updateFilter.isSecurityOnly ? manualGroups.brew.filter(scan.isSecurityApp) : manualGroups.brew
@@ -115,6 +126,18 @@ extension UpdateView {
                 onSkip: scan.skipManual,
                 onInspect: { scan.inspectedKey = "m:" + $0.path.path }
             )
+            .updateDisclosure(disclosure(.brewManual))
+        }
+        if !manualGroups.appStore.isEmpty {
+            ManualUpdateSection(
+                items: manualGroups.appStore, busyToken: scan.manualBusy,
+                onInstall: { token in Task { await scan.installManual(token: token) } },
+                title: tr("Mac App Store"), tint: .wegaToffee,
+                inspectedKey: scan.inspectedKey, onIgnore: scan.ignoreManual,
+                onPin: requestPinManual, onSkip: scan.skipManual,
+                onInspect: { scan.inspectedKey = QueuedCaskReplacement.key(for: $0) }
+            )
+            .updateDisclosure(disclosure(.storeManual))
         }
         let manualOnly = updateFilter.isSecurityOnly ? manualGroups.manual.filter(scan.isSecurityApp) : manualGroups.manual
         if !manualOnly.isEmpty && updateFilter != .cli {
@@ -131,6 +154,7 @@ extension UpdateView {
                 onSkip: scan.skipManual,
                 onInspect: { scan.inspectedKey = "m:" + $0.path.path }
             )
+            .updateDisclosure(disclosure(.otherManual))
         }
     }
 
@@ -138,13 +162,14 @@ extension UpdateView {
     private func queuedCaskSection(_ replacements: [QueuedCaskReplacement]) -> some View {
         if !replacements.isEmpty {
             ManualUpdateSection(
-                items: replacements.map(\.app), busyToken: scan.manualBusy,
+                items: table.ordered(replacements.map(\.app), replacementKeys: Set(replacements.map(\.key))), busyToken: scan.manualBusy,
                 onInstall: { token in Task { await scan.installManual(token: token) } },
                 title: tr("Aktualizacje przez Homebrew"), tint: .wegaLavender,
                 inspectedKey: scan.inspectedKey, onIgnore: scan.ignoreManual,
                 onPin: requestPinManual, onSkip: scan.skipManual,
                 onInspect: { scan.inspectedKey = QueuedCaskReplacement.key(for: $0) }
             )
+            .updateDisclosure(disclosure(.replacements))
         }
     }
 
@@ -155,9 +180,11 @@ extension UpdateView {
     var urgencyGroupedSections: some View {
         let replacements = scan.queueableCaskReplacements(for: updateFilter).filter { !scan.isSecurityApp($0.app) }
         let replacementKeys = Set(replacements.map(\.key))
-        let handOffsAndSecurity = visibleManual.filter { !replacementKeys.contains(QueuedCaskReplacement.key(for: $0)) }
+        let handOffsAndSecurity = scan.manualUpdates(for: updateFilter).filter { !replacementKeys.contains(QueuedCaskReplacement.key(for: $0)) }
         let groups = UrgencyGroups.make(
-            items: visibleItems, manual: handOffsAndSecurity, filter: updateFilter, isSecurity: scan.isSecurityApp
+            items: table.ordered(visibleItems, icons: scan.caskIconPaths, protection: scan.caskProtection),
+            manual: table.ordered(handOffsAndSecurity, replacementKeys: Set(scan.queueableCaskReplacements(for: updateFilter).map(\.key))),
+            filter: updateFilter, isSecurity: scan.isSecurityApp
         )
         if !groups.security.isEmpty {
             ManualUpdateSection(
@@ -170,27 +197,28 @@ extension UpdateView {
                 onPin: requestPinManual, onSkip: scan.skipManual,
                 onInspect: { scan.inspectedKey = "m:" + $0.path.path }
             )
+            .updateDisclosure(disclosure(.security))
         }
         if !groups.apps.isEmpty {
             UpdateSection(
                 title: tr("Aplikacje"), tint: .wegaLavender, ordinal: groups.ordinal(of: .apps),
                 items: groups.apps, iconPaths: scan.caskIconPaths, rollbackProtection: scan.caskProtection,
-                showsSource: true,
                 selected: $scan.selected, inspectedKey: scan.inspectedKey,
                 onIgnore: scan.ignoreItem, onPin: requestPin, onSkip: scan.skipItem,
                 onInspect: { scan.inspectedKey = $0.key }
             )
+            .updateDisclosure(disclosure(.apps))
             caskTransparencyNote(casks: groups.apps.filter { $0.kind == .cask })
         }
         if !groups.cli.isEmpty {
             UpdateSection(
                 title: tr("Narzędzia CLI"), tint: .wegaInfo, ordinal: groups.ordinal(of: .cli),
                 items: groups.cli,
-                showsSource: true,
                 selected: $scan.selected, inspectedKey: scan.inspectedKey,
                 onIgnore: scan.ignoreItem, onPin: requestPin, onSkip: scan.skipItem,
                 onInspect: { scan.inspectedKey = $0.key }
             )
+            .updateDisclosure(disclosure(.cli))
         }
         queuedCaskSection(replacements)
         if !groups.needsYou.isEmpty {
@@ -204,13 +232,14 @@ extension UpdateView {
                 onPin: requestPinManual, onSkip: scan.skipManual,
                 onInspect: { scan.inspectedKey = "m:" + $0.path.path }
             )
+            .updateDisclosure(disclosure(.needsYou))
         }
-        if updateFilter == .all || updateFilter == .apps {
-            ForEach(scan.unresolvedDockerItems) { item in
-                UnresolvedDockerUpdateRow(item: item) { scan.inspectedKey = item.key }
+        if updateFilter == .all || updateFilter == .apps || updateFilter == .attention {
+            ForEach(table.ordered(scan.unresolvedDockerItems)) { item in
+                UnresolvedDockerUpdateRow(item: item) { scan.inspectedKey = item.key }.id(item.key)
             }
-            ForEach(scan.unresolvedServiceItems) { item in
-                UnresolvedServiceUpdateRow(item: item) { scan.inspectedKey = item.key }
+            ForEach(table.ordered(scan.unresolvedServiceItems)) { item in
+                UnresolvedServiceUpdateRow(item: item) { scan.inspectedKey = item.key }.id(item.key)
             }
         }
     }

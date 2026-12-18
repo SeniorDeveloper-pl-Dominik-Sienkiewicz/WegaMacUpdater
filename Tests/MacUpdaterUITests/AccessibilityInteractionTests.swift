@@ -142,7 +142,7 @@ final class AccessibilityInteractionTests: XCTestCase {
             endingAt: "private var screenBody: some View"
         )
         XCTAssertTrue(selectAllRow.contains("SelectionCheckbox("))
-        XCTAssertTrue(selectAllRow.contains("scan.toggleAll(filter: updateFilter)"))
+        XCTAssertTrue(selectAllRow.contains("scan.toggleAll(filter: updateFilter, expanded: Set(expandedBatch.map(\\.key)))"))
         XCTAssertFalse(selectAllRow.contains("onTapGesture"))
 
         // `SelectionCheckbox` is a `Button`, so the space bar activates it as a system

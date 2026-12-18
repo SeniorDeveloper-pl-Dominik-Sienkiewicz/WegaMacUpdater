@@ -62,12 +62,13 @@ struct ScanRoundButtonTests {
         #expect(content.contains("VStack(spacing: 8) {"), "narrow stacks it above the circle")
     }
 
-    @Test func updatesBuildsItFromTheStoresGatesInTwoPlaces() throws {
+    @Test func updatesBuildsItFromTheStoresGatesInThreePlaces() throws {
         let view = try source("Sources/MacUpdater/UpdateView.swift")
         #expect(view.contains("state: ScanRoundButtonState.resolve(canStartCheck: scan.canStartCheck, canCancelScan: scan.canCancelScan)"))
         #expect(view.contains("onStart: { scan.startCheck() }, onCancel: { scan.cancelScan() }"))
-        #expect(view.contains("scanButton: scanRoundButton(style: .band)"), "the band, „Wszystko aktualne” included")
-        #expect(view.components(separatedBy: "scanRoundButton(style: .").count == 3, "the band and the first scan's scene, nowhere else")
+        #expect(view.contains("scanButton: scanRoundButton(style: .band)"), "the expanded progress band")
+        #expect(view.contains("scanButton: scanRoundButton(style: .window)"), "the compact result header")
+        #expect(view.components(separatedBy: "scanRoundButton(style: .").count == 4, "compact header, progress band and first scan")
         #expect(view.contains("ScanProgressScene(progress: scan.progress, catalogRefreshing: scan.isRefreshingCatalog, accessory: scanRoundButton(style: .window))"),
                 "in the first scan's scene")
         let scene = try source("Sources/MacUpdater/ScanBusyOverlay.swift")

@@ -95,7 +95,14 @@ extension ScanStore {
         let regularCasks = Set(brewOutdated?.casks.map(\.name) ?? [])
         return QueuedCaskReplacement.candidates(
             in: apps, installations: installationChecks, regularCasks: regularCasks, profiles: caskProfiles
-        ).filter { !filter.isSecurityOnly || isSecurityApp($0.app) }
+        ).filter { replacement in
+            switch filter {
+            case .all, .apps: true
+            case .cli: false
+            case .security: isSecurityApp(replacement.app)
+            case .attention: !replacement.ownsInstallation || isSecurityApp(replacement.app)
+            }
+        }
     }
 
     func toggleQueuedCaskReplacement(_ app: ManualOutdatedApp) {

@@ -44,6 +44,7 @@ struct UpdateView: View {
     /// UXP-35 — ⌘F's query, typed in the field `DetailColumn` mounts beside this view. It never
     /// filters the list; the row above the list answers it.
     var searchQuery: String = ""
+    var onOpenInventoryMatch: ((String) -> Void)?
     /// Wega's current line — a quip or her state's line — which the band above the list
     /// speaks.
     let wegaLine: String
@@ -75,7 +76,9 @@ struct UpdateView: View {
     @State private var showsHiddenRules = false
     @State private var showsRunSummary = false
     /// UX-18 — how the list is grouped; by urgency unless the user picks by source.
-    @AppStorage(UpdateGrouping.storageKey) private var grouping: UpdateGrouping = .default
+    @State var table = UpdateTableState()
+    @State var searchJump: UpdateSearchJump?
+    @AppStorage(UpdateGrouping.storageKey) var grouping: UpdateGrouping = .default
 
     private var displayedReport: UpdateRunReport? { showsRunSummary ? scan.runReport : nil }
     private var allItems: [OutdatedItem] { scan.allItems }
@@ -84,7 +87,7 @@ struct UpdateView: View {
     private var updateTargets: [OutdatedItem] { scan.updateTargets(for: updateFilter) }
     private var updateTargetKeys: Set<String> { Set(updateTargets.map(\.key)) }
     private var selectedVisibleCount: Int {
-        scan.selected.intersection(visibleItems.map(\.key)).count
+        scan.selected.intersection(expandedBatch.map(\.key)).count
     }
     /// One answer for the button and for ⌘⏎. They used to carry the condition separately and
     /// had already drifted; both now miss the same way when a scan is running.
@@ -141,6 +144,9 @@ struct UpdateView: View {
             // the pane after switching away from it. Clear it so the detail pane never
             // describes an item that's no longer in the visible list.
             .onChange(of: updateFilter) { _, filter in
+                showUpdateConfirmation = false
+                clearPendingUpdate()
+                scan.showPlanPreview = false
                 UpdateFilterInteraction.apply(filter, to: scan)
             }
             .onChange(of: scan.runReport?.finishedAt) { _, finishedAt in
@@ -208,9 +214,9 @@ struct UpdateView: View {
                 run: { scan.cancelScan() }
             ))
             .focusedSceneValue(\.selectAllVisibleAction, WegaMenuAction(
-                isEnabled: scan.status == .results && !visibleItems.isEmpty
+                isEnabled: scan.status == .results && !expandedBatch.isEmpty
                     && ScanSelectionGate.allowsListSelection(isRefreshing: scan.isRefreshing, isUpdating: scan.updating) && displayedReport == nil,
-                run: { scan.selectAllVisible(filter: updateFilter) }
+                run: { scan.selectAllVisible(filter: updateFilter, expanded: Set(expandedBatch.map(\.key))) }
             ))
     }
 
@@ -265,7 +271,7 @@ struct UpdateView: View {
         VStack(spacing: 0) {
             resultsBand
                 .padding(.horizontal, WegaLayout.listGutter)
-                .padding(.top, WegaLayout.sectionSpacing)
+                .padding(.top, WegaLayout.listGutter)
             VStack(alignment: .leading, spacing: 12) {
                 if displayedReport != nil {
                     UpdateRunSummaryHeader(remainingCount: scan.scopeCounts.all, categoryHasRows: scopeHasUpdates,
@@ -279,7 +285,7 @@ struct UpdateView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, WegaLayout.selectionColumnInset)
-            .padding(.vertical, WegaLayout.sectionSpacing)
+            .padding(.vertical, 10)
 
             // The band and log stay outside the locked screen so their controls remain live.
             screenBody
@@ -294,6 +300,7 @@ struct UpdateView: View {
                     .padding(.horizontal, WegaLayout.listGutter)
                     .padding(.bottom, WegaLayout.listGutter)
             }
+            resultsQueue
         }
     }
 
@@ -302,12 +309,12 @@ struct UpdateView: View {
         HStack(spacing: WegaLayout.checkboxSpacing) {
             // Select-all row. It sits outside `listColumn` and `screenBody`, so it inherits
             // neither of their disabled regions and carries both gates itself.
-            if !visibleItems.isEmpty {
+            if !expandedBatch.isEmpty {
                 SelectionCheckbox(
                     state: selectAllState,
                     accessibilityLabel: tr("Zaznacz wszystko"),
                     accessibilityValue: selectionSummary,
-                    toggle: { scan.toggleAll(filter: updateFilter) }
+                    toggle: { scan.toggleAll(filter: updateFilter, expanded: Set(expandedBatch.map(\.key))) }
                 )
                 .disabled(!ScanSelectionGate.allowsListSelection(isRefreshing: scan.isRefreshing, isUpdating: scan.updating))
             } else {
@@ -319,36 +326,31 @@ struct UpdateView: View {
         }
     }
 
-    /// The dusk band: what the scan found, the queue, and the round update button. It is the
-    /// whole path to an update — the button takes today's gate, help text and confirmation.
-    ///
-    /// REL-12 — while the update runs the band carries its stop. It does not kill the package
-    /// manager mid-install; it stops the run at the next package boundary, which is the only
-    /// safe place to stop.
+    /// Scan, execution and report states keep their expanded progress controls.
+    @ViewBuilder
     private var resultsBand: some View {
-        let presentation = bandPresentation
-        return UpdateBand(
-            presentation: presentation,
-            scan: scan.isRefreshing ? scanPresentation : nil,
-            run: scan.updating ? runPresentation : nil,
-            planLinkEnabled: ScanSelectionGate.allowsScreenInteraction(isUpdating: scan.updating),
-            onShowPlan: { scan.showPlanPreview = true },
-            onStop: { scan.cancelUpdate() },
-            onShowLog: { scan.showLog = true },
-            summary: displayedReport.map(summaryPresentation),
-            onCloseSummary: { showsRunSummary = false },
-            scanButton: scanRoundButton(style: .band),
-            action: { layout in
-                UpdateBandButton(
-                    title: presentation.buttonTitle,
-                    count: presentation.buttonCount,
-                    accessibilityLabel: presentation.buttonAccessibilityLabel,
-                    diameter: layout.buttonDiameter,
-                    action: requestUpdate
-                )
-                .disabled(!allowsUpdateRun)
-                .help(updateButtonHelp)
-            }
+        if scan.isRefreshing || scan.updating || displayedReport != nil {
+            UpdateBand(
+                presentation: bandPresentation, scan: scan.isRefreshing ? scanPresentation : nil,
+                run: scan.updating ? runPresentation : nil, planLinkEnabled: false, onShowPlan: {},
+                onStop: { scan.cancelUpdate() }, onShowLog: { scan.showLog = true },
+                summary: displayedReport.map(summaryPresentation), onCloseSummary: { showsRunSummary = false },
+                scanButton: scanRoundButton(style: .band), action: { _ in EmptyView() }
+            )
+        } else {
+            UpdateResultsHeader(
+                presentation: bandPresentation, sourceReports: scan.sourceReports,
+                scanButton: scanRoundButton(style: .window))
+        }
+    }
+
+    private var resultsQueue: some View {
+        UpdateResultsQueue(
+            presentation: bandPresentation,
+            allowsRun: allowsUpdateRun && displayedReport == nil,
+            allowsPlan: ScanSelectionGate.allowsScreenInteraction(isUpdating: scan.updating)
+                && !scan.isRefreshing && displayedReport == nil,
+            help: updateButtonHelp, onShowPlan: { scan.showPlanPreview = true }, onRun: requestUpdate
         )
     }
 
@@ -373,7 +375,8 @@ struct UpdateView: View {
             incompleteNote: scan.lastScanComplete ? nil : tr("skan niepełny"),
             handOffCount:   scan.handOffCount(for: updateFilter),
             catalogAgeMinutes: scan.catalogAgeMinutes,
-            nothingToUpdate:   !hasUpdates
+            nothingToUpdate:   !hasUpdates,
+            hiddenCount:       scan.rulesHidingResults.count
         )
     }
 
@@ -433,7 +436,13 @@ struct UpdateView: View {
                 UpdatesSearchAnswerRow(answer: answer, inventoryReadAt: inventory.lastReadAt, inventoryProblem: inventory.errorMessage,
                                        reportTarget: UpdatesSearch.reportTarget(for: answer, query: searchQuery, inventory: inventory.apps),
                                        onShow: showSearchMatch, onShowRules: { showRules(for: answer) },
-                                       onOpenInventory: { onNavigate?(.inventory) })
+                                       onOpenInventory: {
+                                           if let query = UpdatesSearch.normalized(searchQuery), let onOpenInventoryMatch {
+                                               onOpenInventoryMatch(query)
+                                           } else {
+                                               onNavigate?(.inventory)
+                                           }
+                                       })
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
             }
@@ -475,8 +484,13 @@ struct UpdateView: View {
     }
 
     private var searchRows: [UpdatesSearch.Row] {
-        UpdatesSearch.rows(items: allItems, visibleKeys: Set(visibleItems.map(\.key)), caskAppPaths: scan.caskIconPaths,
-                           manual: visibleManual, filter: updateFilter, isSecurity: scan.isSecurityApp)
+        let unresolved = scan.unresolvedDockerItems + scan.unresolvedServiceItems
+        let rows = scan.visibleItems(for: .all) + unresolved
+        let matching = updateFilter == .security || updateFilter == .cli ? [] : unresolved
+        let attention = updateFilter == .attention ? Set(scan.manualUpdates(for: .attention).map(QueuedCaskReplacement.key(for:))) : []
+        return UpdatesSearch.rows(items: rows, visibleKeys: Set((visibleItems + matching).map(\.key)),
+                                  caskAppPaths: scan.caskIconPaths, manual: visibleManual, filter: updateFilter,
+                                  isSecurity: scan.isSecurityApp, isAttention: { attention.contains(QueuedCaskReplacement.key(for: $0)) })
     }
 
     /// Opens a match in the inspector. One the category on screen hides brings back „Wszystkie”
@@ -484,6 +498,8 @@ struct UpdateView: View {
     private func showSearchMatch(_ row: UpdatesSearch.Row) {
         if !row.inCurrentScope { onScopeChange?(.all) }
         scan.inspectedKey = row.key
+        showsRunSummary = false
+        revealMatch(row.key)
     }
 
     /// The rules sheet when it lists the rule the answer names; Settings → Paused updates otherwise.
@@ -536,7 +552,8 @@ struct UpdateView: View {
     }
 
     private var scopeHasUpdates: Bool {
-        Self.filterHasContent(updateFilter, items: allItems, manual: visibleManual, isSecurity: scan.isSecurityApp)
+        if updateFilter == .attention { return scan.scopeCounts.attention > 0 }
+        return Self.filterHasContent(updateFilter, items: allItems, manual: visibleManual, isSecurity: scan.isSecurityApp)
     }
 
     private var showsRows: Bool { scopeHasUpdates || !scan.restartCandidates.isEmpty }
@@ -549,9 +566,13 @@ struct UpdateView: View {
                 // REL-09 — an empty list only means "up to date" when the scan behind it heard
                 // from every source. After a restart with the network down it used to mean
                 // nothing at all, and said the most reassuring thing on the screen anyway.
-                if scan.lastScanComplete {
+                switch UpdateEmptyState.resolve(complete: scan.lastScanComplete, hidden: hiddenRuleCount) {
+                case .current:
                     EmptyHero(pose: .sleep, title: tr("Wszystko aktualne"), message: tr("Wega się zdrzemnie. Zajrzymy znowu za jakiś czas."), compact: true, playful: true)
-                } else {
+                case .hidden:
+                    EmptyHero(pose: .idle, title: tr("Aktualizacje ukryte przez reguły"),
+                              message: tr("Przejrzyj reguły, aby ponownie wyświetlić ukryte aktualizacje."), compact: true)
+                case .incomplete:
                     EmptyHero(pose: .sad,
                               title: tr("Nie wiem, czy wszystko aktualne"),
                               message: tr("Ostatni skan nie dostał odpowiedzi od wszystkich źródeł — pusta lista nic tu nie znaczy. Odśwież, gdy wróci połączenie."),
@@ -567,36 +588,49 @@ struct UpdateView: View {
                     .padding(.bottom, WegaLayout.listGutter)
             }
         } else if showsRows {
-            ScrollView {
-                LazyVStack(spacing: WegaLayout.sectionSpacing) {
-                    switch grouping {
-                    case .urgency: urgencyGroupedSections
-                    case .source:  sourceGroupedSections
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: WegaLayout.sectionSpacing) {
+                        if scopeHasUpdates {
+                            UpdateTableHeader(column: table.column, ascending: table.ascending) { table.sort(by: $0) }
+                        }
+                        switch grouping {
+                        case .urgency: urgencyGroupedSections
+                        case .source:  sourceGroupedSections
+                        }
+                        if hiddenRuleCount > 0 {
+                            HiddenByRulesRow(count: hiddenRuleCount) { showsHiddenRules = true }
+                        }
+                        MissingAppHint(onOpenInventory: { onNavigate?(.inventory) })
+                        if !scan.restartCandidates.isEmpty {
+                            RestartSection(
+                                candidates: scan.restartCandidates,
+                                busyProcess: scan.restartBusy,
+                                onRestart: { info in Task { await scan.restartApp(info) } },
+                                pendingForce: scan.pendingForceRestart,
+                                onForce: { info in Task { await scan.confirmForceRestart(info) } },
+                                onKeepOpen: { info in scan.keepAppOpen(info) },
+                                onDismissForcePrompt: { info in scan.dismissForceRestartPrompt(info) }
+                            )
+                        }
+                        // During a run the log sits under the list instead, outside the disabled
+                        // screen (`resultsView`), without tap-trust buttons the busy mutex would refuse.
+                        if scan.showLog && !scan.updating {
+                            BrewLogPanel(lines: scan.brewLog, tapTrust: scan.tapTrustActions) { scan.showLog = false }
+                        }
                     }
-                    if hiddenRuleCount > 0 {
-                        HiddenByRulesRow(count: hiddenRuleCount) { showsHiddenRules = true }
-                    }
-                    MissingAppHint(onOpenInventory: { onNavigate?(.inventory) })
-                    if !scan.restartCandidates.isEmpty {
-                        RestartSection(
-                            candidates: scan.restartCandidates,
-                            busyProcess: scan.restartBusy,
-                            onRestart: { info in Task { await scan.restartApp(info) } },
-                            pendingForce: scan.pendingForceRestart,
-                            onForce: { info in Task { await scan.confirmForceRestart(info) } },
-                            onKeepOpen: { info in scan.keepAppOpen(info) },
-                            onDismissForcePrompt: { info in scan.dismissForceRestartPrompt(info) }
-                        )
-                    }
-                    // During a run the log sits under the list instead, outside the disabled
-                    // screen (`resultsView`), without tap-trust buttons the busy mutex would refuse.
-                    if scan.showLog && !scan.updating {
-                        BrewLogPanel(lines: scan.brewLog, tapTrust: scan.tapTrustActions) { scan.showLog = false }
-                    }
+                    .padding(WegaLayout.listGutter)
                 }
-                .padding(WegaLayout.listGutter)
+                .scrollEdgeEffectStyle(.soft, for: .top)
+                .task(id: searchJump) {
+                    guard let jump = searchJump else { return }
+                    if let group = jump.group { proxy.scrollTo(Optional(group), anchor: .top) }
+                    await Task.yield()
+                    guard !Task.isCancelled, searchJump == jump else { return }
+                    proxy.scrollTo(jump.key, anchor: .center)
+                    searchJump = nil
+                }
             }
-            .scrollEdgeEffectStyle(.soft, for: .top)
         } else {
             VStack(spacing: 0) {
                 EmptyHero(
@@ -605,6 +639,9 @@ struct UpdateView: View {
                     message: tr("W tej kategorii nie ma teraz aktualizacji. Przełącz kategorię nad listą."),
                     compact: true
                 )
+                Button(tr("Pokaż wszystkie aktualizacje")) { onScopeChange?(.all) }
+                    .buttonStyle(.link)
+                    .padding(.bottom, 8)
                 if hiddenRuleCount > 0 {
                     HiddenByRulesRow(count: hiddenRuleCount) { showsHiddenRules = true }
                         .padding(.bottom, WegaLayout.listGutter)
@@ -706,11 +743,11 @@ struct UpdateView: View {
     }
 
     private var selectAllState: SelectAllState {
-        UpdatePlanner.selectAllState(selectedCount: selectedVisibleCount, totalCount: visibleItems.count)
+        UpdatePlanner.selectAllState(selectedCount: selectedVisibleCount, totalCount: expandedBatch.count)
     }
 
     private var selectionSummary: String {
-        trf("%@ z %@ zaznaczonych", "\(selectedVisibleCount)", "\(visibleItems.count)")
+        trf("%@ z %@ zaznaczonych", "\(selectedVisibleCount)", "\(expandedBatch.count)")
     }
 
     private func requestUpdate() {
@@ -727,6 +764,9 @@ struct UpdateView: View {
         pendingCaskReplacements = []
     }
 
+}
+
+extension UpdateView {
     private func caskReplacementDescription(_ replacement: QueuedCaskReplacement) -> String {
         let destination = (replacement.app.path.path as NSString).abbreviatingWithTildeInPath
         return replacement.ownsInstallation
@@ -755,6 +795,9 @@ struct UpdateView: View {
         }
     }
 
+}
+
+extension UpdateView {
     // MARK: Pin
 
     func requestPin(_ item: OutdatedItem) {
@@ -767,12 +810,13 @@ struct UpdateView: View {
 
     /// Whether the given filter would surface at least one update section.
     static func filterHasContent(_ filter: UpdateFilter, items: [OutdatedItem], manual: [ManualOutdatedApp],
-                                 isSecurity: (ManualOutdatedApp) -> Bool) -> Bool {
+                                 isSecurity: (ManualOutdatedApp) -> Bool, isAttention: (ManualOutdatedApp) -> Bool = { _ in false }) -> Bool {
         switch filter {
         case .all:      return !items.isEmpty || !manual.isEmpty
         case .apps:     return items.contains { $0.kind.category == .apps } || !manual.isEmpty
         case .cli:      return items.contains { $0.kind.category == .cli }
         case .security: return manual.contains(where: isSecurity)
+        case .attention: return manual.contains(where: isAttention)
         }
     }
 

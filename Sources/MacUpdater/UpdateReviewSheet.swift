@@ -82,11 +82,10 @@ struct UpdateReviewSheet: View {
                     VersionArrow(from: item.from ?? "—", to: item.to ?? "—", style: .full)
                 }
                 Spacer()
-                Button(tr("Usuń z planu")) {
+                ReviewActionButton(title: tr("Usuń z planu"), label: tr("Usuń z planu") + " " + item.name) {
                     _ = scan.removing(item.key, from: review, filter: filter)
                 }
                 .disabled(!current)
-                .accessibilityLabel(tr("Usuń z planu") + " " + item.name)
             }
             if item.kind == .cask {
                 if let path, replacement == nil {
@@ -136,6 +135,28 @@ struct UpdateReviewSheet: View {
             }.frame(maxWidth: .infinity, alignment: .leading)
         } label: {
             Text(tr("Polecenia techniczne")).font(.wega(.headline))
+        }
+    }
+}
+
+struct ReviewActionButton: View {
+    @Environment(\.isEnabled) private var isEnabled
+    let title: String
+    var label: String?
+    let action: () -> Void
+
+    var body: some View {
+        let button = Button(title, action: action).accessibilityLabel(label ?? title)
+        if NSApp.isFullKeyboardAccessEnabled {
+            button
+        } else {
+            button
+                .focusable(isEnabled)
+                .onKeyPress(.space) {
+                    guard isEnabled else { return .ignored }
+                    action()
+                    return .handled
+                }
         }
     }
 }

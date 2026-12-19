@@ -28,7 +28,7 @@ struct UpdateRunFollowUp: View {
                     }
                 }
                 .fixedSize()
-                Button(trf("Przejrzyj ponowienie (%@)", "\(selected.count)")) {
+                ReviewActionButton(title: trf("Przejrzyj ponowienie (%@)", "\(selected.count)")) {
                     if scan.makeRetryReview(selected, for: filter) != nil { scan.showPlanPreview = true }
                 }
                 .disabled(selected.isEmpty || !scan.canStartCheck || scan.manualBusy != nil || scan.reservedReviewID != nil)

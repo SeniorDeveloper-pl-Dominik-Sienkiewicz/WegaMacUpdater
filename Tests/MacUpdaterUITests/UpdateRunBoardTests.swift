@@ -64,7 +64,7 @@ struct UpdateRunBoardTests {
     }
 
     /// Wega stands still for the whole run: she sniffs only while a scan runs, so the state the
-    /// run starts with is calm, and its words stay.
+    /// run starts with is the stationary watching pose, and its words stay.
     @Test func aRunStartsWithWegaStandingStill() async throws {
         let (harness, keys) = Self.harness(npmFails: false)
         let recorder = WegaStateRecorder()
@@ -73,7 +73,9 @@ struct UpdateRunBoardTests {
         await harness.store.runUpdate(targetKeys: keys.all)
 
         let start = try #require(recorder.states.first { $0.line == tr("Aktualizuję, chwila…") }, "the run announced itself")
-        #expect(start.pose == .idle)
+        #expect(start.pose == .watching)
+        #expect(!WegaScene.canPlay(start.pose, portrait: .none, hidden: false))
+        #expect(WegaAttention.holdsBall(bannerVariant: nil, isUpdating: true, dialogOpen: false))
     }
 
     @Test func aRunWalksEveryRowAndLaneThroughWhatItKnowsAndClearsTheBoard() async {

@@ -15,6 +15,7 @@ struct InventoryView: View {
     var onReviewUninstall: ((URL) -> Void)?
     var initialSearch: String?
     @Bindable var session = InventorySession()
+    @State private var tableWidth: CGFloat = 600
     var onInspect: (() -> Void)?
 
     private var search: String {
@@ -190,7 +191,8 @@ struct InventoryView: View {
                                            scope: footprintScope)
             }
 
-            SortHeader(order: $session.order, ascending: $session.sortAsc, footprintScope: footprintScope)
+            SortHeader(layout: $session.layout, width: tableWidth, footprintScope: footprintScope)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tableWidth = max(0, $0 - 44) }
 
             WegaCard(padded: false) {
                 list(rows: rows, empty: empty, presentations: presentations, duplicates: duplicates)
@@ -291,7 +293,8 @@ struct InventoryView: View {
                                 session.inspect(app)
                                 onInspect?()
                             },
-                            order: order,
+                            layout: session.layout,
+                            width: tableWidth,
                             footprint: currentFootprints[app.installation],
                             change: currentMeasurement?.changes[app.installation],
                             showsLocation: app.bundleIdentifier.map(duplicates.contains) ?? false,
@@ -476,7 +479,9 @@ private struct NpmGlobalsList: View {
 private struct InventoryRow: View {
     let app: ApplicationInfo
     let inspect: () -> Void
-    let order: InventoryView.Order
+    let layout: InventoryLayout
+    let width: CGFloat
+    private var order: InventoryView.Order { layout.order }
     let footprint: InventoryFootprint?
     let change: InventoryFootprintChange?
     /// REL-16: only shown for an app installed in more than one place — an
@@ -497,7 +502,7 @@ private struct InventoryRow: View {
         case .appStore: parts = ["App Store"]
         case .npm, .manual: parts = [tr("Ręcznie")]
         }
-        if order == .key(.bundleId) { parts.append(app.bundleIdentifier ?? "—") }
+        if layout.showBundleID || order == .key(.bundleId) { parts.append(app.bundleIdentifier ?? "—") }
         if order == .key(.updateDate) {
             parts.append(trf("Aktualizacja %@", app.updateDate?.formatted(date: .numeric, time: .omitted) ?? "—"))
         }
@@ -508,12 +513,13 @@ private struct InventoryRow: View {
     }
 
     var body: some View {
-        InventoryColumns {
+        InventoryColumns(columns: layout.columns(width: width), showVersion: layout.showVersion) {
             Button(action: inspect) {
                 WegaFamilyRow(icon: "app", title: app.name, detail: detail, appIcon: app.path)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(.vertical, layout.density == .compact ? -3 : 2)
             .help(detail)
             .accessibilityHint(tr("Panel szczegółów"))
         } status: {

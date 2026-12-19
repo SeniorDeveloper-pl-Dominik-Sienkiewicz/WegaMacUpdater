@@ -119,7 +119,7 @@ extension ScanStore {
             } ?? tr("Przywrócono poprzednią wersję."),
             autoDismiss: false
         ))
-        emitWegaState(WegaState(pose: .happy, line: trf("Cofnęłam %@ do wersji %@.", "\(undoable.token)", "\(restoredVersion ?? "—")")))
+        emitWegaState(WegaState(pose: .returning, line: trf("Cofnęłam %@ do wersji %@.", "\(undoable.token)", "\(restoredVersion ?? "—")")))
         // In place over a result (an undo from the summary keeps the summary on screen); with
         // nothing on Updates to keep, the check takes that screen as any first scan does.
         await runCheck(emitActivity: false, lightweight: true, quiet: scansInPlace, operationLease: operationLease)

@@ -128,6 +128,7 @@ enum UpdateBandMode: Equatable {
 /// button was (`UpdateBandPresentation.nothingToUpdate`). It used to give way to a plain heading,
 /// so on an up-to-date Mac it came and went with every scan.
 struct UpdateBand<Action: View>: View {
+    @AppStorage(CompanionStyle.storageKey) private var style = CompanionStyle.friendly
     let presentation: UpdateBandPresentation
     let scan: UpdateBandScanPresentation?
     let run: UpdateBandRunPresentation?
@@ -195,7 +196,7 @@ struct UpdateBand<Action: View>: View {
         switch layout {
         case .regular:
             HStack(spacing: 20) {
-                WegaHead(pose: wegaPose, size: WegaLayout.bandWegaSize)
+                WegaHead(pose: wegaPose, size: WegaLayout.bandWegaSize, location: .band)
                     .sniffing(scan != nil)
                     .accessibilityHidden(true)
                 textColumn(layout)
@@ -208,7 +209,7 @@ struct UpdateBand<Action: View>: View {
             }
         case .compact:
             HStack(spacing: 14) {
-                WegaHead(pose: wegaPose, size: WegaLayout.bandWegaCompactSize)
+                WegaHead(pose: wegaPose, size: WegaLayout.bandWegaCompactSize, location: .band)
                     .sniffing(scan != nil)
                     .accessibilityHidden(true)
                 textColumn(layout)
@@ -231,8 +232,11 @@ struct UpdateBand<Action: View>: View {
     private var wegaPose: WegaPose {
         switch mode {
         case .scan:     .sniff
-        case .upToDate: presentation.incompleteNote == nil ? .sleep : .sad
-        default:        .idle
+        case .run:      .watching
+        case .summary(let summary):
+            WegaScene.summary(updated: summary.updated, planned: summary.planned, complete: summary.scanComplete)
+        case .upToDate, .results:
+            WegaScene.scanResult(count: presentation.totalCount, complete: presentation.incompleteNote == nil)
         }
     }
 
@@ -257,12 +261,12 @@ struct UpdateBand<Action: View>: View {
     private func textColumn(_ layout: UpdateBandLayout) -> some View {
         VStack(alignment: .leading, spacing: WegaLayout.compactSpacing) {
             eyebrow(layout)
-            Text(mode.headline(results: presentation))
+            Text(style.line(mode.headline(results: presentation)))
                 .font(.wega(layout.headlineStyle, weight: .semibold))
                 .foregroundStyle(Color.wegaBandText)
                 .lineLimit(mode.headlineLineLimit(in: layout))
                 .accessibilityAddTraits(.isHeader)
-            let line = mode.line(results: presentation)
+            let line = style.line(mode.line(results: presentation))
             if !line.isEmpty {
                 Text(line)
                     .font(.wega(.callout))

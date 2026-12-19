@@ -62,10 +62,29 @@ package is handed to you to run yourself (see [The Wega helper](#the-wega-helper
 
 ## 2. Your first scan
 
-1. Open Wega. The window opens on the **Updates** screen, showing the last scan's result
-   straight away, and starts refreshing it by itself. That refresh runs in the band above
-   the list — the rows stay put and readable, and **Cancel** stops it. On a first launch
-   there is nothing to show yet, so the scan takes the window instead, with Wega sniffing.
+1. On a new installation, open Wega in the foreground to see **Meet Wega**.
+   The five steps introduce the sources, a practice queue and the limits of rollback.
+   Click Firefox for details or tick its box to change the practice count. Try both
+   backup examples. These choices never change your queue, rules or permissions.
+   **Back** preserves the practice selection. Press Return to advance, ⌘← to go back
+   or Escape to close. In the practice queue, Space toggles Firefox and ⌘I opens
+   its details. On the final page, Return goes back to the window. Choose **Check
+   for updates** or press ⌘Return to start a real scan when available. Skip and
+   close are remembered. They leave the next automatic check on the configured
+   interval without starting a scan immediately.
+
+   Existing installations retain the normal launch refresh. Open **Help → Meet Wega**
+   to try the guide after an upgrade, or **Help → Open tutorial** to repeat it.
+   Wega waits for startup recovery and important alerts. When a scan is already
+   running the guide shows progress. In **Settings → General → Message style**,
+   choose Friendly or Professional. The shorter style keeps security warnings,
+   password requests and removal confirmations intact. In the same section,
+   choose **Appearance → System** to follow macOS, or choose **Light** or **Dark**.
+   The change applies to open windows, the tutorial and the menu bar panel.
+
+   On later launches, Wega shows the last scan and refreshes the list. That refresh
+   runs in the band above the list. The rows stay readable and **Cancel** stops it.
+   With no saved result the scan takes the window instead.
    If Homebrew's catalog was refreshed less than 30 minutes ago, this launch scan keeps it
    instead of running `brew update` again, and the band says so with a chip — **"Homebrew
    catalog from 12 min ago"**. Anything that does not look at the clock — **Check now**
@@ -140,6 +159,13 @@ Wega goes and gets them anyway:
   from disk (or from the background menu-bar check, whichever is newer). If a restored
   result is stale it says so — e.g. *"Found 12 Jul, 21:14"* in a warning tint — rather than
   passing an old result off as fresh.
+
+**Table layout.** Use the sliders in the header of **Updates** or **Inventory**
+to select Compact or Comfortable rows. Drag a header separator to resize a
+column. In Updates you can hide the installed version or source. In Inventory
+you can hide the version or show the bundle identifier. Each screen remembers
+its own settings and sort order. Updates also remembers collapsed groups.
+Choose **Reset layout** to restore the current table and its default sorting.
 
 **Finding an app.** Press **⌘F** on **Updates** and type a name; the field is **Find an app**.
 The list does not narrow. One answer row appears above it instead. When the app is among the
@@ -679,6 +705,7 @@ opens this guide.
 | **⌘.** | **Cancel Scan**, or, while an update runs, **Stop After Active Installs**. |
 | **⇧⌘A** | **Select All Visible** rows — only on **Updates**. |
 | **⌥⌘I** | **Show Inspector** — opens or closes the details panel in Updates and Inventory. |
+| **⌘K** | **Command palette** — search in English or Polish. Select with ↑ or ↓ and press Return. Escape returns to the previous field. Undo and duplicate commands open a review without changing files. |
 | **⌘F** | **Find on This Screen** — focuses the search field on **Updates** (**Find an app**), **Logs**, **Uninstall**, **Inventory** and **Cleanup** (tools and paths); disabled on the other screens, which have none. |
 | **⇧⌘F** | **Find in inventory** — goes to **Inventory** and focuses its search field, from any screen. |
 | **⌘1** | Updates (all categories). |

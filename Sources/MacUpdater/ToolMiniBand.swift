@@ -49,6 +49,7 @@ struct ToolMiniBand: View {
     let action: ToolMiniBandAction?
     let state: ToolMiniBandState
     var isCollapsed = false
+    @Environment(\.wegaUndoActive) private var undoActive
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -99,7 +100,7 @@ struct ToolMiniBand: View {
     @ViewBuilder
     private func head(size: CGFloat) -> some View {
         if let pose = state.headPose {
-            WegaHead(pose: pose, size: size)
+            WegaHead(pose: undoActive ? .returning : pose, size: size, location: .band)
                 .sniffing(state.isScanning)
                 .accessibilityHidden(true)
         }

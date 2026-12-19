@@ -1,7 +1,7 @@
 import Foundation
 import MacUpdaterCore
 
-enum UpdateListGroup: Hashable {
+enum UpdateListGroup: String, Codable, Hashable {
     case apps, cli, security, needsYou
     case cask, formula, appStore, npm, docker, services, brewManual, otherManual, storeManual
     case replacements
@@ -31,7 +31,17 @@ enum UpdateListGroup: Hashable {
 }
 
 /// Presentation order never changes the planner's execution order or the identity of an installation.
-struct UpdateTableState {
+struct UpdateTableState: Codable, Equatable {
+    var layout = UpdateColumnLayout()
+    static let storageKey = "wega.updates.layout.v1"
+    var encoded: Data { (try? JSONEncoder().encode(self)) ?? Data() }
+
+    static func restore(_ data: Data) -> Self {
+        guard data.count <= 8192, let value = try? JSONDecoder().decode(Self.self, from: data),
+              value.layout.isValid else { return Self() }
+        return value
+    }
+
     private(set) var column: UpdateSortColumn?
     private(set) var ascending = true
     private(set) var collapsed: Set<UpdateListGroup> = []

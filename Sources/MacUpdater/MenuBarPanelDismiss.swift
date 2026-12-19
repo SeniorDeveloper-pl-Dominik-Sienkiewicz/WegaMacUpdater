@@ -15,12 +15,20 @@ final class MenuBarPanelDismiss {
 }
 
 /// A zero-size view that hands its hosting window to a `MenuBarPanelDismiss` once it is in one.
-struct MenuBarPanelWindowReader: NSViewRepresentable {
+struct MenuBarPanelWindowReader: View {
     let dismiss: MenuBarPanelDismiss
+
+    var body: some View {
+        HostingWindowReader { [dismiss] window in dismiss.window = window }
+    }
+}
+
+struct HostingWindowReader: NSViewRepresentable {
+    let onWindow: @MainActor (NSWindow?) -> Void
 
     func makeNSView(context _: Context) -> WindowReportingView {
         let view = WindowReportingView()
-        view.onWindow = { [dismiss] window in dismiss.window = window }
+        view.onWindow = onWindow
         return view
     }
 

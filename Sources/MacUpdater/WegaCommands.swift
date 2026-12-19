@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import MacUpdaterCore
 
 // MARK: - UX-10 — pozycje menu i skróty klawiaturowe
@@ -118,6 +119,13 @@ extension FocusedValues {
 /// screen being torn down and rebuilt on every tab switch.
 @MainActor
 final class WegaCommandCenter: ObservableObject {
+    let paletteRequests = PassthroughSubject<NSWindow, Never>()
+
+    func requestPalette() {
+        guard let window = NSApp.keyWindow, window.sheetParent == nil, window.attachedSheet == nil else { return }
+        paletteRequests.send(window)
+    }
+
     /// Bumped per screen by ⌘F and ⇧⌘F. Monotonic, so a repeat request while already on the
     /// screen still trips the view's `.onChange`.
     @Published private(set) var searchFocusRequests: [SidebarTab: Int] = [:]
@@ -199,6 +207,7 @@ enum WegaMenuNavigation {
 /// ⇧⌘A, ⌥⌘I, ⌘1…⌘9 and ⌘0) lives in this one `CommandMenu` so it reads as a single, discoverable place.
 struct WegaCommands: Commands {
     let commandCenter: WegaCommandCenter
+    @ObservedObject private var guide = GuideSession.shared
 
     @AppStorage("wega.sidebarSelection") private var selection: SidebarSelection = .initial
     @FocusedValue(\.startCheckAction) private var startCheck
@@ -225,6 +234,9 @@ struct WegaCommands: Commands {
         }
 
         CommandMenu(tr("Aktualizacje")) {
+            Button(tr("Paleta poleceń")) { commandCenter.requestPalette() }
+                .keyboardShortcut("k", modifiers: .command)
+            Divider()
             Button(tr("Sprawdź teraz")) { startCheck?.run() }
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(startCheck?.isEnabled != true)
@@ -276,6 +288,10 @@ struct WegaCommands: Commands {
 
         // Replaces the default item, which only says that help is not available.
         CommandGroup(replacing: .help) {
+            Button(guide.offersReplay ? tr("Poznaj Wegę") : tr("Otwórz samouczek")) {
+                guide.request()
+                NotificationRouter.shared.route(to: nil)
+            }
             Button(tr("Przewodnik po Wedze")) { openURL(AppEndpoints.shared.userGuideURL) }
         }
     }

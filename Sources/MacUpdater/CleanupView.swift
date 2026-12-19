@@ -14,6 +14,7 @@ struct CleanupView: View {
     var onReviewAppCopies: (String) -> Void = { _ in }
 
     @EnvironmentObject private var store: CleanupStore
+    @State private var duplicateReview: UUID?
     /// The Settings switch for the Files and Folders map; the section follows it, not the stored report.
     @AppStorage(CleanupTCCMap.enabledKey) private var tccMapEnabled = CleanupTCCMap.enabledByDefault
     @State private var showsPathWarning = false
@@ -60,7 +61,18 @@ struct CleanupView: View {
             selection.show(page.pill)
             store.applyTCCMapSetting()
         }
+        .onChange(of: store.duplicateReviewRequest, initial: true) { _, request in
+            guard let request else { return }
+            store.duplicateReviewRequest = nil
+            guard isIdle else { return }
+            store.filePage = .tools
+            search = ""
+            inspectedTool = nil
+            duplicateReview = request
+        }
+        .onChange(of: search) { if !search.isEmpty { duplicateReview = nil } }
         .onChange(of: page) {
+            if page != .tools { duplicateReview = nil }
             search = ""
             selection.show(page.pill)
         }
@@ -198,6 +210,10 @@ struct CleanupView: View {
         }
         if let report = store.report {
             let review = toolsReview(report)
+            if duplicateReview != nil && !review.cards.contains(where: { $0.kind == .duplicateApplications }) {
+                Text(tr("W raporcie nie ma duplikatów aplikacji do przejrzenia."))
+                    .font(.wega(.callout)).padding(.top, 8)
+            }
             if Self.isClean(review) && search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 EmptyHero(title: tr("Czysto! Nic tu po mnie."), message: tr("Wrócę z miotłą, gdy coś się nazbiera."), compact: true)
             } else {
@@ -206,7 +222,7 @@ struct CleanupView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding([.top, .horizontal], 16)
                 CleanupToolsResultsView(review: review, searching: !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                                        actions: actions)
+                                        actions: actions, duplicateReview: duplicateReview)
             }
         } else if store.phase == .scanning {
             Text(tr("Przeglądam katalogi z PATH i wersje narzędzi. Niczego nie zmieniam."))
@@ -214,6 +230,10 @@ struct CleanupView: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
+            if duplicateReview != nil {
+                Text(tr("Sprawdź narzędzia, aby zobaczyć duplikaty aplikacji."))
+                    .font(.wega(.callout)).padding(.top, 8)
+            }
             EmptyHero(pose: .idle, title: tr("Porządki w narzędziach"),
                       message: tr("Wega poszuka dodatkowych kopii i plików po aktualizacjach."), compact: true)
         }

@@ -85,7 +85,7 @@ extension ScanStore {
         brewLog = []
         showLog = true
         // C2 — Wega stands still for a run; she sniffs only while a scan runs.
-        emitWegaState(WegaState(pose: .idle, line: tr("Aktualizuję, chwila…")))
+        emitWegaState(WegaState(pose: .watching, line: tr("Aktualizuję, chwila…")))
 
         let plan          = UpdatePlanner.plan(selectedKeys: Set(packageItems.map(\.key)))
         // The rows this run is about, captured before anything changes: the post-upgrade
@@ -387,13 +387,14 @@ extension ScanStore {
             dependencies.defaults.set(true, forKey: ReadinessPresentation.dismissedKey)
             let count = report.updatedCount
             emitActivitySignal(.success)
-            emitWegaState(WegaState(pose: .happy, line: trp("Gotowe! %@ pakietów odświeżonych.", count)))
+            emitWegaState(WegaState(pose: .happy, line: trp("Gotowe! %@ pakietów odświeżonych.", count),
+                                    professionalLine: trp("Zaktualizowano %@ pakietów", count)))
             WegaLog.info(.homebrew, "Zaktualizowano \(count) pakietów")
             return
         }
         if report.publisherReviewOnly {
             emitActivitySignal(.idle)
-            emitWegaState(WegaState(pose: .alert, line: tr("Zmienił się podpis producenta")))
+            emitWegaState(WegaState(pose: .sad, line: tr("Zmienił się podpis producenta")))
             WegaLog.warning(.homebrew, "Zmienił się podpis producenta")
             return
         }
@@ -429,7 +430,7 @@ extension ScanStore {
                                   fullMessage: permission.fullMessage.map { trf(sudoTemplate, $0) }))
         }
         emitActivitySignal(.error)
-        emitWegaState(WegaState(pose: .alert, line: tr("Część pakietów się nie zaktualizowała.")))
+        emitWegaState(WegaState(pose: .sad, line: tr("Część pakietów się nie zaktualizowała.")))
         // Surface *why* each upgrade failed — the brew error block, not just the token
         // name — so the log explains the failure instead of only flagging it. The block
         // rides on the failure entry as one detail rather than as N loose lines, so

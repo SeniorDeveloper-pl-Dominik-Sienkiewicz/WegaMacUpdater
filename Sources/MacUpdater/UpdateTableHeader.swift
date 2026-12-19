@@ -1,7 +1,7 @@
 import SwiftUI
 import MacUpdaterCore
 
-enum UpdateSortColumn: CaseIterable, Hashable {
+enum UpdateSortColumn: String, Codable, CaseIterable, Hashable {
     case name, installed, available, source, rollback
 
     var title: String {
@@ -18,7 +18,19 @@ enum UpdateSortColumn: CaseIterable, Hashable {
 struct UpdateTableHeader: View {
     let column: UpdateSortColumn?
     let ascending: Bool
+    @Binding var layout: UpdateColumnLayout
+    let onReset: () -> Void
     let onSort: (UpdateSortColumn) -> Void
+    @State private var width: CGFloat = 600
+
+    init(column: UpdateSortColumn?, ascending: Bool, layout: Binding<UpdateColumnLayout> = .constant(.init()),
+         onReset: @escaping () -> Void = {}, onSort: @escaping (UpdateSortColumn) -> Void) {
+        self.column = column
+        self.ascending = ascending
+        _layout = layout
+        self.onReset = onReset
+        self.onSort = onSort
+    }
 
     var body: some View {
         UpdateTableColumns {
@@ -34,8 +46,23 @@ struct UpdateTableHeader: View {
         } rollback: {
             sortButton(.rollback)
         } menu: {
-            Color.clear.accessibilityHidden(true)
+            Menu {
+                Picker(tr("Gęstość"), selection: $layout.density) {
+                    ForEach(TableDensity.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Section(tr("Kolumny")) {
+                    Toggle(UpdateSortColumn.installed.title, isOn: $layout.showInstalled)
+                    Toggle(UpdateSortColumn.source.title, isOn: $layout.showSource)
+                }
+                Button(tr("Przywróć układ domyślny"), action: onReset)
+            } label: {
+                Label(tr("Układ tabeli"), systemImage: "slider.horizontal.3").labelStyle(.iconOnly)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .help(tr("Układ tabeli"))
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .padding(.horizontal, WegaLayout.cardPadding)
         .padding(.vertical, 4)
     }
@@ -61,6 +88,13 @@ struct UpdateTableHeader: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .trailing) {
+            if target == .name || target == .installed ||
+                (target == .available && layout.showSource && width >= UpdateTableGeometry.compactThreshold) {
+                ColumnGrip(title: target.title) { layout.adjust(target, by: $0, width: width) }
+                    .offset(x: 6)
+            }
+        }
         .help(target.title)
         .accessibilityLabel(trf("Sortuj: %@", target.title))
         .accessibilityValue(column == target ? tr(ascending ? "Rosnąco" : "Malejąco") : "")

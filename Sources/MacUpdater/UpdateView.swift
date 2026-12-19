@@ -49,6 +49,8 @@ struct UpdateView: View {
     /// speaks.
     var onShowQueue: (() -> Void)?
     let wegaLine: String
+    var professionalLine: String?
+    @AppStorage(CompanionStyle.storageKey) private var style = CompanionStyle.friendly
 
     @EnvironmentObject private var model: AppViewModel
     @EnvironmentObject private var policies: UpdatePolicyStore
@@ -74,6 +76,7 @@ struct UpdateView: View {
         nonmutating set { scan.showsRunSummary = newValue }
     }
     /// UX-18 — how the list is grouped; by urgency unless the user picks by source.
+    @AppStorage(UpdateTableState.storageKey) private var savedTable = Data()
     @State var table = UpdateTableState()
     @State var searchJump: UpdateSearchJump?
     @AppStorage(UpdateGrouping.storageKey) var grouping: UpdateGrouping = .default
@@ -111,6 +114,9 @@ struct UpdateView: View {
     var body: some View {
         content
             .disabled(!onScreen)
+            .environment(\.updateColumns, table.layout)
+            .onAppear { table = UpdateTableState.restore(savedTable) }
+            .onChange(of: table) { _, value in savedTable = value.encoded }
             .sheet(item: $pinTarget) { req in
                 PinVersionSheet(request: req) { version in
                     scan.applyPin(req, version: version)
@@ -170,7 +176,7 @@ struct UpdateView: View {
                 // The restored list is the *previous* answer, and nothing but a scan makes it
                 // the current one. Correct it without taking the window away from it — see
                 // `startLaunchRefresh()`. One-shot, so a tab switch does not re-trigger it.
-                scan.startLaunchRefresh()
+                if !GuideSession.shared.defersLaunchScan { scan.startLaunchRefresh() }
             }
             // UXP-05 — a later background round replaces the list too. `dropFirst` skips the
             // value that is already there: `restoreLastScan` weighs that one against the snapshot.
@@ -225,7 +231,7 @@ struct UpdateView: View {
     private var readyView: some View {
         EmptyHero(
             pose: .idle,
-            title: tr("Sprawdźmy, co się zestarzało"),
+            title: style.readyTitle,
             // UX-06 — name every source Wega will check (Homebrew, Mac App Store, npm and the
             // manually-checked apps), not just the first two. Before a scan we can't know which
             // are installed, so this lists what the scan covers rather than a frozen subset.
@@ -373,7 +379,7 @@ struct UpdateView: View {
             lastCheck:      scan.lastCheck,
             freshness:      scan.freshness() ?? .fresh,
             sources:        UpdateBandPresentation.SourceChip.chips(from: scan.sourceReports),
-            wegaLine:       scan.runReport == nil ? wegaLine : "",
+            wegaLine:       scan.runReport == nil ? style.line(wegaLine, professional: professionalLine) : "",
             incompleteNote: scan.lastScanComplete ? nil : tr("skan niepełny"),
             handOffCount:   scan.handOffCount(for: updateFilter),
             catalogAgeMinutes: scan.catalogAgeMinutes,
@@ -572,7 +578,7 @@ struct UpdateView: View {
                 // nothing at all, and said the most reassuring thing on the screen anyway.
                 switch UpdateEmptyState.resolve(complete: scan.lastScanComplete, hidden: hiddenRuleCount) {
                 case .current:
-                    EmptyHero(pose: .sleep, title: tr("Wszystko aktualne"), message: tr("Wega się zdrzemnie. Zajrzymy znowu za jakiś czas."), compact: true, playful: true)
+                    EmptyHero(pose: .sleep, title: tr("Wszystko aktualne"), message: style.emptyMessage, compact: true, playful: true)
                 case .hidden:
                     EmptyHero(pose: .idle, title: tr("Aktualizacje ukryte przez reguły"),
                               message: tr("Przejrzyj reguły, aby ponownie wyświetlić ukryte aktualizacje."), compact: true)
@@ -596,7 +602,10 @@ struct UpdateView: View {
                 ScrollView {
                     LazyVStack(spacing: WegaLayout.sectionSpacing) {
                         if scopeHasUpdates {
-                            UpdateTableHeader(column: table.column, ascending: table.ascending) { table.sort(by: $0) }
+                            UpdateTableHeader(column: table.column, ascending: table.ascending, layout: $table.layout, onReset: {
+                                table = UpdateTableState()
+                                grouping = .default
+                            }, onSort: { table.sort(by: $0) })
                         }
                         switch grouping {
                         case .urgency: urgencyGroupedSections

@@ -175,9 +175,10 @@ enum WegaPortrait {
             } else {
                 ctx.fill(path(WegaPortraitGeometry.eyePatch(side), s), with: .color(WegaCoat.charcoal.opacity(0.8)))
                 ctx.fill(path(WegaPortraitGeometry.eye(side), s), with: .color(WegaCoat.nose))
-                ctx.fill(ellipse(center, 50, 3.2, 2.8, s), with: .color(WegaCoat.iris))
-                ctx.fill(ellipse(center, 49.7, 1.7, 2.2, s), with: .color(WegaCoat.nose))
-                ctx.fill(ellipse(center + 0.8, 48.3, 1, 0.7, s), with: .color(WegaCoat.cream))
+                let gaze = center + (pose == .watching ? 1.7 : 0)
+                ctx.fill(ellipse(gaze, 50, 3.2, 2.8, s), with: .color(WegaCoat.iris))
+                ctx.fill(ellipse(gaze, 49.7, 1.7, 2.2, s), with: .color(WegaCoat.nose))
+                ctx.fill(ellipse(gaze + 0.8, 48.3, 1, 0.7, s), with: .color(WegaCoat.cream))
             }
         }
     }

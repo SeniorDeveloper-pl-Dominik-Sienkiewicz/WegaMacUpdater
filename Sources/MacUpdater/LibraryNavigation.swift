@@ -6,8 +6,26 @@ final class InventorySession {
     var search = ""
     var anchor: String?
     var filter = InventorySourceFilter.all
-    var order: InventoryView.Order = .key(.name)
-    var sortAsc = true
+    private let defaults: UserDefaults
+    var layout: InventoryLayout {
+        didSet {
+            if oldValue != layout { defaults.set(layout.saved, forKey: InventoryLayout.storageKey) }
+        }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        layout = InventoryLayout(saved: defaults.string(forKey: InventoryLayout.storageKey) ?? "")
+    }
+
+    var order: InventoryView.Order {
+        get { layout.order }
+        set { layout.order = newValue }
+    }
+    var sortAsc: Bool {
+        get { layout.ascending }
+        set { layout.ascending = newValue }
+    }
     var needsCheckingOnly = false
     var largeUnusedOnly = false
     private var selected: ApplicationInfo?

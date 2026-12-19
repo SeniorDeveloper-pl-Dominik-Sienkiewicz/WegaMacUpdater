@@ -378,7 +378,7 @@ extension Font {
 
 // MARK: - Pose
 enum WegaPose: Equatable {
-    case idle, sniff, alert, happy, sad, sleep
+    case idle, sniff, alert, happy, sad, sleep, watching, returning
 }
 
 // MARK: - Sidebar Wega prominence
@@ -390,6 +390,7 @@ enum WegaProminence {
 struct WegaState: Equatable {
     var pose: WegaPose
     var line: String
+    var professionalLine: String?
 
     static let initial = WegaState(pose: .idle, line: tr("Cześć! Co dziś robimy?"))
 
@@ -400,7 +401,7 @@ struct WegaState: Equatable {
         case .schedule:  return WegaState(pose: .idle, line: tr("Częstotliwość kontroli"))
         case .history:   return WegaState(pose: .idle, line: tr("Ostatnie zmiany aplikacji"))
         case .rollback:  return WegaState(pose: .sniff, line: tr("Coś poszło nie tak? Przyniosę starą."))
-        case .uninstall: return WegaState(pose: .alert, line: tr("Aport! Zaznacz, co mam zabrać."))
+        case .uninstall: return WegaState(pose: .alert, line: tr("Wybierz aplikacje do odinstalowania."))
         case .cleanup:   return WegaState(pose: .idle,  line: tr("Posprzątam po aktualizacjach."))
         case .migration: return WegaState(pose: .idle,  line: tr("Pójdę zwęszyć /Applications."))
         case .inventory: return WegaState(pose: .idle,  line: tr("Obejdę wszystkie kąty."))

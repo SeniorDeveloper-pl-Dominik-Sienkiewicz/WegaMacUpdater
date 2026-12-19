@@ -6,6 +6,10 @@ import MacUpdaterCore
 struct WegaHead: View {
     var pose: WegaPose = .idle
     var size: CGFloat  = 100
+    var location: WegaPortraitLocation = .body
+    @Environment(\.updatesOnScreen) private var onScreen
+    @Environment(\.wegaPortraitLocation) private var visibleLocation
+    @Environment(\.wegaPortraitSuppressed) private var suppressed
 
     @State private var earL:     Double = -2
     @State private var earR:     Double =  2
@@ -20,11 +24,18 @@ struct WegaHead: View {
             WegaHead.draw(ctx: ctx, s: s, earL: earL, earR: earR, pose: pose, blinking: blinking)
         }
         .frame(width: size, height: size)
+        .overlay {
+            if pose == .returning {
+                WegaBall(diameter: size * 0.26).offset(y: size * 0.31)
+            }
+        }
+        .preference(key: WegaDetailPortraitKey.self, value: onScreen && !suppressed ? location : .none)
+        .opacity(suppressed || location.rawValue < visibleLocation.rawValue ? 0 : 1)
         .rotationEffect(.degrees(tilt))
-        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: tilt)
+        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7), value: tilt)
         .onAppear { applyPose(pose) }
         .onChange(of: pose) { _, p in
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { applyPose(p) }
+            withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7)) { applyPose(p) }
         }
         // UX-03 — the blink is an endless idle loop, so "Ogranicz ruch" stops it outright and
         // leaves Wega's eyes open. Keyed on the setting so flipping it takes effect at once.
@@ -36,6 +47,7 @@ struct WegaHead: View {
             while !Task.isCancelled {
                 let wait = Double.random(in: 4...12)
                 try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return }
                 guard pose != .sleep else { continue }
                 blinking = true
                 try? await Task.sleep(for: .seconds(0.12))
@@ -54,7 +66,9 @@ struct WegaHead: View {
         switch p {
         case .idle:  return -2
         case .sniff: return -6
-        case .alert: return  0
+        case .alert: return  9
+        case .watching: return 3
+        case .returning: return -9
         case .happy: return -1
         case .sad:   return 28
         case .sleep: return 14
@@ -64,7 +78,9 @@ struct WegaHead: View {
         switch p {
         case .idle:  return  2
         case .sniff: return  6
-        case .alert: return  0
+        case .alert: return -9
+        case .watching: return -3
+        case .returning: return 9
         case .happy: return  1
         case .sad:   return -28
         case .sleep: return -14
@@ -73,7 +89,8 @@ struct WegaHead: View {
     static func headTilt(_ p: WegaPose) -> Double {
         switch p {
         case .sniff: return  5
-        case .sad:   return -3
+        case .sad:   return -12
+        case .returning: return 7
         default:     return  0
         }
     }
@@ -145,6 +162,7 @@ struct WegaFull: View {
     var showBall: Bool  = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.wegaPortraitSuppressed) private var suppressed
     @State private var ballBounce = false
 
     var body: some View {
@@ -169,6 +187,7 @@ struct WegaFull: View {
             }
         }
         .frame(width: size, height: size * 200 / 220)
+        .opacity(suppressed ? 0 : 1)
         .onAppear { updateBallBounce() }
         .onChange(of: reduceMotion) { _, _ in updateBallBounce() }
     }

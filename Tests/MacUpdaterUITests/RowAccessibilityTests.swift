@@ -105,10 +105,11 @@ struct RowAccessibilityTests {
     @Test func aCoveredUpdatesScreenStaysMountedAndKeepsItsMenuCommands() throws {
         let detail = try source("Sources/MacUpdater/DetailColumn.swift")
         let mounted = try #require(detail.range(of: "ZStack {\n            UpdateView(")).upperBound
-        let modifiers = detail[mounted...]
+        let nextView = try #require(detail[mounted...].range(of: "if selection.tab == .update {")).lowerBound
+        let modifiers = detail[mounted..<nextView]
         for literal in [".opacity(selection.tab == .update ? 1 : 0)", ".allowsHitTesting(selection.tab == .update)",
                         ".accessibilityHidden(selection.tab != .update)", ".environment(\\.updatesOnScreen, selection.tab == .update)"] {
-            #expect(modifiers.prefix(1300).contains(literal), "\(literal)")
+            #expect(modifiers.contains(literal), "\(literal)")
         }
 
         let view = try source("Sources/MacUpdater/UpdateView.swift")

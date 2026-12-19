@@ -59,7 +59,7 @@ struct MenuBarPanel: View {
                         .foregroundStyle(.secondary)
                 }
                 if agent.windowRun == nil, let next = MenuBarMenuCopy.nextAttempt(
-                    lastCheck: agent.lastCheck, interval: agent.interval, isChecking: agent.checkInProgress, now: clock.now) {
+                    lastCheck: agent.scheduleAnchor, interval: agent.interval, isChecking: agent.checkInProgress, now: clock.now) {
                     Text(next)
                         .font(.wega(.footnote))
                         .foregroundStyle(.secondary)

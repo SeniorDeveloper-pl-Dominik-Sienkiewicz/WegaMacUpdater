@@ -25,16 +25,23 @@ public struct ApplicationScanner {
 
         // ARCH-05b: build the cask matching index once per scan and reuse it for
         // every application, instead of re-scanning the whole cask database per app.
-        let caskIndex = matcher.makeIndex(installedCasks: installedCasks, availableCasks: availableCasks)
+        // Disabled casks stay out of it, so one cannot shadow an active cask of the same name.
+        let disabledCasks = Set(availableCasks.lazy.filter(\.isDisabled).map(\.token))
+            .subtracting(installedCasks)
+        let caskIndex = matcher.makeIndex(
+            installedCasks: installedCasks,
+            availableCasks: availableCasks.filter { !disabledCasks.contains($0.token) }
+        )
 
         return appURLs.map { url in
-            appInfo(for: url, caskIndex: caskIndex)
+            appInfo(for: url, caskIndex: caskIndex, disabledCasks: disabledCasks)
         }
     }
 
     private func appInfo(
         for appURL: URL,
-        caskIndex: CaskMatcher.Index
+        caskIndex: CaskMatcher.Index,
+        disabledCasks: Set<String>
     ) -> ApplicationInfo {
         // Read Info.plist directly to avoid NSBundle's per-path cache, which causes
         // stale version strings after in-place app updates (e.g. JetBrains Toolbox).
@@ -65,10 +72,11 @@ public struct ApplicationScanner {
             isManagedByBrew = true
             caskToken = token
             caskMatchProvenance = provenance
-        case let .candidate(token, provenance):
+        // Curated and bundle-identifier mappings name a token without consulting the index.
+        case let .candidate(token, provenance) where !disabledCasks.contains(token):
             caskToken = token
             caskMatchProvenance = provenance
-        case .none:
+        case .candidate, .none:
             break
         }
 

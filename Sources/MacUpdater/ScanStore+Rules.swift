@@ -9,7 +9,7 @@ struct RuleUndoNotice: Equatable, Identifiable {
     let message: String
     let key: String
     let previous: UpdatePolicyEntry?
-    let written: UpdatePolicyEntry
+    let written: UpdatePolicyEntry?
 }
 
 // MARK: - Rule undo (UXP-11)
@@ -17,24 +17,38 @@ struct RuleUndoNotice: Equatable, Identifiable {
 // "Nie aktualizuj" and "Pomiń tę wersję" hide a row at once. The toast that follows takes the
 // change back; it brings the row back to the list and never into the queue.
 extension ScanStore {
+    func pinRule(key: String, name: String, version: String, message: String) {
+        guard !updating else { return }
+        let previous = policyStore.entries[key]
+        policyStore.pin(key: key, name: name, version: version)
+        noteRuleChange(key: key, previous: previous, message: message)
+    }
+
+    func removeRule(_ entry: UpdatePolicyEntry, message: String) {
+        guard !updating, policyStore.entries[entry.key] == entry else { return }
+        policyStore.remove(key: entry.key)
+        noteRuleChange(key: entry.key, previous: entry, message: message)
+    }
+
     /// Offers "Cofnij" for the rule just written under `key`, and says the toast's line to
     /// VoiceOver as it appears. A write that changed nothing offers nothing, so the toast never
     /// claims a change that did not happen.
     func noteRuleChange(key: String, previous: UpdatePolicyEntry?, message: String) {
-        guard let written = UpdatePolicyStore.shared.entries[key], written != previous else { return }
+        let written = policyStore.entries[key]
+        guard written != previous else { return }
         ruleUndo = RuleUndoNotice(id: UUID(), message: message, key: key, previous: previous, written: written)
         announcer.announce(message)
     }
 
-    /// Puts back the rule the last change replaced (a pin that existed before a skip returns),
-    /// or removes the new rule when there was none. `selected` is left as it is.
-    func undoRuleChange() {
-        guard let notice = ruleUndo else { return }
+    /// A delayed click must identify its own notice, even after an A → B → A edit.
+    func undoRuleChange(id: RuleUndoNotice.ID? = nil) {
+        guard !updating, let notice = ruleUndo, id == nil || notice.id == id else { return }
         ruleUndo = nil
+        guard policyStore.entries[notice.key] == notice.written else { return }
         if let previous = notice.previous {
-            UpdatePolicyStore.shared.restore(previous)
+            policyStore.restore(previous)
         } else {
-            UpdatePolicyStore.shared.remove(key: notice.key)
+            policyStore.remove(key: notice.key)
         }
     }
 

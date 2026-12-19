@@ -64,6 +64,6 @@ struct UndoUpdateSection: View {
         return trf("%@ · zaktualizowano %@ · kopia do %@",
                    restored,
                    item.updatedAt.formatted(date: .abbreviated, time: .shortened),
-                   item.expiresAt.formatted(date: .abbreviated, time: .omitted))
+                   item.expiresAt.formatted(date: .abbreviated, time: .shortened))
     }
 }

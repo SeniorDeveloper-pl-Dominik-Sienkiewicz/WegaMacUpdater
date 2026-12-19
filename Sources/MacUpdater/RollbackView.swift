@@ -49,6 +49,9 @@ struct RollbackView: View {
             // moment this destination is opened, so the list is re-read on arrival rather
             // than trusted from whenever the Updates tab last looked.
             .onAppear { scan.refreshUndoableUpdates() }
+            .onReceive(NotificationCenter.default.publisher(for: UpdateRunJournal.didChange)) { _ in
+                scan.refreshUndoableUpdates()
+            }
     }
 
     /// With nothing to undo the page shows the large head, so the sidebar's card steps aside.

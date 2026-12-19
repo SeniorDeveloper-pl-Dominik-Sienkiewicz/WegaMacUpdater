@@ -63,7 +63,7 @@ extension ScanStore {
         }
         // The restore must land on the same app the snapshot was taken from — a bundle-ID
         // mismatch means the app at the recorded path is no longer that app.
-        let currentBundleID = Bundle(url: appURL)?.infoDictionary?["CFBundleIdentifier"] as? String
+        let currentBundleID = CaskReplacementArtifactIdentity.bundleIdentifier(at: appURL)
         if let expected = item.bundleIdentifier, currentBundleID != expected {
             showBanner(BannerData(variant: .danger, title: tr("Cofanie przerwane"),
                                   message: trf("%@: aplikacja pod %@ to już nie ta sama aplikacja.", "\(undoable.token)", "\(item.appPath)"), action: .openLogs))
@@ -71,9 +71,18 @@ extension ScanStore {
             return
         }
 
+        guard let identifier = item.bundleIdentifier, !identifier.isEmpty,
+              store.isCurrentUndo(undoable, now: dependencies.now()) else {
+            showBanner(BannerData(variant: .danger, title: tr("Nie mogę cofnąć aktualizacji"),
+                                  message: tr("Kopia wygasła albo instalacja się zmieniła. Sprawdź dostępne kopie."),
+                                  action: .openLogs))
+            WegaLog.warning(.homebrew, "Cofanie pominięte — nieaktualna kopia lub instalacja.")
+            return
+        }
         let restored = await CaskRollbackGuard.restoreSnapshot(snapshotURL, to: appURL, token: undoable.token)
         countUndo()
         guard restored else {
+            recordHistoryUndo(undoable, succeeded: false)
             showBanner(BannerData(variant: .danger, title: tr("Cofanie się nie powiodło"),
                                   message: trf("%@: nie udało się przywrócić poprzedniej wersji — szczegóły w logu.", "\(undoable.token)"),
                                   action: .openLogs))
@@ -84,6 +93,7 @@ extension ScanStore {
         let restoredVersion = UpdateOperationRecoveryPlan.bundleShortVersion(at: appURL)
             ?? item.preUpgradeVersion
         store.markUndoneByUser(operationID: operation.id, token: undoable.token)
+        recordHistoryUndo(undoable, succeeded: true)
         // Auto-pin (LT-01): the restored version is held until the user lifts the pin —
         // otherwise the very next scan would offer the update they just undid.
         if let restoredVersion, !restoredVersion.isEmpty {
@@ -93,7 +103,11 @@ extension ScanStore {
                 version: restoredVersion
             )
         }
-        markRunReportUndone(token: undoable.token, restoredVersion: restoredVersion)
+        if let report = runReport, report.entries.contains(where: {
+            report.undo(for: $0, in: [undoable]) != nil
+        }) {
+            markRunReportUndone(token: undoable.token, restoredVersion: restoredVersion)
+        }
         WegaLog.info(.homebrew, "\(undoable.token): cofnięto aktualizację na życzenie użytkownika (wersja \(restoredVersion ?? "—")), przypięto przywróconą wersję.")
         showBanner(BannerData(
             variant: .success,
@@ -108,6 +122,11 @@ extension ScanStore {
         // In place over a result (an undo from the summary keeps the summary on screen); with
         // nothing on Updates to keep, the check takes that screen as any first scan does.
         await runCheck(emitActivity: false, lightweight: true, quiet: scansInPlace, operationLease: operationLease)
+    }
+
+    private func recordHistoryUndo(_ undoable: UndoableUpdate, succeeded: Bool) {
+        dependencies.historyJournal?.recordRestore(operationID: undoable.operationID, token: undoable.token,
+                                                   succeeded: succeeded, at: dependencies.now())
     }
 
     private enum UndoFailure { case snapshotMissing, appMissing }

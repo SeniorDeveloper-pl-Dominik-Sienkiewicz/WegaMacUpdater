@@ -38,7 +38,11 @@ struct UndoableUpdateRetentionRegressionTests {
         let store = UpdateOperationStore(rootDirectory: root)
         let committedAt = Date(timeIntervalSince1970: 2_000_000)
         let appURL = root.appendingPathComponent("fixture.app", isDirectory: true)
-        try FileManager.default.createDirectory(at: appURL, withIntermediateDirectories: true)
+        let contents = appURL.appendingPathComponent("Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        let plist = ["CFBundleIdentifier": "test.example.figma", "CFBundleShortVersionString": "1.0"]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: contents.appendingPathComponent("Info.plist"))
 
         let session = store.begin(trigger: .manual, now: committedAt)
         session.recordPlanned(tokens: ["figma"], appPaths: ["figma": appURL], now: committedAt)

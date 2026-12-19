@@ -146,8 +146,11 @@ struct MinimumWindowFitTests {
     /// The Spis header with its widest menu title, "Sortuj: Aktualizacja", above the card.
     @Test func theSortHeaderFitsTheCardWidth() {
         withLanguage(.pl) {
+            var layout = InventoryLayout()
+            layout.order = .key(.updateDate)
+            layout.ascending = false
             let header = InventoryView.SortHeader(
-                order: .constant(.key(.updateDate)), ascending: .constant(false), footprintScope: ""
+                layout: .constant(layout), width: Self.rowWidth - 44, footprintScope: ""
             )
             let width = Self.idealWidth(header)
             #expect(width <= Self.rowWidth, "\(width) pt in \(Self.rowWidth) pt")

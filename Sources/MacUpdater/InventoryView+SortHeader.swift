@@ -55,41 +55,87 @@ extension InventoryView {
     /// Nazwa, Stan and Wersja above the card, and "Sortuj" with the rest. Choosing the active
     /// ordering again flips its direction.
     struct SortHeader: View {
-        @Binding var order: Order
-        @Binding var ascending: Bool
+        @Binding var layout: InventoryLayout
+        let width: CGFloat
+        private var order: Order { layout.order }
+        private var ascending: Bool { layout.ascending }
+        private var menuOptions: [Order] { layout.showVersion ? Order.menu : [.key(.version)] + Order.menu }
         let footprintScope: String
 
         var body: some View {
-            InventoryColumns {
+            InventoryColumns(columns: layout.columns(width: width), showVersion: layout.showVersion) {
                 column(.key(.name))
             } status: {
-                column(.status)
+                resizable(.status, width: layout.columns(width: width).status)
             } version: {
-                column(.key(.version))
+                resizable(.key(.version), width: layout.columns(width: width).version)
             } actions: {
-                Menu {
-                    ForEach(Order.menu, id: \.self) { option in
-                        Button { choose(option) } label: {
-                            if option == order {
-                                Label(option.label, systemImage: ascending ? "chevron.up" : "chevron.down")
-                            } else {
-                                Text(option.label)
-                            }
-                        }
-                        .help(option.measuresDisk
-                              ? tr("Zmierz zajęte miejsce i posortuj aplikacje od największej.") + " " + footprintScope : "")
-                    }
-                } label: {
-                    Text(Order.menu.contains(order) ? trf("Sortuj: %@", order.label) : tr("Sortuj"))
-                        .font(.wega(.footnote, weight: .semibold))
+                HStack(spacing: 4) {
+                    sortMenu
+                    layoutMenu
                 }
-                .menuStyle(.button)
-                .controlSize(.small)
-                .lineLimit(1)
-                .help(order.label)
             }
             .padding(.horizontal, 22)
             .padding(.bottom, 6)
+        }
+
+        private var sortMenu: some View {
+            Menu {
+                ForEach(menuOptions, id: \.self) { option in
+                    Button { choose(option) } label: {
+                        if option == order {
+                            Label(option.label, systemImage: ascending ? "chevron.up" : "chevron.down")
+                        } else {
+                            Text(option.label)
+                        }
+                    }
+                    .help(option.measuresDisk
+                          ? tr("Zmierz zajęte miejsce i posortuj aplikacje od największej.") + " " + footprintScope : "")
+                }
+            } label: {
+                Text(menuOptions.contains(order) ? trf("Sortuj: %@", order.label) : tr("Sortuj"))
+                    .font(.wega(.footnote, weight: .semibold))
+            }
+            .menuStyle(.button)
+            .controlSize(.small)
+            .lineLimit(1)
+            .help(order.label)
+        }
+
+        private var layoutMenu: some View {
+            Menu {
+                Picker(tr("Gęstość"), selection: $layout.density) {
+                    ForEach(TableDensity.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Section(tr("Kolumny")) {
+                    Toggle(tr("Wersja"), isOn: $layout.showVersion)
+                    Toggle("Bundle ID", isOn: $layout.showBundleID)
+                }
+                Button(tr("Przywróć układ domyślny")) { layout = InventoryLayout() }
+            } label: {
+                Label(tr("Układ tabeli"), systemImage: "slider.horizontal.3").labelStyle(.iconOnly)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help(tr("Układ tabeli"))
+        }
+
+        @ViewBuilder
+        private func resizable(_ option: Order, width span: CGFloat) -> some View {
+            if span > 0 {
+                column(option)
+                    .padding(.leading, 6)
+                    .frame(width: span, alignment: .leading)
+                    .overlay(alignment: .leading) {
+                        ColumnGrip(title: option.label) { delta in
+                            layout.resize(option, delta: delta, width: width)
+                        }
+                        .offset(x: -5)
+                    }
+            } else {
+                column(option)
+            }
         }
 
         private func column(_ option: Order) -> some View {
@@ -112,7 +158,12 @@ extension InventoryView {
         }
 
         private func choose(_ option: Order) {
-            if order == option { ascending.toggle() } else { order = option; ascending = option.initiallyAscending }
+            if order == option {
+                layout.ascending.toggle()
+            } else {
+                layout.order = option
+                layout.ascending = option.initiallyAscending
+            }
         }
     }
 }

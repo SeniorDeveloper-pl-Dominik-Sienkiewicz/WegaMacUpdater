@@ -234,6 +234,10 @@ extension ScanStore {
     func runFormulaLane(items: [OutdatedItem], arguments: [String]?) async -> [LaneItemResult] {
         let formulae = items.filter { $0.kind == .formula }
         guard let arguments, !formulae.isEmpty else { return [] }
+        guard !shouldStopUpdate(before: formulae.map(\.key)) else {
+            markRunLane(.formulae, .notStarted)
+            return formulae.map { LaneItemResult(item: $0, outcome: nil) }
+        }
         markRunLane(.formulae, .installing)
         let outcome = await runBrewUpgrade(arguments: arguments, logSource: "brew", streamsProgress: true)
         markRunLane(.formulae, outcome.isSuccessful ? .installedChecking : .failed)
@@ -267,7 +271,9 @@ extension ScanStore {
             "$ mas upgrade " + appStoreIDs.joined(separator: " "), from: "mas"))
 
         do {
-            let result = try await model.masService.upgrade(appStoreIDs: appStoreIDs, holdingPasswordPrompts: passwordHold != nil)
+            let result = try await model.masService.upgrade(appStoreIDs: appStoreIDs, holdingPasswordPrompts: passwordHold != nil) { [weak self] waiting in
+                await self?.setAuthorizationWaiting(waiting)
+            }
             let lines = result.stdout.components(separatedBy: "\n").filter { !$0.isEmpty }
             brewLog.append(contentsOf: UpgradeLogPrefix.lines(lines, from: "mas"))
             markRunLane(.appStore, .installedChecking)

@@ -3,7 +3,7 @@ import MacUpdaterCore
 
 /// C2 stage 4 — how one planned item ended the run, after every phase it had to clear.
 enum UpdateRunResult: Equatable, Sendable, CaseIterable {
-    case updated, failed, rolledBack, notConfirmed, notStarted
+    case updated, publisherReview, failed, rolledBack, notConfirmed, notStarted
 }
 
 /// What the check after the run said about an item it had to confirm.
@@ -40,13 +40,14 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
     var id: String { key }
 
     var result: UpdateRunResult {
+        if undoneTo != nil { return .rolledBack }
         guard let verdict else { return .notStarted }
         switch verdict {
         case .succeeded:
             return .updated
         case .publisherChanged:
             switch checkAnswer {
-            case .confirmed:   return .updated
+            case .confirmed:   return .publisherReview
             case .stillListed: return .failed
             case .unanswered:  return .notConfirmed
             }
@@ -66,15 +67,15 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
     var group: UpdateRunReport.Group {
         switch result {
         case .notStarted:                        return .notStarted
-        case .updated:                           return verdict == .succeeded ? .updated : .needsAttention
-        case .failed, .rolledBack, .notConfirmed: return .needsAttention
+        case .updated:                           return .updated
+        case .publisherReview, .failed, .rolledBack, .notConfirmed: return .needsAttention
         }
     }
 
     /// Whether the row offers "Zaufaj nowemu podpisowi" (a cask whose new or current publisher
     /// differs, not settled, not rolled back) — today's `trustPublisherAction` rule.
     var offersPublisherTrust: Bool {
-        guard kind == .cask, !publisherSettled else { return false }
+        guard kind == .cask, undoneTo == nil, !publisherSettled else { return false }
         switch verdict {
         case .publisherChanged?, .executionFailedWithPublisherChange?, .publisherMismatchBeforeUpgrade?: return true
         default: return false
@@ -114,6 +115,7 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
     /// The row's sentence, worded now (re-read after a language switch). `undo` is this run's
     /// undo for the item, when one exists.
     func note(undo: UndoableUpdate?) -> String {
+        if let undoneTo { return trf("cofnięto do %@", undoneTo) }
         if wasHeldForPassword, result != .updated {
             // The App Store batch did start: `mas` stopped where it would have asked.
             return verdict == nil ? Self.heldForPasswordNote
@@ -151,7 +153,6 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
     }
 
     private func updatedNote(undo: UndoableUpdate?) -> String {
-        if let undoneTo { return trf("cofnięto do %@", undoneTo) }
         if let undo { return trf("kopia do %@", undo.expiresAt.formatted(date: .abbreviated, time: .omitted)) }
         if kind == .cask, DockerDesktopMutationGate.isDocker(token: name) {
             return tr("Pakiety zainstalowane. Gotowość silnika Docker nie była sprawdzana.")
@@ -225,14 +226,14 @@ struct UpdateRunReport: Equatable, Sendable {
     }
 
     /// Whether the open summary holds Wega's ball: a run that did not finish, or one with a row
-    /// in „Wymaga uwagi” — a confirmed changed publisher finishes the run, and its banner waits
+    /// in „Wymaga uwagi” — a confirmed changed publisher needs review, and its banner waits
     /// for the summary to close.
     var holdsAttention: Bool { status != .finished || !entries(in: .needsAttention).isEmpty }
 
     /// The failure log's headline: every row the summary shows as not updated, in plan order.
     /// Polish, like every `WegaLog` message.
     var failureLogHeadline: String {
-        let names = namesNeedingAttention
+        let names = entries.filter { $0.result != .updated && $0.result != .publisherReview }.map(\.name)
         return names.isEmpty ? "Aktualizacja niekompletna" : "Aktualizacja niekompletna: \(names.joined(separator: ", "))"
     }
 
@@ -247,7 +248,7 @@ struct UpdateRunReport: Equatable, Sendable {
                     : entry.wasSkipped ? "zatrzymano przed startem" : "nie uruchomiono — żaden etap aktualizacji nie objął tej pozycji"
                 return "\(entry.name): \(reason)"
             }
-            guard case .publisherChanged = verdict, entry.result != .updated else { return nil }
+            guard case .publisherChanged = verdict, entry.result != .publisherReview else { return nil }
             let check = entry.checkAnswer == .stillListed
                 ? "nadal widnieje jako nieaktualne po skanie kontrolnym"
                 : "skan po aktualizacji nie potwierdził wyniku"
@@ -257,7 +258,14 @@ struct UpdateRunReport: Equatable, Sendable {
 
     /// `.finished` → the success eyebrow "Zaktualizowano %@ pakietów"; `.incomplete` →
     /// "Aktualizacja niekompletna"; `.stopped` → "Aktualizacja przerwana".
+    var publisherReviewOnly: Bool {
+        status == .incomplete && count(.publisherReview) > 0 && count(.publisherReview) + updatedCount == plannedCount
+    }
+
     var statusTitle: String {
+        if publisherReviewOnly {
+            return unsettledPublisherChanges.isEmpty ? tr("Zaufano nowemu podpisowi") : tr("Sprawdź wydawcę")
+        }
         switch status {
         case .finished:   return trp("Zaktualizowano %@ pakietów", updatedCount)
         case .incomplete: return tr("Aktualizacja niekompletna")
@@ -269,6 +277,7 @@ struct UpdateRunReport: Equatable, Sendable {
     /// says when the run ends. The summary shows this one, not Wega's current line, which a
     /// sidebar click or the check after an undo replaces while the summary stays open.
     var wegaLine: String {
+        if publisherReviewOnly { return statusTitle }
         switch status {
         case .finished:   return trp("Gotowe! %@ pakietów odświeżonych.", updatedCount)
         case .incomplete: return tr("Część pakietów się nie zaktualizowała.")
@@ -303,7 +312,7 @@ struct UpdateRunReport: Equatable, Sendable {
     /// Entries with a publisher change (any verdict that raises "Zmienił się podpis
     /// producenta") that are not `publisherSettled`, in plan order.
     var unsettledPublisherChanges: [UpdateRunReportEntry] {
-        entries.filter { $0.hasPublisherChange && !$0.publisherSettled }
+        entries.filter { $0.hasPublisherChange && !$0.publisherSettled && $0.undoneTo == nil }
     }
 
     mutating func markUndone(token: String, restoredVersion: String?) {

@@ -32,12 +32,12 @@ struct REL08MutationCoordinationTests {
                 "a test's store has a lock of its own")
     }
 
-    /// The app builds its store as `ScanStore()`; that default construction, not only `.live`,
+    /// The app builds its store with recovery pending; that default construction, not only `.live`,
     /// must land on the process-wide lock.
     @Test func theStoreTheAppBuildsTakesTheProcessWideUpgradeMutex() throws {
         #expect(ScanStore().dependencies.upgradeMutex === UpgradeMutex.shared)
         let app = try source("Sources/MacUpdater/MacUpdaterApp.swift")
-        #expect(app.contains("@StateObject private var scan = ScanStore()"),
+        #expect(app.contains("@StateObject private var scan = ScanStore(startupRecoveryPending: true)"),
                 "the app's store is built with the default dependencies")
     }
 

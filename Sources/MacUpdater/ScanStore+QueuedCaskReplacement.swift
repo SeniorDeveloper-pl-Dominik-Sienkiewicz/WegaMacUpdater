@@ -89,7 +89,9 @@ extension ScanStore {
         let verifiedURL = installedURL.flatMap {
             InstallationIdentity(path: $0) == InstallationIdentity(path: replacement.app.path) ? $0 : nil
         }
-        let verdict = await CaskReplacementSafety.verify(preparation, installedAppURL: verifiedURL)
+        let verdict = await CaskReplacementSafety.verify(preparation, installedAppURL: verifiedURL, onRollback: { _, active in
+            self.setRunRollback(key: item.key, active: active)
+        })
         if verdict.failsTheRunRow { markRunRow(item.key, .failed) }
         if outcome.isSuccessful, !verdict.failsTheRunRow { creditUnit() }
         return LaneItemResult(item: item, outcome: outcome, validation: verdict,

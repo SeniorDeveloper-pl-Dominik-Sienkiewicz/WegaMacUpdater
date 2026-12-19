@@ -215,7 +215,8 @@ enum CaskReplacementSafety {
 
     static func verify(
         _ preparation: Preparation,
-        installedAppURL: URL?
+        installedAppURL: URL?,
+        onRollback: ((String, Bool) -> Void)? = nil
     ) async -> CaskValidationVerdict {
         guard let installedAppURL else { return .rollbackFailed }
         return await CaskRollbackGuard.verify(
@@ -227,7 +228,8 @@ enum CaskReplacementSafety {
                 bundleIdentifier: preparation.identity.bundleIdentifier,
                 version: preparation.expectedVersion
             ),
-            operation: preparation.operation
+            operation: preparation.operation,
+            onRollback: onRollback
         )
     }
 }

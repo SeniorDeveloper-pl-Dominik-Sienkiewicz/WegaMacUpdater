@@ -1,8 +1,14 @@
 import Foundation
 import MacUpdaterCore
 
+struct RunRetry: Equatable, Sendable {
+    let finishedAt: Date
+    let keys: Set<String>
+}
+
 struct UpdateReview: Equatable, Sendable {
     let id: UUID
+    let retry: RunRetry?
     let filter: UpdateFilter
     let targets: [OutdatedItem]
     let replacements: [QueuedCaskReplacement]
@@ -35,11 +41,40 @@ extension ScanStore {
     }
 
     private var reviewAvailable: Bool {
-        status == .results && !isRefreshing && !updating && undoBusy == nil && manualBusy == nil
+        !startupRecoveryPending && status == .results && !isRefreshing && !updating && undoBusy == nil && manualBusy == nil
     }
 
-    private func snapshot(filter: UpdateFilter, id: UUID) -> UpdateReview {
-        let targets = updateTargets(for: filter)
+    func retryCandidates(for filter: UpdateFilter) -> [OutdatedItem] {
+        guard let report = runReport else { return [] }
+        let eligible = report.entries.filter { entry in
+            guard !entry.wasHeldForPassword, entry.undoneTo == nil else { return false }
+            switch entry.verdict {
+            case .executionFailed?, .stillOutdated?: return true
+            case nil: return entry.wasSkipped
+            default: return false
+            }
+        }
+        let byKey = Dictionary(grouping: eligible, by: \.key)
+        return visibleItems(for: filter).filter { item in
+            guard let matches = byKey[item.key], matches.count == 1, let entry = matches.first,
+                  entry.kind == item.kind, entry.name == item.name else { return false }
+            return item.kind != .cask || entry.appPath == nil || entry.appPath == caskIconPaths[item.name]
+        }
+    }
+
+    func makeRetryReview(_ keys: Set<String>, for filter: UpdateFilter) -> UpdateReview? {
+        guard !keys.isEmpty, let runReport else { return nil }
+        return makeReview(for: filter, retry: RunRetry(finishedAt: runReport.finishedAt, keys: keys))
+    }
+
+    private func snapshot(filter: UpdateFilter, id: UUID, retry: RunRetry?) -> UpdateReview {
+        let targets: [OutdatedItem]
+        if let retry {
+            targets = retry.finishedAt == runReport?.finishedAt
+                ? retryCandidates(for: filter).filter { retry.keys.contains($0.key) } : []
+        } else {
+            targets = updateTargets(for: filter)
+        }
         let keys = Set(targets.map(\.key))
         let tokens = Set(targets.filter { $0.kind == .cask }.map(\.name))
         let handoffs = externalManualUpdates.filter { app in
@@ -47,7 +82,7 @@ extension ScanStore {
         }
         let unresolved = filter == .cli || filter == .security ? [] : unresolvedDockerItems + unresolvedServiceItems
         return UpdateReview(
-            id: id, filter: filter, targets: targets,
+            id: id, retry: retry, filter: filter, targets: targets,
             replacements: queueableCaskReplacements(for: filter).filter { keys.contains($0.key) },
             handoffs: handoffs, unresolved: unresolved,
             paths: caskIconPaths.filter { tokens.contains($0.key) },
@@ -58,9 +93,10 @@ extension ScanStore {
         )
     }
 
-    func makeReview(for filter: UpdateFilter) -> UpdateReview? {
+    func makeReview(for filter: UpdateFilter, retry: RunRetry? = nil) -> UpdateReview? {
         guard reviewAvailable, reservedReviewID == nil else { return nil }
-        let review = snapshot(filter: filter, id: UUID())
+        let review = snapshot(filter: filter, id: UUID(), retry: retry)
+        if let retry, review.keys != retry.keys || retry.finishedAt != runReport?.finishedAt { return nil }
         guard review.keys.count == review.targets.count else { return nil }
         pendingReview = review
         return review
@@ -68,11 +104,14 @@ extension ScanStore {
 
     func matchesReview(_ review: UpdateReview, filter: UpdateFilter) -> Bool {
         pendingReview == review && reservedReviewID == nil && reviewAvailable
-            && filter == review.filter && snapshot(filter: filter, id: review.id) == review
+            && filter == review.filter && snapshot(filter: filter, id: review.id, retry: review.retry) == review
     }
 
     func removing(_ key: String, from review: UpdateReview, filter: UpdateFilter) -> UpdateReview? {
         guard review.keys.contains(key), matchesReview(review, filter: filter) else { return nil }
+        if let retry = review.retry {
+            return makeReview(for: filter, retry: RunRetry(finishedAt: retry.finishedAt, keys: retry.keys.subtracting([key])))
+        }
         selected.remove(key)
         return makeReview(for: filter)
     }
@@ -86,6 +125,6 @@ extension ScanStore {
 
     func canExecuteReview(_ review: UpdateReview) -> Bool {
         reservedReviewID == review.id && reviewAvailable && !review.targets.isEmpty
-            && snapshot(filter: review.filter, id: review.id) == review
+            && snapshot(filter: review.filter, id: review.id, retry: review.retry) == review
     }
 }

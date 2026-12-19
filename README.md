@@ -13,8 +13,9 @@ original numbers.
 Updates shows the last scan and its sources above a sortable list. Collapse groups or choose
 **Needs attention** to review items that need a decision. A fixed queue below the list shows
 the selection, undo coverage, plan and update button. The rows stay readable during
-scans and updates. After a run, pending updates are ready to act on and the latest result
-is available in a compact summary. Every tool screen (To Homebrew, Inventory, Undo updates, Uninstall, Cleanup and Logs) opens with the same slim band, and the menu-bar item opens a small Wega panel with the pending updates and the check button.
+scans and updates. During a run the queue shows active installations, waiting items and
+checks. The summary separates signature changes from successful installs and lets you
+review a new plan for selected failures or skipped items. Every tool screen (To Homebrew, Inventory, Undo updates, Uninstall, Cleanup and Logs) opens with the same slim band, and the menu-bar item opens a small Wega panel with the pending updates and the check button.
 Wega's portrait — broad ears with rounded tips, dark brows and muzzle, a white chin — is the app icon and the animated mascot.
 
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange?style=for-the-badge&logo=swift&logoColor=white)

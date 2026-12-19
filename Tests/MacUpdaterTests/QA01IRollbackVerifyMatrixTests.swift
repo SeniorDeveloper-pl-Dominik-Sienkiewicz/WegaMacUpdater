@@ -191,7 +191,7 @@ struct QA01IRollbackVerifyMatrixTests {
 
         let batch = try slice(
             source,
-            from: "static func verify(\n        tokens: [String],\n        appPaths: [String: URL],\n        snapshots: [String: URL],\n        operation: UpdateOperationSession\n    )",
+            from: "static func verify(\n        tokens: [String],\n        appPaths: [String: URL],\n        snapshots: [String: URL],\n        operation: UpdateOperationSession,\n        onRollback: ((String, Bool) -> Void)? = nil\n    )",
             to: "/// Verifies a replacement"
         )
         #expect(batch.contains("publisherBaseline: .ledger,")
@@ -226,7 +226,7 @@ struct QA01IRollbackVerifyMatrixTests {
 
         let batch = try slice(
             source,
-            from: "static func verify(\n        tokens: [String],\n        appPaths: [String: URL],\n        snapshots: [String: URL],\n        operation: UpdateOperationSession\n    )",
+            from: "static func verify(\n        tokens: [String],\n        appPaths: [String: URL],\n        snapshots: [String: URL],\n        operation: UpdateOperationSession,\n        onRollback: ((String, Bool) -> Void)? = nil\n    )",
             to: "/// Verifies a replacement"
         )
         #expect(batch.contains("CaskRollbackLedger.shared.apply(token: token, verdict:"),

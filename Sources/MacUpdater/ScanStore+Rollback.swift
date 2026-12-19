@@ -12,6 +12,7 @@ struct ForegroundCaskPreparation {
 
 enum ForegroundCaskPreparationResult {
     case ready(ForegroundCaskPreparation)
+    case stopped
     case blocked(publisherVetoes: [String: TeamIDAudit])
 }
 
@@ -28,8 +29,11 @@ extension ScanStore {
         targetKeys: Set<String>
     ) async -> ForegroundCaskPreparationResult {
         await probeDownloadSizes(targetKeys: targetKeys)
+        guard !updateInterruption.isRequested else { return .stopped }
         let appPaths = await resolveCaskAppPaths(caskNames)
+        guard !updateInterruption.isRequested else { return .stopped }
         let resourceDecision = await foregroundResourceDecision(caskNames, appPaths: appPaths)
+        guard !updateInterruption.isRequested else { return .stopped }
         guard case .allow = resourceDecision else {
             guard case .postpone(let reason) = resourceDecision else {
                 return .blocked(publisherVetoes: [:])
@@ -149,7 +153,10 @@ extension ScanStore {
         operation: UpdateOperationSession
     ) async -> [String: CaskValidationVerdict] {
         let verdicts = await CaskRollbackGuard.verify(
-            tokens: tokens, appPaths: appPaths, snapshots: snapshots, operation: operation
+            tokens: tokens, appPaths: appPaths, snapshots: snapshots, operation: operation,
+            onRollback: { token, active in
+                self.setRunRollback(key: UpdatePlanner.key(name: token, kind: .cask), active: active)
+            }
         )
         for (token, verdict) in verdicts {
             switch verdict {

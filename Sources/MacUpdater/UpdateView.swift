@@ -69,7 +69,10 @@ struct UpdateView: View {
     @State private var pinTarget: PinRequest? = nil
     /// UXP-11 — the sheet behind "Ukryte przez Twoje reguły".
     @State private var showsHiddenRules = false
-    @State private var showsRunSummary = false
+    private var showsRunSummary: Bool {
+        get { scan.showsRunSummary }
+        nonmutating set { scan.showsRunSummary = newValue }
+    }
     /// UX-18 — how the list is grouped; by urgency unless the user picks by source.
     @State var table = UpdateTableState()
     @State var searchJump: UpdateSearchJump?
@@ -86,7 +89,7 @@ struct UpdateView: View {
     /// One answer for the button and for ⌘⏎. They used to carry the condition separately and
     /// had already drifted; both now miss the same way when a scan is running.
     private var allowsUpdateRun: Bool {
-        scan.reservedReviewID == nil && scan.manualBusy == nil && scan.undoBusy == nil && ScanSelectionGate.allowsUpdateRun(
+        !scan.startupRecoveryPending && scan.reservedReviewID == nil && scan.manualBusy == nil && scan.undoBusy == nil && ScanSelectionGate.allowsUpdateRun(
             isRefreshing: scan.isRefreshing,
             isUpdating:   scan.updating,
             hasTargets:   !updateTargets.isEmpty
@@ -198,7 +201,11 @@ struct UpdateView: View {
     @ViewBuilder
     private var content: some View {
         switch scan.status {
-        case .ready:    readyView
+        case .ready:
+            VStack {
+                if scan.hasStartupRecoveryNotice { ScanBannerHost(onNavigate: onNavigate) }
+                readyView.disabled(scan.startupRecoveryPending)
+            }
         case .checking: checkingView
         case .results:  resultsView
         }
@@ -275,7 +282,16 @@ struct UpdateView: View {
                     .padding(.horizontal, WegaLayout.listGutter)
                     .padding(.bottom, WegaLayout.listGutter)
             }
-            resultsQueue
+            if scan.updating {
+                UpdateRunActivityView(scan: scan)
+                    .padding(.horizontal, WegaLayout.listGutter)
+                    .padding(.bottom, 8)
+            } else if let report = displayedReport {
+                UpdateRunFollowUp(scan: scan, report: report, filter: updateFilter)
+                    .id(report.finishedAt)
+            } else {
+                resultsQueue
+            }
         }
     }
 
@@ -315,7 +331,8 @@ struct UpdateView: View {
         } else {
             UpdateResultsHeader(
                 presentation: bandPresentation, sourceReports: scan.sourceReports,
-                scanButton: scanRoundButton(style: .window))
+                scanButton: scanRoundButton(style: .window),
+                recoveryTitle: scan.hasStartupRecoveryNotice ? tr("Wynik odzyskiwania aktualizacji") : nil)
         }
     }
 
@@ -536,7 +553,9 @@ struct UpdateView: View {
     @ViewBuilder
     private var listColumn: some View {
         let hiddenRuleCount = scan.rulesHidingResults.count
-        if !hasResults {
+        if !hasResults && scan.hasStartupRecoveryNotice {
+            Spacer()
+        } else if !hasResults {
             VStack(spacing: 0) {
                 // REL-09 — an empty list only means "up to date" when the scan behind it heard
                 // from every source. After a restart with the network down it used to mean

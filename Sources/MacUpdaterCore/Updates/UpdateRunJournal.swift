@@ -1,4 +1,24 @@
 import Foundation
+import Synchronization
+
+/// Only version labels observed on the machine belong here. A planned target version
+/// does not establish which version actually arrived.
+public struct UpdateJournalMetadata: Equatable, Sendable {
+    public let previousVersion: String?
+    public let installedVersion: String?
+    public let operationID: UUID?
+
+    public init(previousVersion: String? = nil, installedVersion: String? = nil, operationID: UUID? = nil) {
+        self.previousVersion = previousVersion
+        self.installedVersion = installedVersion
+        self.operationID = operationID
+    }
+}
+
+public enum UpdateHistoryRead: Equatable, Sendable {
+    case loaded([UpdateJournalEntry])
+    case unreadable
+}
 
 /// OBS-02 — one item's trip through update → validation → rollback, in a form that
 /// survives a relaunch.
@@ -45,13 +65,25 @@ public struct UpdateJournalItem: Codable, Equatable, Sendable {
     /// recorded — the fact is the diagnostic; the values are the user's install identity.
     public let publisherChanged: Bool
 
+    /// Local-only evidence. The diagnostics renderer deliberately omits these fields.
+    public let previousVersion: String?
+    public let installedVersion: String?
+    public let operationID: UUID?
+    public fileprivate(set) var restoredAt: Date?
+    public fileprivate(set) var restoreFailedAt: Date?
+
     public init(
         name: String,
         kind: String,
         phase: Phase,
         upgraded: Bool,
         rolledBack: Bool,
-        publisherChanged: Bool
+        publisherChanged: Bool,
+        previousVersion: String? = nil,
+        installedVersion: String? = nil,
+        operationID: UUID? = nil,
+        restoredAt: Date? = nil,
+        restoreFailedAt: Date? = nil
     ) {
         self.name = name
         self.kind = kind
@@ -59,6 +91,35 @@ public struct UpdateJournalItem: Codable, Equatable, Sendable {
         self.upgraded = upgraded
         self.rolledBack = rolledBack
         self.publisherChanged = publisherChanged
+        self.previousVersion = Self.versionLabel(previousVersion)
+        self.installedVersion = upgraded && (phase == .succeeded || phase == .publisherChanged)
+            ? Self.versionLabel(installedVersion) : nil
+        self.operationID = operationID
+        self.restoredAt = restoredAt
+        self.restoreFailedAt = restoreFailedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            name: fields.decode(String.self, forKey: .name),
+            kind: fields.decode(String.self, forKey: .kind),
+            phase: fields.decode(Phase.self, forKey: .phase),
+            upgraded: fields.decode(Bool.self, forKey: .upgraded),
+            rolledBack: fields.decode(Bool.self, forKey: .rolledBack),
+            publisherChanged: fields.decode(Bool.self, forKey: .publisherChanged),
+            previousVersion: fields.decodeIfPresent(String.self, forKey: .previousVersion),
+            installedVersion: fields.decodeIfPresent(String.self, forKey: .installedVersion),
+            operationID: fields.decodeIfPresent(UUID.self, forKey: .operationID),
+            restoredAt: fields.decodeIfPresent(Date.self, forKey: .restoredAt),
+            restoreFailedAt: fields.decodeIfPresent(Date.self, forKey: .restoreFailedAt)
+        )
+    }
+
+    private static func versionLabel(_ raw: String?) -> String? {
+        guard let raw, raw.utf8.count <= 96,
+              raw.wholeMatch(of: /[vV]?[0-9][0-9A-Za-z.,+_~:-]*/) != nil else { return nil }
+        return raw
     }
 }
 
@@ -75,7 +136,7 @@ public struct UpdateJournalEntry: Codable, Equatable, Sendable {
 
     public let finishedAt: Date
     public let trigger: Trigger
-    public let items: [UpdateJournalItem]
+    public fileprivate(set) var items: [UpdateJournalItem]
     /// Whether the run hit macOS's App Management refusal — a run-level condition, not
     /// an item-level one.
     public let needsAppManagementPermission: Bool
@@ -100,18 +161,19 @@ extension UpdateJournalEntry {
     /// Projects a finished run onto the durable record. The mapping is total: every
     /// `ItemUpdateVerdict` has exactly one phase, so a verdict added later fails to
     /// compile here rather than silently exporting as "succeeded".
-    public init(summary: UpdateRunSummary, trigger: Trigger, finishedAt: Date) {
+    public init(summary: UpdateRunSummary, trigger: Trigger, finishedAt: Date,
+                metadata: [String: UpdateJournalMetadata] = [:]) {
         self.init(
             finishedAt: finishedAt,
             trigger: trigger,
-            items: summary.items.map(UpdateJournalItem.init(outcome:)),
+            items: summary.items.map { UpdateJournalItem(outcome: $0, metadata: metadata[$0.key]) },
             needsAppManagementPermission: summary.needsAppManagementPermission
         )
     }
 }
 
 extension UpdateJournalItem {
-    init(outcome: ItemUpdateOutcome) {
+    init(outcome: ItemUpdateOutcome, metadata: UpdateJournalMetadata? = nil) {
         let phase = Phase(verdict: outcome.verdict)
         self.init(
             name: outcome.name,
@@ -119,7 +181,10 @@ extension UpdateJournalItem {
             phase: phase,
             upgraded: outcome.verdict.upgraded,
             rolledBack: phase.involvedRollback,
-            publisherChanged: phase.involvedPublisherChange
+            publisherChanged: phase.involvedPublisherChange,
+            previousVersion: metadata?.previousVersion,
+            installedVersion: metadata?.installedVersion,
+            operationID: metadata?.operationID
         )
     }
 }
@@ -163,7 +228,12 @@ extension UpdateJournalItem.Phase {
 /// exercised without touching the user's Application Support directory.
 public protocol UpdateJournalStorage: Sendable {
     func read() -> Data?
+    func readHistoryData() throws -> Data?
     func write(_ data: Data) throws
+}
+
+extension UpdateJournalStorage {
+    public func readHistoryData() throws -> Data? { read() }
 }
 
 /// OBS-02 — a bounded, append-only history of upgrade runs.
@@ -175,7 +245,10 @@ public struct UpdateRunJournal: Sendable {
     /// How many runs are retained. Enough to cover a couple of weeks of daily unattended
     /// rounds, small enough that the file stays a few kilobytes.
     public static let capacity = 40
+    public static let didChange = Notification.Name("Wega.UpdateRunJournal.didChange")
 
+    /// The window and the background agent instantiate separate handles to the same journal.
+    private static let writer = Mutex(())
     private let storage: UpdateJournalStorage
 
     public init(storage: UpdateJournalStorage) {
@@ -200,23 +273,74 @@ public struct UpdateRunJournal: Sendable {
     /// Every remembered run, oldest first. Fail-soft: an unreadable or corrupt journal
     /// reads as empty rather than throwing — a broken history may never block an export.
     public func entries() -> [UpdateJournalEntry] {
-        guard let data = storage.read() else { return [] }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return (try? decoder.decode([UpdateJournalEntry].self, from: data)) ?? []
+        guard case .loaded(let entries) = history() else { return [] }
+        return entries
     }
 
-    /// Appends one run and trims the history back to ``capacity``.
+    public func history() -> UpdateHistoryRead {
+        do {
+            guard let data = try storage.readHistoryData() else { return .loaded([]) }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            return .loaded(Self.trimmed(try decoder.decode([UpdateJournalEntry].self, from: data)))
+        } catch {
+            return .unreadable
+        }
+    }
+
+    /// Preserves an unreadable journal so a failed read cannot silently erase previous runs.
     @discardableResult
     public func record(_ entry: UpdateJournalEntry) -> [UpdateJournalEntry] {
-        let trimmed = Self.trimmed(entries() + [entry])
+        let result = Self.writer.withLock { _ -> (entries: [UpdateJournalEntry], saved: Bool) in
+            guard case .loaded(let entries) = history() else { return ([], false) }
+            let trimmed = Self.trimmed(entries + [entry])
+            return persist(trimmed) ? (trimmed, true) : (entries, false)
+        }
+        if result.saved { notifyChange() }
+        return result.entries
+    }
+
+    /// Records a user action independently of the original automatic validation outcome.
+    /// A legacy or ambiguous item cannot be linked safely from the token alone.
+    @discardableResult
+    public func recordRestore(operationID: UUID, token: String, succeeded: Bool, at: Date = Date()) -> Bool {
+        let saved = Self.writer.withLock { _ in
+            guard case .loaded(var entries) = history() else { return false }
+            var match: (Int, Int)?
+            for (runIndex, run) in entries.enumerated() {
+                for (index, item) in run.items.enumerated() where item.operationID == operationID && item.name == token && item.kind == "cask" {
+                    guard match == nil else { return false }
+                    match = (runIndex, index)
+                }
+            }
+            guard let (run, item) = match, entries[run].items[item].restoredAt == nil else { return false }
+            if succeeded {
+                entries[run].items[item].restoredAt = at
+            } else {
+                entries[run].items[item].restoreFailedAt = at
+            }
+            return persist(entries)
+        }
+        if saved { notifyChange() }
+        return saved
+    }
+
+    private func notifyChange() {
+        guard let file = storage as? FileUpdateJournalStorage, file.fileURL == Self.defaultFileURL else { return }
+        NotificationCenter.default.post(name: Self.didChange, object: nil)
+    }
+
+    private func persist(_ entries: [UpdateJournalEntry]) -> Bool {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        if let data = try? encoder.encode(trimmed) {
-            try? storage.write(data)
+        do {
+            try storage.write(encoder.encode(entries))
+            return true
+        } catch {
+            WegaLog.error(.app, "Nie udało się zapisać historii aktualizacji (kod \((error as NSError).code)).")
+            return false
         }
-        return trimmed
     }
 
     static func trimmed(_ entries: [UpdateJournalEntry]) -> [UpdateJournalEntry] {
@@ -229,7 +353,15 @@ public struct UpdateRunJournal: Sendable {
 struct FileUpdateJournalStorage: UpdateJournalStorage {
     let fileURL: URL
 
-    func read() -> Data? { try? Data(contentsOf: fileURL) }
+    func read() -> Data? { try? readHistoryData() }
+
+    func readHistoryData() throws -> Data? {
+        do {
+            return try Data(contentsOf: fileURL)
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        }
+    }
 
     func write(_ data: Data) throws {
         let directory = fileURL.deletingLastPathComponent()

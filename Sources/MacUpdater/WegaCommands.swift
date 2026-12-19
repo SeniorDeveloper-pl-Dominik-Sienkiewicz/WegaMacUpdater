@@ -5,13 +5,13 @@ import MacUpdaterCore
 //
 // Before UX-10 the app defined no `.commands` at all: the only way to start a scan was the
 // toolbar button, and none of the destinations had a keyboard shortcut. This file adds the
-// menu bar commands and their macOS-conventional shortcuts (⌘R, ⌘⏎, ⌘., ⌘1…⌘7, ⌘F, ⇧⌘F,
+// menu bar commands and their macOS-conventional shortcuts (⌘R, ⌘⏎, ⌘., ⌘1…⌘8, ⌘F, ⇧⌘F,
 // ⇧⌘A, ⌥⌘I) and the Help menu's user guide.
 //
 // Scan and update actions are published *from the view tree* as `WegaMenuAction`s, so a menu
 // shortcut is greyed out in exactly the situations its on-screen control is (a shortcut that
 // silently no-ops reads as a bug). Navigation writes the same `@AppStorage` selection the
-// sidebar binds to, so ⌘1…⌘7 and a sidebar click are the one code path. ⌘F and ⇧⌘F reach the
+// sidebar binds to, so ⌘1…⌘8 and a sidebar click are the one code path. ⌘F and ⇧⌘F reach the
 // screens' existing search fields through `WegaCommandCenter`.
 
 /// A menu-invocable action mirrored from the window's view tree. `isEnabled` tracks the
@@ -183,11 +183,12 @@ enum WegaMenuNavigation {
         .uninstall,       // ⌘5
         .cleanup,         // ⌘6
         .logs,            // ⌘7
+        .history,         // ⌘8
     ]
 }
 
 /// UX-10 — the app's menu bar commands. Every shortcut of the window (⌘R, ⌘⏎, ⌘., ⌘F, ⇧⌘F,
-/// ⇧⌘A, ⌥⌘I, ⌘1…⌘7) lives in this one `CommandMenu` so it reads as a single, discoverable place.
+/// ⇧⌘A, ⌥⌘I, ⌘1…⌘8) lives in this one `CommandMenu` so it reads as a single, discoverable place.
 struct WegaCommands: Commands {
     let commandCenter: WegaCommandCenter
 

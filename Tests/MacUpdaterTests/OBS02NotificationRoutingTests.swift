@@ -27,6 +27,8 @@ struct OBS02NotificationRoutingTests {
         .updates(.attention),
         .migration,
         .inventory,
+        .history,
+        .rollback,
         .uninstall,
         .cleanup,
         .logs,

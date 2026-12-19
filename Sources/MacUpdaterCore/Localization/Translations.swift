@@ -13,6 +13,7 @@ public enum Translations {
     static let sections: [(name: String, entries: [String: String])] = [
         ("base", base),
         ("sidebar", sidebar),
+        ("updateHistory", updateHistory),
         ("startupRecovery", startupRecovery),
         ("runActivity", runActivity),
         ("runDecisions", runDecisions),

@@ -78,6 +78,8 @@ public struct UpdateOperationItem: Codable, Equatable, Sendable, Identifiable {
     public let bundleIdentifier: String?
     /// `CFBundleShortVersionString` before the mutation — what a manual undo pins.
     public let preUpgradeVersion: String?
+    /// Observed on disk after a version change. Older journals carry no such evidence.
+    public internal(set) var committedVersion: String?
     public internal(set) var snapshotName: String?
     public internal(set) var phase: UpdateOperationPhase
     /// True when the rollback was the user's own choice ("Cofnij aktualizację") rather
@@ -394,6 +396,7 @@ public final class UpdateOperationStore: Sendable {
     public func undoableUpdates(now: Date = Date()) -> [UndoableUpdate] {
         mutex.withLock { _ in
             var result: [UndoableUpdate] = []
+            var evidence: [String: UpdateOperationItem] = [:]
             for operation in loadAllOperations() {
                 let committedAt = operation.items
                     .flatMap(\.history)
@@ -401,25 +404,53 @@ public final class UpdateOperationStore: Sendable {
                     .map(\.at)
                     .max() ?? operation.startedAt
                 for item in operation.items where item.phase == .committed {
-                    guard let snapshotName = item.snapshotName,
-                          FileManager.default.fileExists(
-                            atPath: snapshotURL(operationID: operation.id, name: snapshotName).path
-                          ) else { continue }
                     let updatedAt = item.history.last(where: { $0.phase == .committed })?.at ?? committedAt
                     let expiresAt = updatedAt.addingTimeInterval(Self.retentionInterval)
                     guard expiresAt >= now else { continue }
-                    result.append(UndoableUpdate(
+                    let candidate = UndoableUpdate(
                         operationID: operation.id,
                         token: item.token,
                         appPath: item.appPath,
                         restoredVersion: item.preUpgradeVersion,
                         updatedAt: updatedAt,
                         expiresAt: expiresAt
-                    ))
+                    )
+                    result.append(candidate)
+                    evidence[candidate.id] = item
                 }
             }
-            return UndoableUpdate.newestPerToken(result)
+            // Choose the latest step before checking the files. A missing latest
+            // snapshot is not permission to jump back through an earlier upgrade.
+            return UndoableUpdate.newestPerToken(result).filter { candidate in
+                guard let item = evidence[candidate.id], let name = item.snapshotName,
+                      name == UpdateOperationSession.snapshotDirectoryName(for: item.token) else { return false }
+                let snapshot = snapshotURL(operationID: candidate.operationID, name: name)
+                let app = URL(fileURLWithPath: item.appPath)
+                return Self.matchesInstallation(item, app: app, snapshot: snapshot)
+            }
         }
+    }
+
+    /// Recompute eligibility inside the write lease. The UI's timestamps are not authoritative.
+    public func isCurrentUndo(_ candidate: UndoableUpdate, now: Date = Date()) -> Bool {
+        undoableUpdates(now: now).contains {
+            $0.operationID == candidate.operationID && $0.token == candidate.token
+                && $0.appPath == candidate.appPath && $0.restoredVersion == candidate.restoredVersion
+        }
+    }
+
+    private static func matchesInstallation(_ item: UpdateOperationItem, app: URL, snapshot: URL) -> Bool {
+        guard let expected = item.bundleIdentifier, !expected.isEmpty else { return false }
+        for url in [app, snapshot] {
+            guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  values.isDirectory == true, values.isSymbolicLink == false else { return false }
+            guard CaskReplacementArtifactIdentity.bundleIdentifier(at: url) == expected else { return false }
+        }
+        if let version = item.committedVersion,
+           UpdateOperationRecoveryPlan.bundleShortVersion(at: app) != version { return false }
+        if let version = item.preUpgradeVersion,
+           UpdateOperationRecoveryPlan.bundleShortVersion(at: snapshot) != version { return false }
+        return true
     }
 
     /// Reopens the session for an operation that is already on disk — how crash recovery
@@ -451,8 +482,8 @@ public final class UpdateOperationStore: Sendable {
     }
 
     /// The retention sweep, run at launch and after each operation: expire snapshots past
-    /// the window, then remove operation directories that hold nothing restorable anymore
-    /// (every item terminal, no snapshot left). An operation whose items are *not* all
+    /// the window, then remove operation directories that hold neither a snapshot nor an
+    /// unexpired commit superseding an older offer. An operation whose items are *not* all
     /// terminal is recovery's business, not the sweeper's — it is left untouched.
     ///
     /// The aging clock is the item's last recorded phase change, not the filesystem:
@@ -478,7 +509,13 @@ public final class UpdateOperationStore: Sendable {
                         snapshotsRemain = true
                     }
                 }
-                if !snapshotsRemain {
+                // A missing newest snapshot must keep blocking older offers after relaunch.
+                let protectsOlderSteps = operation.items.contains { item in
+                    guard item.phase == .committed else { return false }
+                    let committedAt = item.history.last(where: { $0.phase == .committed })?.at ?? operation.startedAt
+                    return now.timeIntervalSince(committedAt) <= Self.retentionInterval
+                }
+                if !snapshotsRemain && !protectsOlderSteps {
                     try? FileManager.default.removeItem(at: directory)
                 }
             }
@@ -571,6 +608,10 @@ public final class UpdateOperationStore: Sendable {
 
     /// One transition, appended to the item's history and stamped as its current phase.
     static func transition(_ item: inout UpdateOperationItem, to phase: UpdateOperationPhase, at: Date) {
+        if phase == .committed {
+            let version = UpdateOperationRecoveryPlan.bundleShortVersion(at: URL(fileURLWithPath: item.appPath))
+            item.committedVersion = version == item.preUpgradeVersion ? nil : version
+        }
         item.phase = phase
         item.history.append(UpdateOperationPhaseEntry(phase: phase, at: at))
     }
@@ -619,12 +660,11 @@ public final class UpdateOperationSession {
         for token in tokens {
             guard let appURL = appPaths[token],
                   !operation.items.contains(where: { $0.token == token }) else { continue }
-            let info = Bundle(url: appURL)?.infoDictionary
             var item = UpdateOperationItem(
                 token: token,
                 appPath: appURL.path,
-                bundleIdentifier: info?["CFBundleIdentifier"] as? String,
-                preUpgradeVersion: info?["CFBundleShortVersionString"] as? String
+                bundleIdentifier: CaskReplacementArtifactIdentity.bundleIdentifier(at: appURL),
+                preUpgradeVersion: UpdateOperationRecoveryPlan.bundleShortVersion(at: appURL)
             )
             UpdateOperationStore.transition(&item, to: .planned, at: now)
             operation.items.append(item)

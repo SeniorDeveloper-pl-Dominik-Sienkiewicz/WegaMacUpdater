@@ -529,6 +529,22 @@ launch test** if one of your apps takes badly to being started and closed unatte
 
 ### Undo update
 
+Open **Library → History** to review the last 40 update runs, newest first by local day.
+Wega reads these records without a scan. A run shows whether it started in the window,
+ran in the background or was confirmed after an external update. Versions appear when
+there is evidence for them. An offered version alone cannot establish what was installed.
+Earlier entries may have no version or backup reference.
+
+**Undo** on a history row asks for confirmation of that specific backup. **Available backups**
+opens the separate list when a row cannot be linked uniquely or a different step is now
+available. Wega checks eligibility again before replacing the app. A manual restore and
+a failed attempt have their own timestamps. An automatic rollback appears with its run
+or as a separate recovery event if only the operation journal records it.
+
+If Wega cannot read its history file, it shows a warning and leaves the file intact.
+The backup list remains available. The diagnostic export omits the local version fields,
+operation references and manual restoration timestamps from the history report.
+
 For **7 days** after an upgrade, Wega keeps the pre-upgrade copy of each updated app
 (only Homebrew cask updates that replace an `.app`, as in the rollback shield above; the other
 sources have nothing to restore, and the copy never includes an app's data). The Undo screen
@@ -650,6 +666,7 @@ opens this guide.
 | **⌘5** | Uninstall. |
 | **⌘6** | Cleanup. |
 | **⌘7** | Logs. |
+| **⌘8** | History. |
 
 ### When something fails
 

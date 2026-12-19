@@ -1,0 +1,26 @@
+extension Translations {
+    static let updateHistory: [String: String] = [
+        "Historia": "History",
+        "Ostatnie zmiany aplikacji": "Recent app changes",
+        "Dostępne kopie": "Available backups",
+        "Przebiegi: %@ · dostępne kopie: %@": "Runs: %@ · available backups: %@",
+        "Nie można odczytać historii": "Can’t read update history",
+        "Sprawdź dostęp do pliku update-history.json. Dostępne kopie możesz przeglądać osobno.": "Check access to update-history.json. You can still browse backups separately.",
+        "Brak zapisanych zmian": "No changes recorded",
+        "Tutaj zobaczysz ostatnie 40 przebiegów aktualizacji i wyniki przywracania.": "Your last 40 update runs and restoration results will appear here.",
+        "Aktualizacja ręczna": "Manual update",
+        "Aktualizacja w tle": "Background update",
+        "Zmiana poza Wegą": "Change outside Wega",
+        "Przywrócono ręcznie": "Restored manually",
+        "Przywrócono automatycznie": "Restored automatically",
+        "Nie udało się przywrócić kopii": "Backup restoration failed",
+        "Nie udało się zainstalować": "Installation failed",
+        "Nadal nieaktualne": "Still outdated",
+        "Zablokowano przed instalacją": "Blocked before installation",
+        "Bez zapisanych pozycji": "No items recorded",
+        "Poprzednia wersja: %@": "Previous version: %@",
+        "Przywrócona wersja: %@": "Restored version: %@",
+        "Tylko aplikacja, bez jej danych": "App only, excluding its data",
+        "Kopia wygasła albo instalacja się zmieniła. Sprawdź dostępne kopie.": "The backup expired or the installation changed. Check available backups.",
+    ]
+}

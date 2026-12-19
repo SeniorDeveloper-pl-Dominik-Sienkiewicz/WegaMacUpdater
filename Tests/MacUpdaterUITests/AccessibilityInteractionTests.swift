@@ -108,6 +108,7 @@ final class AccessibilityInteractionTests: XCTestCase {
             // UX-16 — the category filters left the sidebar for the scope bar above the list.
             "row(.updates(.all)",
             "row(.inventory)",
+            "row(.history)",
             "row(.rollback,",
             "row(.migration)",
             "row(.uninstall)",

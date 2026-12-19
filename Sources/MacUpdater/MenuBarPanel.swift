@@ -84,7 +84,8 @@ struct MenuBarPanel: View {
                 .accessibilityLabel(statusText)
             VStack(alignment: .leading, spacing: 8) {
                 Button(run.stopLabel) { agent.stopWindowRun?() }
-                    .buttonStyle(WegaSecondaryButtonStyle())
+                    .buttonStyle(WegaSecondaryButtonStyle(labelLineLimit: 2))
+                    .fixedSize(horizontal: false, vertical: true)
                     .disabled(!run.canStop)
                 openButton
             }

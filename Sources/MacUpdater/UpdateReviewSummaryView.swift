@@ -7,7 +7,7 @@ struct UpdateReviewSummaryView: View {
     let replacements: [QueuedCaskReplacement]
     let filter: UpdateFilter
 
-    private var summary: UpdateReviewSummary {
+    var summary: UpdateReviewSummary {
         let now = Date()
         return UpdateReviewSummary(rows: targets.map { item in
             let replacement = replacements.first { $0.key == item.key }

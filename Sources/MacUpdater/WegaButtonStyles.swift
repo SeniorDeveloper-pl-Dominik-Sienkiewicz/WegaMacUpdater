@@ -36,6 +36,7 @@ struct WegaPrimaryButtonStyle: ButtonStyle {
 
 /// The quiet action: it sits on the card surface with a hairline edge and no ledge.
 struct WegaSecondaryButtonStyle: ButtonStyle {
+    var labelLineLimit: Int = 1
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -44,7 +45,7 @@ struct WegaSecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.wega(.callout, weight: .medium))
             .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
-            .lineLimit(1)
+            .lineLimit(labelLineLimit)
             .padding(.horizontal, 14)
             .frame(minHeight: WegaLayout.pillHeight)
             .background(configuration.isPressed ? Color.primary.opacity(0.06) : Color.wegaCardSurface, in: shape)

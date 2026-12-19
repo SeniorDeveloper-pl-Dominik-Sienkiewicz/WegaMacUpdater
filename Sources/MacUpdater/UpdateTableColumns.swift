@@ -27,8 +27,8 @@ struct UpdateTableGeometry: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let widths = columns.widths(for: bounds.width)
         let compact = columns.showSource && bounds.width < Self.compactThreshold
-        let heights = measuredHeights(subviews, widths: widths)
-        let mainHeight = bounds.height - (compact ? heights[4] + Self.spacing : 0)
+        let sourceHeight = compact ? subviews[4].sizeThatFits(.init(width: widths[1], height: nil)).height : 0
+        let mainHeight = bounds.height - (compact ? sourceHeight + Self.spacing : 0)
         var x = bounds.minX
         for index in subviews.indices {
             if index == 2 && !columns.showInstalled {
@@ -98,11 +98,7 @@ struct UpdateTableVersion: View {
     var body: some View {
         let raw = version ?? "—"
         let prefix = Self.unchangedPrefix(from: previous, to: raw)
-        let unchanged = Text(prefix).foregroundStyle(.secondary)
-        let changed = Text(String(raw.dropFirst(prefix.count)))
-            .foregroundStyle(previous == nil ? Color.secondary : emphasis.versionColor)
-            .fontWeight(prefix.isEmpty ? .regular : .semibold)
-        Text("\(unchanged)\(changed)")
+        versionText(raw, prefix: prefix)
             .font(.wega(.caption, monospaced: true))
             .lineLimit(1)
             .truncationMode(.middle)
@@ -110,8 +106,16 @@ struct UpdateTableVersion: View {
             .accessibilityLabel(raw)
     }
 
+    private func versionText(_ raw: String, prefix: String) -> Text {
+        let color = previous == nil ? Color.secondary : emphasis.versionColor
+        guard !prefix.isEmpty else { return Text(raw).foregroundStyle(color).fontWeight(.regular) }
+        let unchanged = Text(prefix).foregroundStyle(.secondary)
+        let changed = Text(String(raw.dropFirst(prefix.count))).foregroundStyle(color).fontWeight(.semibold)
+        return Text("\(unchanged)\(changed)")
+    }
+
     static func unchangedPrefix(from: String?, to: String) -> String {
-        guard let from, from != to,
+        guard let from, from != to, from.first == to.first,
               from.wholeMatch(of: /[0-9]+(\.[0-9]+)+/) != nil,
               to.wholeMatch(of: /[0-9]+(\.[0-9]+)+/) != nil else { return "" }
         let left = from.split(separator: ".")

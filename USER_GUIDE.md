@@ -74,7 +74,8 @@ package is handed to you to run yourself (see [The Wega helper](#the-wega-helper
    interval without starting a scan immediately.
 
    Existing installations retain the normal launch refresh. Open **Help → Meet Wega**
-   to try the guide after an upgrade, or **Help → Open tutorial** to repeat it.
+   to try the guide after an upgrade. Once you have seen it, use **Help → Open tutorial**
+   to repeat it.
    Wega waits for startup recovery and important alerts. When a scan is already
    running the guide shows progress. In **Settings → General → Message style**,
    choose Friendly or Professional. The shorter style keeps security warnings,
@@ -88,8 +89,8 @@ package is handed to you to run yourself (see [The Wega helper](#the-wega-helper
    If Homebrew's catalog was refreshed less than 30 minutes ago, this launch scan keeps it
    instead of running `brew update` again, and the band says so with a chip — **"Homebrew
    catalog from 12 min ago"**. Anything that does not look at the clock — **Check now**
-   (**⌘R**) included — always refreshes the catalog first. The queue still waits until the
-   scan ends either way.
+   (**⌘R**) included — always refreshes the catalog first. Selecting updates remains
+   unavailable until the scan ends either way.
 2. Press **⌘R** (or the round ↻ **Check now** button) whenever you want another scan. **⌘R**
    works on every screen. The round button is on **Updates**, beside the scan summary —
    when there is nothing to update too. While a scan runs it turns into ■ **Cancel Scan**
@@ -106,7 +107,8 @@ package is handed to you to run yourself (see [The Wega helper](#the-wega-helper
   not yet started;
 - the rows stay readable under a half-strength veil with a honey line sweeping down them and
   the label **"The list unlocks when the scan finishes"**; you cannot tick them until the scan
-  ends, the list still scrolls, and **Cancel** stops the scan where it stands.
+  ends, the list still scrolls, and **Cancel Scan** stops the scan. Reduce Motion
+  removes the moving line. Reduce Transparency removes the veil while keeping the lock label.
 
 **A scan never installs, removes or cleans anything.** Checking for updates does not touch
 your apps. It does refresh Homebrew's own catalog (`brew update`) — unless the launch scan
@@ -136,6 +138,10 @@ Wega goes and gets them anyway:
 
 ### Reading the results
 
+![Updates after a scan, with source status, app rows and the queue](docs/assets/updates-window.png)
+
+*Updates and the open inspector in Polish, shown in dark mode with demonstration data.*
+
 - The list shows every app with an available update, grouped by what to do next:
   **Possible security fixes** first, then **Apps** and **CLI tools** Wega can update for you,
   then **Needs your action** for updates the vendor or you finish. Each row carries the app's
@@ -160,7 +166,7 @@ Wega goes and gets them anyway:
   result is stale it says so — e.g. *"Found 12 Jul, 21:14"* in a warning tint — rather than
   passing an old result off as fresh.
 
-**Table layout.** Use the sliders in the header of **Updates** or **Inventory**
+**Table layout.** Use the **Table layout** (sliders) menu in the header of **Updates** or **Inventory**
 to select Compact or Comfortable rows. Drag a header separator to resize a
 column. In Updates you can hide the installed version or source. In Inventory
 you can hide the version or show the bundle identifier. Each screen remembers
@@ -397,12 +403,12 @@ When it is gone or a notification covers multiple updates, Wega shows the curren
 **Open Wega**, a row and **Check now** close the panel. Under the status, the panel dates the last check in words — **"Checked yesterday,
 21:14"** — and, while automatic checks are on, says when the next one is due: **"Next attempt:
 today, 15:00, while Wega is running. Closing the window doesn't quit the app."** While a check you started in the main window
-runs, the panel says **Checking for updates in the Wega window…**, its check button waits, and
-the agent's own scheduled attempt waits for that check. While an update you started in the main
+runs, the panel says **Checking for updates in the Wega window…**, progress replaces
+the check button, and the agent's own scheduled attempt waits for that check. While an update you started in the main
 window runs, it shows how far the run has got ("Updating 2 of 5…") with a **Stop After
 Active Installs** button, even with the window closed; once clicked, the button reads
-**Finishing active installs, not starting new ones**. Updates the agent installs in the
-background are not shown there.
+**Finishing active installs, not starting new ones**. A background operation shows
+the agent’s activity. Per-package progress and the stop button belong to a window run.
 Closing the main window keeps this agent running; use **Quit Wega** at the foot of its panel to stop it.
 
 > The first time the agent has something to announce, Wega asks in her card at the bottom
@@ -695,17 +701,18 @@ A sidebar you hid yourself stays hidden. Use the sidebar button to show it again
 
 ### Keyboard shortcuts
 
-Every shortcut is in the **Updates** menu of the menu bar, and **Help → Wega User Guide**
-opens this guide.
+The window commands and navigation shortcuts are listed in the **Updates** menu of the
+macOS menu bar. **Help → Wega User Guide** opens this guide. Open **Settings** with **⌘,**.
+Commands that are unavailable during a scan, update or review cannot be used to bypass it.
 
 | Shortcut | What it does |
 | --- | --- |
 | **⌘R** | **Check now** — works on every screen. |
-| **⌘↩** | **Update** the queue — only on **Updates**, and only when something is queued. |
+| **⌘↩** | **Review the update plan** — on **Updates** when the queue is ready. Installation starts after confirmation. |
 | **⌘.** | **Cancel Scan**, or, while an update runs, **Stop After Active Installs**. |
 | **⇧⌘A** | **Select All Visible** rows — only on **Updates**. |
 | **⌥⌘I** | **Show Inspector** — opens or closes the details panel in Updates and Inventory. |
-| **⌘K** | **Command palette** — search in English or Polish. Select with ↑ or ↓ and press Return. Escape returns to the previous field. Undo and duplicate commands open a review without changing files. |
+| **⌘K** | **Command palette** — search in English or Polish. Select with ↑ or ↓ and press Return. Escape restores focus. Undo updates opens the rollback list. Duplicate applications opens Cleanup → Tools and reveals duplicate findings from its report, or prompts you to check tools. Neither command changes files. |
 | **⌘F** | **Find on This Screen** — focuses the search field on **Updates** (**Find an app**), **Logs**, **Uninstall**, **Inventory** and **Cleanup** (tools and paths); disabled on the other screens, which have none. |
 | **⇧⌘F** | **Find in inventory** — goes to **Inventory** and focuses its search field, from any screen. |
 | **⌘1** | Updates (all categories). |
@@ -741,8 +748,8 @@ Logs**. The other error banners on **To Homebrew**, and those on **Inventory**, 
 ### Schedule
 
 Open **Automation → Schedule** (⌘0) to see the last check and the estimated next one.
-Choose Off, Hourly, Every 6 hours or Daily here, in Checking & Background settings,
-or in the menu bar. All three share one schedule. Off stops the automatic loop.
+Choose Off, Hourly, Every 6 hours or Daily here, in **Settings → Checking & Background →
+Check automatically**, or in the menu bar. All three share one schedule. Off stops the automatic loop.
 Wega must be running, although its main window can be closed. The login link takes you
 to the separate launch preference. Changing frequency leaves that setting and install
 permissions unchanged.
@@ -883,8 +890,8 @@ issue-page link — so the report is never a dead end.
 
 | Tab | What lives there |
 | --- | --- |
-| **General** | The app card (version, **Check for Wega updates**, **Report a bug**), **Interface language**, **Launch at login**, **Notifications**. |
-| **Checking & Background** | **Paused updates** (your **Don't update**, **Skip this version** and pin rules), **Background update permissions**, **Scan directories**, and **Update conditions** (the free-space, network, battery and temperature checks before a download). |
+| **General** | The app card (version, **Check for Wega updates**, **Report a bug**), **Interface language**, **Appearance**, **Message style**, **Launch at login**, **Notifications**. |
+| **Checking & Background** | **Check automatically**, **Paused updates** (your **Don't update**, **Skip this version** and pin rules), **Background update permissions**, **Scan directories**, and **Update conditions** (the free-space, network, battery and temperature checks before a download). |
 | **Permissions & Privacy** | **What Wega does**, the **Wega helper** and **Touch ID for administrator commands**. |
 | **Cleanup** | **Project folders** and the **Files and Folders map** Cleanup uses. |
 | **Advanced** | **Post-update launch test**, **Crash reporting**, **Application catalog**, **GitHub token (optional)**, **System diagnostics** (including **Export diagnostics**), **Environment** and **External tools**. |
@@ -1146,8 +1153,9 @@ you are sharing.
   Until it is granted, background updates pause for 24 hours at a time instead of retrying
   — and failing — on every scheduled check.
 - **An incomplete scan banner.** If a scan finished but some sources stayed silent, Wega
-  marks the list as partial rather than passing it off as complete. Open **Logs** (filtered
-  to errors) to see which source failed.
+  marks the list as partial and names the failed sources when reports are available.
+  Open **Sources** for details, then use **⌘R** to check again. Open **Logs** and filter
+  by errors for diagnostics.
   When manual checks find no updates because sources failed, the failure banner names the
   affected sources and apps. Temporary network failures and a failed check for Wega itself
   count too. Older cached scans retain their lists but stay unconfirmed until refreshed;
@@ -1409,7 +1417,8 @@ any incomplete checks. The **Report options** menu contains the space estimates 
 text and JSON exports.
 
 **Apps installed in several locations** shows separate copies with their paths and
-versions. Choose **Review copies…**, select one copy in **Uninstall**, and confirm.
+versions. Choose **Review copies…**, select one copy in **Uninstall**, then review the paths and confirm.
+You can also reach the duplicate findings with **⌘K → Duplicate applications**.
 Wega keeps the shared app data and checks that another verified copy still exists
 before removing the selected one. A Homebrew link to that copy counts as part of
 the same installation.

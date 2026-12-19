@@ -66,12 +66,14 @@ final class MenuBarAgent: ObservableObject {
     private var lastNotifiedFingerprint: String
     private var loop: Task<Void, Never>?
     private var started = false
+    @Published private var guideFinishedAt: Date?
+    var scheduleAnchor: Date? { lastCheck ?? guideFinishedAt }
     var isPolling: Bool { loop != nil }
     private let scan: @MainActor ([String: UpdatePolicy]) async -> MenuBarScanResult
 
     func nextScheduledCheck(now: Date) -> Date? {
         guard !checkInProgress, let seconds = interval.seconds else { return nil }
-        return UpdateSchedule.nextCheckDate(lastCheck: lastCheck, interval: seconds, now: now)
+        return UpdateSchedule.nextCheckDate(lastCheck: scheduleAnchor, interval: seconds, now: now)
     }
 
     /// Injectable so tests can drive a throwaway suite instead of the process-wide
@@ -190,7 +192,8 @@ final class MenuBarAgent: ObservableObject {
     nonisolated static func shouldPoll(for interval: CheckInterval) -> Bool { interval.seconds != nil }
 
     /// Starts the background polling loop (idempotent, and a no-op while checks are off).
-    func start() {
+    func start(afterGuide: Bool = false) {
+        if afterGuide && !started { guideFinishedAt = Date() }
         started = true
         guard loop == nil, Self.shouldPoll(for: interval) else { return }
         loop = Task { [weak self] in
@@ -214,7 +217,7 @@ final class MenuBarAgent: ObservableObject {
 
     private func isDue() -> Bool {
         guard let seconds = interval.seconds else { return false }
-        return UpdateSchedule.shouldCheck(lastCheck: lastCheck, interval: seconds, now: Date())
+        return UpdateSchedule.shouldCheck(lastCheck: scheduleAnchor, interval: seconds, now: Date())
     }
 
     func setWindowScanRunning(_ running: Bool) {

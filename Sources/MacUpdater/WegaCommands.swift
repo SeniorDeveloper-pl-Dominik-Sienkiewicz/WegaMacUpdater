@@ -199,6 +199,7 @@ enum WegaMenuNavigation {
 /// ⇧⌘A, ⌥⌘I, ⌘1…⌘9 and ⌘0) lives in this one `CommandMenu` so it reads as a single, discoverable place.
 struct WegaCommands: Commands {
     let commandCenter: WegaCommandCenter
+    @ObservedObject private var guide = GuideSession.shared
 
     @AppStorage("wega.sidebarSelection") private var selection: SidebarSelection = .initial
     @FocusedValue(\.startCheckAction) private var startCheck
@@ -276,6 +277,10 @@ struct WegaCommands: Commands {
 
         // Replaces the default item, which only says that help is not available.
         CommandGroup(replacing: .help) {
+            Button(guide.offersReplay ? tr("Poznaj Wegę") : tr("Otwórz samouczek")) {
+                guide.request()
+                NotificationRouter.shared.route(to: nil)
+            }
             Button(tr("Przewodnik po Wedze")) { openURL(AppEndpoints.shared.userGuideURL) }
         }
     }

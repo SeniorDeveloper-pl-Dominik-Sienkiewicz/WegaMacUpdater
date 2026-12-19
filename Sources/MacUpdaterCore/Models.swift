@@ -23,23 +23,29 @@ public struct BrewCask: Codable, Equatable, Sendable {
     /// Paths the cask's `zap` stanza names as `trash`/`delete` targets — what the app leaves
     /// behind in the user's Library after an uninstall.
     public var zapTrashPaths: [String]
+    /// Homebrew has disabled the cask: `brew install` refuses it, while an installed copy stays
+    /// managed. False for a cache written before this field existed.
+    public var isDisabled: Bool
 
     public init(
         token: String,
         name: [String],
         pkgutilIdentifiers: [String] = [],
         uninstallAppPaths: [String] = [],
-        zapTrashPaths: [String] = []
+        zapTrashPaths: [String] = [],
+        isDisabled: Bool = false
     ) {
         self.token = token
         self.name = name
         self.pkgutilIdentifiers = pkgutilIdentifiers
         self.uninstallAppPaths = uninstallAppPaths
         self.zapTrashPaths = zapTrashPaths
+        self.isDisabled = isDisabled
     }
 
     private enum CodingKeys: String, CodingKey {
         case token, name, pkgutilIdentifiers, uninstallAppPaths, zapTrashPaths, artifacts
+        case isDisabled = "disabled"
     }
 
     /// Decodes both shapes this type is read from: Homebrew's published cask database, where
@@ -69,6 +75,7 @@ public struct BrewCask: Codable, Equatable, Sendable {
             let artifacts = try container.decodeIfPresent([JSONValue].self, forKey: .artifacts) ?? []
             zapTrashPaths = CaskArtifacts.zapTrashPaths(in: artifacts)
         }
+        isDisabled = try container.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -78,6 +85,7 @@ public struct BrewCask: Codable, Equatable, Sendable {
         try container.encode(pkgutilIdentifiers, forKey: .pkgutilIdentifiers)
         try container.encode(uninstallAppPaths, forKey: .uninstallAppPaths)
         try container.encode(zapTrashPaths, forKey: .zapTrashPaths)
+        try container.encode(isDisabled, forKey: .isDisabled)
     }
 }
 

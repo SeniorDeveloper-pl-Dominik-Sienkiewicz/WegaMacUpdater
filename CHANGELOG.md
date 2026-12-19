@@ -46,6 +46,10 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 - **Documentation.** Updated the user guide, keyboard shortcut descriptions and README screenshot to match the redesigned screens, using demonstration data.
 
+### Fixed
+
+- **Disabled Homebrew casks.** Wega no longer offers to move an app to a cask that Homebrew has disabled, nor offers its updates from one. Before, such an app appeared under **Do Homebrew** and the takeover always failed. Apps already installed from a disabled cask stay listed as managed by Homebrew.
+
 ## [0.10.4] — 2026-12-11
 
 ### Added

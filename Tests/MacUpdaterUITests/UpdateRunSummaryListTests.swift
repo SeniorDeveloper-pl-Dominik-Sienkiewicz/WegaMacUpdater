@@ -263,16 +263,16 @@ struct UpdateRunSummaryListTests {
             // Final review C17 — „nie uruchomiłam — szczegóły w logu” points at the log, so this
             // group offers the link too.
             "group(.notStarted, title: tr(\"Nie zaczęłam\"), tint: .wegaToffee, showsLogLink: true)",
-            "\n                handOffs\n",
+            "\n                    handOffs\n",
             "group(.updated, title: tr(\"Zaktualizowano\"), tint: .wegaSuccess)",
-            "if !scan.restartCandidates.isEmpty {\n                    RestartSection(",
-            "if scan.showLog {\n                    BrewLogPanel(lines: scan.brewLog, tapTrust: scan.tapTrustActions) { scan.showLog = false }",
+            "if !scan.restartCandidates.isEmpty {\n                        RestartSection(",
+            "if scan.showLog {\n                        BrewLogPanel(lines: scan.brewLog, tapTrust: scan.tapTrustActions) { scan.showLog = false }",
         ]
         let positions = try parts.map { try #require(body.range(of: $0), "\($0)").lowerBound }
         #expect(positions == positions.sorted())
         #expect(body.contains("LazyVStack(spacing: WegaLayout.sectionSpacing)") && body.contains(".padding(WegaLayout.listGutter)"))
         #expect(body.contains("UpdateGroupHeader(title: title, tint: tint, count: entries.count)"))
-        #expect(body.contains("Button(tr(\"Pokaż log\"), action: onShowLog)"))
+        #expect(body.contains("Button(tr(\"Pokaż log\")) {\n                                onShowLog()\n                                logRequest += 1"))
         #expect(body.contains("if !entries.isEmpty {"), "a group shows only when it has rows")
         let view = try source("Sources/MacUpdater/UpdateView.swift")
         let column = try slice(view, from: "private var listColumn: some View", to: "/// F2 — \"show me exactly what you will do\"")
@@ -292,7 +292,7 @@ struct UpdateRunSummaryListTests {
 
     @Test func aFinishedRunLeavesRemainingUpdatesVisibleAndItsDetailsCollapsed() throws {
         let view = try source("Sources/MacUpdater/UpdateView.swift")
-        #expect(view.contains("@State private var showsRunSummary = false"))
+        #expect(view.contains("get { scan.showsRunSummary }"))
 
         let results = try slice(view, from: "private var resultsView: some View", to: "private var listHeader: some View")
         let pendingHeader = try #require(results.range(of: "listHeader"))

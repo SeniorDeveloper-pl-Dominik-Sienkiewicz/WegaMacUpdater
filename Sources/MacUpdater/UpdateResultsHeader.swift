@@ -5,12 +5,13 @@ struct UpdateResultsHeader: View {
     let presentation: UpdateBandPresentation
     let sourceReports: ScanSourceReports
     let scanButton: ScanRoundButton
+    var recoveryTitle: String?
     @State private var showsSources = false
 
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(presentation.resultsHeadline)
+                Text(recoveryTitle ?? presentation.resultsHeadline)
                     .font(.wega(.title2, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
@@ -19,9 +20,11 @@ struct UpdateResultsHeader: View {
                         Text(timestamp)
                             .foregroundStyle(presentation.freshnessIsExplicit ? Color.wegaToffee : Color.secondary)
                     }
-                    Label(presentation.incompleteNote == nil ? tr("Skan pełny") : tr("Skan niepełny"),
-                          systemImage: presentation.incompleteNote == nil ? "checkmark.circle" : "exclamationmark.triangle")
-                        .foregroundStyle(presentation.incompleteNote == nil ? Color.wegaSuccess : Color.wegaCaramel)
+                    if recoveryTitle == nil {
+                        Label(presentation.incompleteNote == nil ? tr("Skan pełny") : tr("Skan niepełny"),
+                              systemImage: presentation.incompleteNote == nil ? "checkmark.circle" : "exclamationmark.triangle")
+                            .foregroundStyle(presentation.incompleteNote == nil ? Color.wegaSuccess : Color.wegaCaramel)
+                    }
                 }
                 .font(.wega(.caption))
             }

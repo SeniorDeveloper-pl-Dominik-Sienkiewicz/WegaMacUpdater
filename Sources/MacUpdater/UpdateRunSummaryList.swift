@@ -12,12 +12,7 @@ struct UpdateRunRecap: View {
     let report: UpdateRunReport
     let onShow: () -> Void
 
-    var title: String {
-        if report.status == .finished && report.holdsAttention {
-            return "\(report.statusTitle) · \(tr("Wymaga uwagi"))"
-        }
-        return report.statusTitle
-    }
+    var title: String { report.statusTitle }
 
     var body: some View {
         HStack(spacing: WegaLayout.checkboxSpacing) {
@@ -92,6 +87,7 @@ struct UpdateRunSummaryList<HandOffs: View>: View {
     let handOffs: HandOffs
     /// The undo „Cofnij” asked about, pending the undo screen's own confirmation. Transient, as
     /// on that screen: no background task writes to it.
+    @State private var logRequest = 0
     @State private var undoTarget: UndoableUpdate?
     @State private var showUndoConfirmation = false
 
@@ -103,28 +99,34 @@ struct UpdateRunSummaryList<HandOffs: View>: View {
     }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: WegaLayout.sectionSpacing) {
-                group(.needsAttention, title: tr("Wymaga uwagi"), tint: .wegaDanger, showsLogLink: true)
-                group(.notStarted, title: tr("Nie zaczęłam"), tint: .wegaToffee, showsLogLink: true)
-                handOffs
-                group(.updated, title: tr("Zaktualizowano"), tint: .wegaSuccess)
-                if !scan.restartCandidates.isEmpty {
-                    RestartSection(
-                        candidates: scan.restartCandidates,
-                        busyProcess: scan.restartBusy,
-                        onRestart: { info in Task { await scan.restartApp(info) } },
-                        pendingForce: scan.pendingForceRestart,
-                        onForce: { info in Task { await scan.confirmForceRestart(info) } },
-                        onKeepOpen: { info in scan.keepAppOpen(info) },
-                        onDismissForcePrompt: { info in scan.dismissForceRestartPrompt(info) }
-                    )
+        ScrollViewReader { reader in
+            ScrollView {
+                LazyVStack(spacing: WegaLayout.sectionSpacing) {
+                    group(.needsAttention, title: tr("Wymaga uwagi"), tint: .wegaDanger, showsLogLink: true)
+                    group(.notStarted, title: tr("Nie zaczęłam"), tint: .wegaToffee, showsLogLink: true)
+                    handOffs
+                    group(.updated, title: tr("Zaktualizowano"), tint: .wegaSuccess)
+                    if !scan.restartCandidates.isEmpty {
+                        RestartSection(
+                            candidates: scan.restartCandidates,
+                            busyProcess: scan.restartBusy,
+                            onRestart: { info in Task { await scan.restartApp(info) } },
+                            pendingForce: scan.pendingForceRestart,
+                            onForce: { info in Task { await scan.confirmForceRestart(info) } },
+                            onKeepOpen: { info in scan.keepAppOpen(info) },
+                            onDismissForcePrompt: { info in scan.dismissForceRestartPrompt(info) }
+                        )
+                    }
+                    if scan.showLog {
+                        BrewLogPanel(lines: scan.brewLog, tapTrust: scan.tapTrustActions) { scan.showLog = false }
+                            .id("run-log")
+                    }
                 }
-                if scan.showLog {
-                    BrewLogPanel(lines: scan.brewLog, tapTrust: scan.tapTrustActions) { scan.showLog = false }
-                }
+                .padding(WegaLayout.listGutter)
             }
-            .padding(WegaLayout.listGutter)
+            .onChange(of: logRequest) {
+                reader.scrollTo("run-log", anchor: .bottom)
+            }
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         // The only scan under an open summary is the undo's check, which is replacing the
@@ -142,7 +144,10 @@ struct UpdateRunSummaryList<HandOffs: View>: View {
                 UpdateGroupHeader(title: title, tint: tint, count: entries.count)
                     .overlay(alignment: .trailing) {
                         if showsLogLink {
-                            Button(tr("Pokaż log"), action: onShowLog)
+                            Button(tr("Pokaż log")) {
+                                onShowLog()
+                                logRequest += 1
+                            }
                                 .buttonStyle(.link)
                                 .font(.wega(.subheadline))
                                 .padding(.trailing, WegaLayout.cardPadding)
@@ -188,7 +193,11 @@ struct UpdateRunResultRow: View {
     var note: String {
         let sentence = entry.note(undo: undo)
         let prefix = "\(entry.name): "
-        return sentence.hasPrefix(prefix) ? String(sentence.dropFirst(prefix.count)) : sentence
+        let detail = sentence.hasPrefix(prefix) ? String(sentence.dropFirst(prefix.count)) : sentence
+        guard entry.result == .publisherReview else { return detail }
+        let status = entry.publisherSettled ? detail : tr("Zainstalowano · sprawdź wydawcę") + " · " + detail
+        guard let undo else { return status }
+        return status + " · " + trf("kopia do %@", undo.expiresAt.formatted(date: .abbreviated, time: .omitted))
     }
 
     /// The app's name for a cask, as every other list shows it; the token otherwise.

@@ -442,6 +442,11 @@ the log opens by itself under the list when the run starts, and **Show log** app
 only after you close it. It counts **whole packages**. When the last package is done, Wega checks the
 result in the band and returns to the remaining updates (see *Honest results*).
 
+The activity panel below the list names all active operations and shows how many items
+are waiting. It reports downloads when Homebrew names them, verification, restoration
+from a backup and the follow-up check. The App Store authorization indicator appears
+while Wega requests administrator authorization.
+
 The list dims while installation is in progress, and the lock label reads
 **"The list unlocks when the update finishes."** Casks and npm packages show their stages on the row:
 *waiting*, *installing…*, *installed, checking*, *failed*, or *won't start* for a row the run
@@ -469,7 +474,7 @@ npm uses, so a log you paste into a bug report stays searchable by it.
 
 While an update runs, the Updates screen belongs to it: the list, its checkboxes, banner
 actions and manual installs stay visible but greyed out, and the list header says why. The
-band shows the progress, the package being installed and **Stop After Active Installs**, plus
+band shows the progress, the current operation and **Stop After Active Installs**, plus
 **Show log** once you have closed the log that opens with the run. The sidebar and the menu-bar panel show the run too, so you can leave this
 screen and still see how far it has got. Nothing can be selected or started until the run
 lands. Stopping is the one control the run keeps; **⌘.** and the menu-bar panel's button do
@@ -580,7 +585,8 @@ status for the completed run. **Show summary** opens the detailed results.
 
 The summary counts an app as **updated only when every step succeeded** — the package manager,
 the security canary, the rollback net and the follow-up re-scan. Every app you chose lands in
-exactly one result, so none can go missing: updated, failed, rolled back, not confirmed (it was
+exactly one result. These include updated, installed with a publisher change to review,
+failed, rolled back, not confirmed (it was
 installed but the check could not confirm it), or not started (you stopped the run first, or it
 could not begin). The detailed summary groups the apps. *Needs attention* comes first,
 with a one-line reason for each and a button
@@ -588,6 +594,16 @@ where one helps (**Trust the New Signature** if the developer's signature change
 under *Not started* when the mismatch was found before the upgrade; a **Show log** link that
 opens the log), then *Not started*, *To finish with the developer*, and *Updated* (with **Undo**
 while the copy is kept). A cask row shows the app's name with its token beneath it.
+
+Use **Check again** if the last check could not verify an installation. For failed or
+stopped items still offered in this filter, open **Select items to retry**, adjust the
+selection, then choose **Review retry**. Confirm the new plan after checking its versions.
+The regular queue stays separate. Successful installs, signature changes, rollbacks,
+password holds and unverified results stay outside this retry list.
+
+Switching tabs or changing language keeps the current run and its summary. On launch,
+Wega waits for interrupted updates to be checked before starting a scan. If recovery had
+work to do, review its notice first.
 
 A failed rollback (new version rejected *and* old one not restored) also raises a **red sticky
 banner** telling you to check that app before using it. Errors of the check itself, a missing

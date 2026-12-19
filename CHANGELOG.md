@@ -16,6 +16,8 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
+- **Inventory size changes.** Compare the largest growing measured component since the previous measurement, including ties and explicit feedback when growth cannot be determined.
+
 - **Command palette and personalization.** Find commands in English or Polish with ⌘K, customize the Updates and Inventory tables independently and switch between System, Light and Dark appearances.
 - **Meet Wega.** A replayable five-step tutorial on new foreground installations keeps practice choices separate from real updates. Wega responds to scan, installation and rollback states, respects Reduce Motion and offers shorter professional messages.
 - **Library and tools.** Inspect an installed copy, return to its filtered list, review a Homebrew takeover and see which optional files an uninstall keeps. Cleanup distinguishes estimates from measured free space changes. History links failures to Logs with an explicit fallback filter.

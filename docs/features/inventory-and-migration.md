@@ -15,7 +15,9 @@ termination, including when a stale confirmation requests force termination.
 The first choice orders installations from largest to smallest; choosing it again reverses the order. Click a value to see
 the bundle, cache and application support measurements. **Change** (in the same **Sort** menu)
 orders comparable totals by growth and shows component changes for installations with
-the same path and bundle identifier. The [user guide](../../USER_GUIDE.md#checking-status-in-inventory)
+the same path and bundle identifier. Comparable measurements also identify the
+component with the largest positive change, including all ties. Missing measurements
+or changed attribution prevent a largest-growth comparison. The [user guide](../../USER_GUIDE.md#checking-status-in-inventory)
 describes which locations contribute to the estimate.
 
 The **Large and last opened 90+ days ago** filter pairs the size estimate with the

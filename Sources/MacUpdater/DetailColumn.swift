@@ -73,6 +73,7 @@ struct DetailColumn: View {
         // the content, safe-area insets, and toolbar update inside it.
         GeometryReader { _ in
             tabBody
+                .environment(\.wegaUndoActive, scan.undoBusy != nil)
                 // UXP-27 — read on the always-drawn tab body: the screens that report it come and go.
                 .onPreferenceChange(WegaAttentionKey.self) { dialogOpen = $0 }
                 .onPreferenceChange(WegaCompanionHiddenKey.self) { companionHidden = $0 }
@@ -205,7 +206,8 @@ struct DetailColumn: View {
                 searchQuery: updatesSearch,
                 onOpenInventoryMatch: { inventorySearch = $0; onNavigate(.inventory) },
                 onShowQueue: { inspectingQueue = true; showInspector = true },
-                wegaLine: quip ?? wegaState.line
+                wegaLine: quip ?? wegaState.line,
+                professionalLine: quip == nil ? wegaState.professionalLine : nil
             )
             .opacity(selection.tab == .update ? 1 : 0)
             .allowsHitTesting(selection.tab == .update)

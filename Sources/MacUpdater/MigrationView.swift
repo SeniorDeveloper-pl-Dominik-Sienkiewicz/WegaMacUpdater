@@ -7,6 +7,7 @@ struct MigrationView: View {
 
     @EnvironmentObject private var model: AppViewModel
     @EnvironmentObject private var migration: MigrationStore
+    @AppStorage(CompanionStyle.storageKey) private var style = CompanionStyle.friendly
     @State private var bandCollapsed = false
 
     init(onWegaState: ((WegaState) -> Void)? = nil, onNavigate: ((SidebarTab) -> Void)? = nil) {
@@ -144,7 +145,7 @@ struct MigrationView: View {
     private var readyView: some View {
         EmptyHero(
             pose: .idle,
-            title: tr("Zwęszyć aplikacje poza Homebrew?"),
+            title: style == .friendly ? tr("Zwęszyć aplikacje poza Homebrew?") : tr("Aplikacje poza Homebrew"),
             message: tr("Wega zajrzy do /Applications i poszuka programów zainstalowanych ręcznie, które dałoby się przepiąć pod Brew.")
         )
     }

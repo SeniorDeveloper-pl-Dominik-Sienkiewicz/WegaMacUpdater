@@ -623,7 +623,7 @@ struct UninstallView: View {
         defer { MutationGuard.shared.end(ticket) }
 
         banner = nil; result = nil
-        onWegaState?(WegaState(pose: .sniff, line: tr("Aport! Zabieram to z dysku…")))
+        onWegaState?(WegaState(pose: .sniff, line: tr("Odinstalowywanie aplikacji…")))
 
         let outcome = await operations.uninstall(
             targets: targets,
@@ -645,7 +645,7 @@ struct UninstallView: View {
             failedZapIDs: outcome.failedZapIDs
         )
         if !succeeded.isEmpty {
-            onWegaState?(WegaState(pose: .happy, line: trf("Załatwione — %@ mniej na dysku.", "\(succeeded.count)")))
+            onWegaState?(WegaState(pose: .happy, line: trp("Odinstalowano %@ aplikacji.", succeeded.count)))
         }
         show(report)
         announcer.announce(succeeded.isEmpty

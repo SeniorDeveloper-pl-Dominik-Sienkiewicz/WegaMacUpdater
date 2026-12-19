@@ -97,6 +97,7 @@ struct ContentView: View {
     /// Jedna Wega R2 — whether a tool screen already shows Wega: set by `DetailColumn` and read
     /// by the sidebar's card, which then keeps its place without being drawn.
     @State private var companionHidden = false
+    @State private var portraitLocation = WegaPortraitLocation.none
     @State private var securityBadge: Int   = 0
     @State private var appsBadge:     Int   = 0
     @State private var cliBadge:      Int   = 0
@@ -218,6 +219,9 @@ struct ContentView: View {
         .focusedSceneValue(\.toggleInspectorAction, WegaMenuAction(isEnabled: selection.tab.supportsInspector, run: { showInspector.toggle() }))
         .onChange(of: selection) { _, new in wegaState = .forTab(new.tab) }
         .task { migrateLegacyTab() }
+        .onPreferenceChange(WegaDetailPortraitKey.self) { portraitLocation = $0 }
+        .environment(\.wegaPortraitLocation, portraitLocation)
+        .modifier(GuidePresenter(attentionHeld: wegaAttentionHeld))
         // I1 — a second registration beside `MenuBarLabel`'s, so a notification click can
         // reopen a closed window even if the menu-bar label never appeared.
         .onAppear { NotificationRouter.shared.openMainWindow = { openWindow(id: "main") } }

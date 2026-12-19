@@ -305,7 +305,7 @@ struct UpdateRunSummaryListTests {
         #expect(reportView.contains("listColumn"))
         #expect(view.contains(".onChange(of: scan.runReport?.finishedAt)"))
         #expect(view.contains("if onScreen, finishedAt != nil, scan.scopeCounts.all > 0, !scopeHasUpdates"))
-        #expect(view.contains("wegaLine:       scan.runReport == nil ? wegaLine : \"\""))
+        #expect(view.contains("wegaLine:       scan.runReport == nil ? style.line(wegaLine, professional: professionalLine) : \"\""))
         #expect(view.contains("summary: displayedReport.map(summaryPresentation)"))
     }
 

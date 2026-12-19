@@ -63,6 +63,7 @@ struct WegaMacUpdaterApp: App {
                     if removed, HelperLeftoverRegistrationCleanup.shared.consumeNotice() { HelperLeftoverRegistrationCleanup.showBanner(on: scan) }
                 }
         }
+        .defaultLaunchBehavior(GuideSession.backgroundLaunch ? .suppressed : .automatic)
         .windowToolbarStyle(.unified)
         .windowStyle(.titleBar)
         // UX-10 — the app's `CommandMenu` and its keyboard shortcuts (⌘R, ⌘⏎, ⌘1…⌘7, ⌘F and the rest).
@@ -132,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // nothing to settle and pays nothing.
         Task { @MainActor in
             startupRecoveryReport = await UpdateOperationRecovery.shared.recoverInterruptedOperations()
-            MenuBarAgent.shared.start()
+            if !GuideSession.shared.defersLaunchScan { MenuBarAgent.shared.start() }
         }
         // Z14: a helper registration left from a copy Wega may not use is removed at launch.
         Task { @MainActor in await HelperLeftoverRegistrationCleanup.shared.run() }

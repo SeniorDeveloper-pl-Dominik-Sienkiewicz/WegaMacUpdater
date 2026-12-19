@@ -371,7 +371,8 @@ final class MigrationStore: ObservableObject {
             pose: total > 0 ? .alert : .happy,
             line: total > 0
                 ? trp("Zwęszyłam %@ aplikacji do przeniesienia do Homebrew.", total)
-                : tr("Wszystko w porządku. Wega nie znalazła uciekinierów.")
+                : tr("Wszystko w porządku. Wega nie znalazła uciekinierów."),
+            professionalLine: trf("Do przeniesienia: %@", String(total))
         ))
     }
 

@@ -8,11 +8,13 @@ import SwiftUI
 /// The update and security counts are deliberately absent: they are the sidebar's own
 /// badges, and the footer that used to repeat them under every tab is gone.
 struct WegaCompanionPresentation: Equatable {
+    let pose: WegaPose
     let line: String
     let freshness: String
 
-    init(state: WegaState, quip: String?, lastCheck: Date?, now: Date = .now) {
-        line = quip ?? state.line
+    init(state: WegaState, quip: String?, lastCheck: Date?, now: Date = .now, style: CompanionStyle = .friendly) {
+        pose = state.pose
+        line = style.line(quip ?? state.line, professional: quip == nil ? state.professionalLine : nil)
         if let lastCheck {
             freshness = CheckedAtCopy.checked(at: lastCheck, now: now)
         } else {
@@ -67,7 +69,7 @@ struct WegaCompanionCardContent: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            WegaIcon(size: 36)
+            WegaHead(pose: presentation.pose, size: 36, location: .none)
                 .overlay(alignment: .bottomTrailing) {
                     if carriesBall {
                         WegaBall(diameter: 11).offset(x: 4, y: 3)
@@ -127,7 +129,7 @@ struct WegaCompanionCardContent: View {
 
     private func playLoop() async {
         resetStage()
-        guard ContinuousMotion.loopsIdleAnimations(reduceMotion: reduceMotion) else { return }
+        guard playsWithBall, !asksForNotifications, ContinuousMotion.loopsIdleAnimations(reduceMotion: reduceMotion) else { return }
         try? await Task.sleep(for: .seconds(8))
         while !Task.isCancelled {
             await chase()
@@ -178,19 +180,23 @@ struct WegaCompanionCard: View {
     /// Jedna Wega R2 — reported by the tool screens through `WegaCompanionHiddenKey`.
     var hidden = false
 
+    @Environment(\.wegaPortraitLocation) private var portraitLocation
+    @Environment(\.wegaPortraitSuppressed) private var suppressed
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(CompanionStyle.storageKey) private var style = CompanionStyle.friendly
     @ObservedObject private var agent = MenuBarAgent.shared
     /// UXP-17 — „Sprawdzono wczoraj, …” after midnight without waiting for another check.
     @ObservedObject private var clock = DayClock.shared
 
     var body: some View {
         WegaCompanionCardContent(
-            presentation: WegaCompanionPresentation(state: state, quip: quip, lastCheck: lastCheck, now: clock.now),
+            presentation: WegaCompanionPresentation(state: state, quip: quip, lastCheck: lastCheck, now: clock.now, style: style),
             asksForNotifications: agent.needsNotificationExplanation,
             onDecline: { agent.declineNotifications() },
             onAgree: { Task { await agent.agreeToNotifications() } },
-            playsWithBall: !attentionHeld,
+            playsWithBall: !attentionHeld && !suppressed && WegaScene.canPlay(state.pose, portrait: portraitLocation, hidden: hidden),
             isHidden: hidden
         )
-        .animation(.easeInOut(duration: 0.2), value: quip)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: quip)
     }
 }

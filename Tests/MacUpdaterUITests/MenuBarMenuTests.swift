@@ -138,7 +138,7 @@ struct MenuBarMenuTests {
         #expect(!menu.contains("now: .now"))
         let card = try source("Sources/MacUpdater/WegaCompanionCard.swift")
         #expect(card.contains("@ObservedObject private var clock = DayClock.shared"))
-        #expect(card.contains("lastCheck: lastCheck, now: clock.now)"))
+        #expect(card.contains("lastCheck: lastCheck, now: clock.now, style: style)"))
         #expect(!(try source("Sources/MacUpdater/MenuBarAgent.swift")).contains("DayClock"))
         #expect(!(try source("Sources/MacUpdater/MacUpdaterApp.swift")).contains("DayClock"))
     }

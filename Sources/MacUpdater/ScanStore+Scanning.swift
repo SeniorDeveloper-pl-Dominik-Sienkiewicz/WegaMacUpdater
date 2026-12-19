@@ -439,19 +439,20 @@ extension ScanStore {
             if let msg = errorMessage {
                 showBanner(BannerData(variant: .danger, title: tr("Błąd Homebrew"), message: msg, action: .openLogs))
             }
-            emitWegaState(WegaState(pose: .happy, line: tr("Wszystko aktualne. Idę się zdrzemnąć.")))
+            emitWegaState(WegaState(pose: .sleep, line: tr("Wszystko aktualne. Idę się zdrzemnąć.")))
         case .outdated(let n):
             if let msg = errorMessage {
                 showBanner(BannerData(variant: .danger, title: tr("Błąd Homebrew"), message: msg, action: .openLogs))
             }
-            emitWegaState(WegaState(pose: .alert, line: trp("Znalazłam %@ rzeczy do uporządkowania.", n)))
+            emitWegaState(WegaState(pose: .alert, line: trp("Znalazłam %@ rzeczy do uporządkowania.", n),
+                                    professionalLine: trp("Skan zakończony: %@ aktualizacji.", n)))
         case .checkFailed:
             showBanner(BannerData(variant: .danger,
                                   title: tr("Nie udało się sprawdzić aktualizacji"),
                                   message: errorMessage ?? manualFailureMessage
                                     ?? tr("Część źródeł nie odpowiedziała — sprawdź połączenie z internetem i spróbuj ponownie."),
                                   action: .openLogs))
-            emitWegaState(WegaState(pose: .sad, line: tr("Nie dowęszyłam się — chyba nie ma internetu.")))
+            emitWegaState(WegaState(pose: .sad, line: tr("Nie udało się sprawdzić aktualizacji")))
         case .partialFailure(let updates, let failed):
             showBanner(BannerData(variant: .danger,
                                   title: tr("Lista może być niepełna"),
@@ -459,7 +460,7 @@ extension ScanStore {
                                             trp("Znalazłam %@ aktualizacji", updates),
                                             trp("%@ źródeł nie odpowiedziało", failed)),
                                   action: .openLogs))
-            emitWegaState(WegaState(pose: .alert, line: trf("Znalazłam %@, ale część źródeł milczy.", "\(updates)")))
+            emitWegaState(WegaState(pose: .sad, line: trf("Znalazłam %@, ale część źródeł milczy.", "\(updates)")))
         }
         // M4 — the dock badge has one owner (the agent); a window scan hands it the fresh
         // number instead of leaving yesterday's. Only from here, never from `emitCounts()`,

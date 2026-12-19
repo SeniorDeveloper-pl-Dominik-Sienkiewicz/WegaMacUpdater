@@ -6,6 +6,8 @@ import SwiftUI
 struct SniffingScene: View {
     /// Caption shown below the scene; if nil the caption row is omitted.
     var caption: String? = nil
+    @AppStorage(CompanionStyle.storageKey) private var style = CompanionStyle.friendly
+
     /// Pool of thoughts the bubble cycles through. A random rotation is used.
     var thoughts: [String] = SniffingScene.defaultThoughts
     /// Wega sprite size in points.
@@ -22,13 +24,14 @@ struct SniffingScene: View {
                 HStack(spacing: 14) {
                     Spacer(minLength: 0)
                     WigglyWega(size: wegaSize)
-                    ThoughtBubble(thoughts: thoughts)
+                    ThoughtBubble(thoughts: style == .friendly ? thoughts : [tr("Trwa skanowanie")])
+                        .id(style)
                     Spacer(minLength: 0)
                 }
             }
 
             if let caption {
-                Text(caption)
+                Text(style.line(caption))
                     .font(.wega(.body).italic())
                     .foregroundStyle(.secondary)
             }

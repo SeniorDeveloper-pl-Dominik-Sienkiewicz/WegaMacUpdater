@@ -15,6 +15,8 @@ public enum Translations {
         ("sidebar", sidebar),
         ("schedule", schedule),
         ("sourceStatus", sourceStatus),
+        ("guide", guide),
+        ("companionStyle", companionStyle),
         ("libraryDetails", libraryDetails),
         ("migrationReview", migrationReview),
         ("cleanupDetails", cleanupDetails),

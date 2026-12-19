@@ -87,7 +87,7 @@ struct UpdateBandScanRing: View {
                 .rotationEffect(.degrees(-90))
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: fraction)
             if showsWega {
-                WegaHead(pose: .sniff, size: diameter * 0.62)
+                WegaHead(pose: .sniff, size: diameter * 0.62, location: .band)
                     .sniffing(true)
                     .accessibilityHidden(true)
             } else {

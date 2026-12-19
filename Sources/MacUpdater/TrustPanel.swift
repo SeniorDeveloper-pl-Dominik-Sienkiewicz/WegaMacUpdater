@@ -34,6 +34,7 @@ struct TrustPanel: View {
     let caskToken: String?
     let probeKey: String
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var state: TrustProbeState = .loading
 
     var body: some View {
@@ -128,7 +129,7 @@ struct TrustPanel: View {
         case .absent:
             signalRow(label: tr("Suma kontrolna"), value: tr("brak"), color: Color.wegaDanger)
         case .unknown:
-            signalRow(label: tr("Suma kontrolna"), value: tr("nieznane"), color: .secondary)
+            signalRow(label: tr("Suma kontrolna"), value: tr("nieznane"), color: colorScheme == .dark ? .white.opacity(0.78) : .secondary)
         case .notApplicable:
             EmptyView()
         }
@@ -175,7 +176,7 @@ struct TrustPanel: View {
 
     /// One label→value signal row. `color` defaults to primary for values that aren't
     /// good/bad-colored (e.g. the raw Team ID string).
-    private func signalRow(label: String, value: String, color: Color = .primary, monospaced: Bool = false) -> some View {
+    private func signalRow(label: String, value: String, color: Color? = nil, monospaced: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text(label)
                 .font(.wega(.subheadline))
@@ -183,7 +184,7 @@ struct TrustPanel: View {
                 .frame(width: 92, alignment: .leading)
             Text(value)
                 .font(.wega(monospaced ? .subheadline : .callout, monospaced: monospaced))
-                .foregroundStyle(color)
+                .foregroundStyle(color ?? (colorScheme == .dark ? .white : .primary))
         }
     }
 }

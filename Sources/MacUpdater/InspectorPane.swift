@@ -19,6 +19,11 @@ struct InspectorPane: View {
     /// Trust panel's checksum signal can look up a manual cask's checksum presence.
     /// Defaulted so previews / the empty-state path still compile.
     var caskDownloads: [String: CaskDownloadInfo] = [:]
+    var caskProtection: [String: RollbackProtection.Verdict] = [:]
+    var caskProtectionResolved: Set<String> = []
+    var queueableReplacements: [QueuedCaskReplacement] = []
+    var rules: [String: UpdatePolicy] = [:]
+    var onOpenRules: (() -> Void)? = nil
 
     var body: some View {
         Group {
@@ -27,10 +32,13 @@ struct InspectorPane: View {
                     VStack(alignment: .leading, spacing: 0) {
                         header(for: update)
                         VStack(alignment: .leading, spacing: WegaLayout.sectionSpacing) {
-                            trustSection(for: update)
-                            whatsNewSection(for: update)
                             actionsSection(for: update)
+                            trustSection(for: update)
+                            backupSection(for: update)
+                            whatsNewSection(for: update)
+                                .id(InspectorCardFacts.notesIdentity(update))
                             detailsSection(for: update)
+                            rulesSection(for: update)
                         }
                         .padding(.top, WegaLayout.sectionSpacing)
                     }
@@ -44,6 +52,7 @@ struct InspectorPane: View {
             }
         }
         .padding(20)
+        .wegaPanelText()
     }
 
     // MARK: Empty state
@@ -52,7 +61,7 @@ struct InspectorPane: View {
         VStack(spacing: 12) {
             Image(systemName: "sidebar.trailing")
                 .font(.wega(.largeTitle))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
             Text(tr("Wybierz aktualizację, aby zobaczyć szczegóły"))
                 .font(.wega(.callout))
                 .foregroundStyle(.secondary)
@@ -129,6 +138,9 @@ struct InspectorPane: View {
                     .foregroundStyle(.secondary)
             }
             VersionArrow(from: info.from, to: info.to, emphasis: info.emphasis, style: .full)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(tr("Zainstalowana") + " → " + tr("Dostępna"))
+                .accessibilityValue("\(info.from) → \(info.to)")
             info.sourceBadge
         }
         .padding(.bottom, 16)
@@ -174,6 +186,8 @@ struct InspectorPane: View {
             Text(value)
                 .font(.wega(.callout))
                 .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
         }
     }
 
@@ -207,6 +221,64 @@ struct InspectorPane: View {
         }
     }
 
+    private func backupSection(for update: InspectedUpdate) -> some View {
+        let token: String? = switch update {
+        case .outdated(let item, _): item.kind == .cask ? item.name : nil
+        case .manual(let app): queueableReplacements.first { $0.key == QueuedCaskReplacement.key(for: app) }?.token
+        }
+        let backup: InspectorCardFacts.Backup
+        if case .manual = update, token != nil {
+            // Queueable replacements have already passed the single-bundle protection check.
+            backup = .planned
+        } else {
+            backup = InspectorCardFacts.backup(token: token, verdicts: caskProtection, resolved: caskProtectionResolved)
+        }
+        return VStack(alignment: .leading, spacing: 6) {
+            sectionHeading(tr("Kopia i cofnięcie"))
+            switch backup {
+            case .checking:
+                Label(tr("Sprawdzam możliwość cofnięcia"), systemImage: "hourglass")
+                    .foregroundStyle(.secondary)
+            case .planned:
+                Label(tr("Kopia aplikacji przed aktualizacją"), systemImage: "shield")
+                    .foregroundStyle(Color.wegaSuccess)
+                Text(tr("Kopia dotyczy pakietu aplikacji."))
+                    .foregroundStyle(.secondary)
+                if let token {
+                    RollbackScopeNotice(scope: RollbackProtection.scope(token: token))
+                }
+            case .unavailable:
+                Label(tr("Brak ochrony automatycznym cofnięciem"), systemImage: "shield.slash")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.wega(.subheadline))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func rulesSection(for update: InspectedUpdate) -> some View {
+        let active = InspectorCardFacts.applicableRules(update, rules: rules)
+        return VStack(alignment: .leading, spacing: 6) {
+            sectionHeading(tr("Reguły aktualizacji"))
+            if active.isEmpty {
+                Text(tr("Brak reguł dla tej instalacji"))
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(Array(active.enumerated()), id: \.offset) { _, policy in
+                switch policy {
+                case .ignored: Text(tr("Ignorowane"))
+                case .pinned(let version): Text(trf("Przypięte do %@", version))
+                case .skipped(let version): Text(trf("Pominięta wersja %@", version))
+                }
+            }
+            if let onOpenRules {
+                Button(tr("Otwórz reguły aktualizacji w Ustawieniach"), action: onOpenRules)
+                    .buttonStyle(.link)
+            }
+        }
+        .font(.wega(.subheadline))
+    }
+
     // MARK: 3b. Details
 
     @ViewBuilder
@@ -214,10 +286,11 @@ struct InspectorPane: View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeading(tr("Szczegóły"))
             switch update {
-            case .outdated(let item, _):
+            case .outdated(let item, let path):
                 detailRow(tr("Zainstalowana"), item.from ?? "—")
                 detailRow(tr("Dostępna"), item.to ?? "—")
                 detailRow(tr("Typ"), kindLabel(item.kind))
+                if let path { detailRow(tr("Ścieżka"), path.path) }
             case .manual(let app):
                 detailRow(tr("Zainstalowana"), app.installedVersion ?? "—")
                 detailRow(tr("Dostępna"), app.availableVersion ?? "—")
@@ -229,7 +302,7 @@ struct InspectorPane: View {
                         .frame(width: 92, alignment: .leading)
                     Text(app.path.path)
                         .font(.wega(.subheadline, monospaced: true))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .textSelection(.enabled)
@@ -296,18 +369,24 @@ struct InspectorPane: View {
                 if notes.history.omitted > 0 {
                     Text(trp("…i %@ wcześniejszych wydań", notes.history.omitted))
                         .font(.wega(.subheadline))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
             }
-        } else if let notes, notes.link != nil {
+            if let link = InspectorCardFacts.publisherLink(notes.link) {
+                Link(tr("Zobacz pełne notatki"), destination: link)
+                    .font(.wega(.subheadline))
+            }
+        } else if let notes, let link = InspectorCardFacts.publisherLink(notes.link) {
             // UX-14 — the list no longer unfolds notes, so the inspector fetches a feed's
             // linked page in the app, with the publisher's link as the fallback, as the
             // row's disclosure did.
             ReleaseNotesDisclosure(notes: notes, expanded: true)
+            Link(tr("Zobacz pełne notatki"), destination: link)
+                .font(.wega(.subheadline))
         } else {
             Text(tr("Brak informacji o zmianach"))
                 .font(.wega(.subheadline))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -316,7 +395,7 @@ struct InspectorPane: View {
     @ViewBuilder
     private func actionsSection(for update: InspectedUpdate) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeading(tr("Akcje"))
+            sectionHeading(tr("Wpływ aktualizacji"))
             switch update {
             case .outdated(let item, _):
                 if item.kind == .cask, let profile = ServiceVendorUpdateProfile.profile(caskToken: item.name) {

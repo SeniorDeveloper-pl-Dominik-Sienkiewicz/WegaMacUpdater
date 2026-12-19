@@ -45,6 +45,7 @@ struct DetailColumn: View {
     /// The same, from the inspector, which draws the list's update controls (Docker's confirmation too).
     @State private var inspectorDialogOpen = false
     /// ⌘F's query on Updates (UXP-35). `UpdatesSearchField` empties it when Updates goes off screen.
+    @State private var inspectingQueue = false
     @State private var inventorySearch: String?
     @State private var updatesSearch = ""
 
@@ -58,7 +59,7 @@ struct DetailColumn: View {
     private var inspectorPresented: Binding<Bool> {
         Binding(
             get: { showInspector && selection.tab == .update },
-            set: { showInspector = $0 }
+            set: { showInspector = $0; if !$0 { inspectingQueue = false } }
         )
     }
 
@@ -77,12 +78,7 @@ struct DetailColumn: View {
                 .safeAreaInset(edge: .top, spacing: 0) { banners }
         }
             .inspector(isPresented: inspectorPresented) {
-                InspectorPane(
-                    update: scan.inspectedUpdate,
-                    busyToken: scan.manualBusy,
-                    onInstall: { token in Task { await scan.installManual(token: token) } },
-                    caskDownloads: scan.caskDownloads
-                )
+                UpdateInspector(scan: scan, filter: selection.filter ?? .all, queue: $inspectingQueue)
                 .inspectorColumnWidth(
                     min: WindowColumnLayout.inspectorMinWidth,
                     ideal: WindowColumnLayout.inspectorIdealWidth,
@@ -105,6 +101,7 @@ struct DetailColumn: View {
             ))
             .onReceive(scan.$inspectedKey) { key in
                 guard key != nil else { return }
+                inspectingQueue = false
                 showInspector = true
             }
             .onChange(of: scan.status) { old, new in
@@ -184,6 +181,7 @@ struct DetailColumn: View {
                 onScopeChange:    { onNavigate(.updates($0)) },
                 searchQuery: updatesSearch,
                 onOpenInventoryMatch: { inventorySearch = $0; onNavigate(.inventory) },
+                onShowQueue: { inspectingQueue = true; showInspector = true },
                 wegaLine: quip ?? wegaState.line
             )
             .opacity(selection.tab == .update ? 1 : 0)

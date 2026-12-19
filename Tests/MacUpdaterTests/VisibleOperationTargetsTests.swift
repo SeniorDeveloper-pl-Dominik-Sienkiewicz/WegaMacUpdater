@@ -29,9 +29,9 @@ struct VisibleOperationTargetsTests {
 
         #expect(!view.contains("scan.runUpdate()"),
                 "UX-01: an unscoped update treats an empty selection as every item, including rows hidden by the active filter")
-        #expect(view.contains("pendingUpdateTargets"),
+        #expect(view.contains("if let review = scan.pendingReview"),
                 "UX-01: confirmation must retain the exact visible update targets the user is approving")
-        #expect(view.contains("scan.runUpdate(targetKeys:"),
+        #expect(view.contains("scan.runUpdate(approvedPlan: review)"),
                 "UX-01: execution must receive the same frozen keys shown by confirmation")
     }
 

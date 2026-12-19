@@ -34,7 +34,9 @@ struct UpdateResultsHeader: View {
             .buttonStyle(WegaSecondaryButtonStyle())
             .help(tr("Źródła i czas ostatniego sprawdzenia"))
             .popover(isPresented: $showsSources, arrowEdge: .bottom) {
-                UpdateSourceDetails(presentation: presentation, reports: sourceReports)
+                UpdateSourceDetails(timestamp: presentation.freshnessText, catalogNote: presentation.catalogNote, reports: sourceReports)
+                    .padding(16)
+                    .frame(width: 350, alignment: .leading)
             }
             scanButton
         }
@@ -48,15 +50,16 @@ struct UpdateResultsHeader: View {
     }
 }
 
-private struct UpdateSourceDetails: View {
-    let presentation: UpdateBandPresentation
+struct UpdateSourceDetails: View {
+    let timestamp: String?
+    let catalogNote: String?
     let reports: ScanSourceReports
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(tr("Źródła i czas ostatniego sprawdzenia"))
                 .font(.wega(.headline))
-            if let timestamp = presentation.freshnessText {
+            if let timestamp {
                 Text(timestamp).foregroundStyle(.secondary)
             }
             source("Homebrew", report: reports.brew)
@@ -64,13 +67,12 @@ private struct UpdateSourceDetails: View {
             source("npm", report: reports.npm)
             source(SourceCommunication.readyName(.manual), report: reports.manual)
             source(tr("Katalog Homebrew"), report: reports.brewMetadata)
-            if let note = presentation.catalogNote {
+            if let note = catalogNote {
                 Text(note).foregroundStyle(.secondary)
             }
         }
         .font(.wega(.callout))
-        .padding(16)
-        .frame(width: 350, alignment: .leading)
+
     }
 
     private func source(_ name: String, report: ScanSourceReport?) -> some View {

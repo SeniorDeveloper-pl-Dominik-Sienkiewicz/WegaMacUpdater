@@ -129,7 +129,7 @@ struct UpdateActionBarTests {
     @Test func thePlanOpensFromTheQueueAsASheet() throws {
         let view = try source("Sources/MacUpdater/UpdateView.swift")
         let queue = try slice(view, from: "private var resultsQueue: some View", to: "private var bandPresentation:")
-        #expect(queue.contains("scan.showPlanPreview = true"))
+        #expect(queue.contains("onShowPlan: requestUpdate, onRun: requestUpdate"))
         #expect(view.contains(".sheet(isPresented: $scan.showPlanPreview)"))
         #expect(!view.contains("WegaDisclosure(isExpanded: $scan.showPlanPreview)"))
         #expect(queue.contains("allowsPlan: ScanSelectionGate.allowsScreenInteraction(isUpdating: scan.updating)"))

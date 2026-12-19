@@ -21,7 +21,8 @@ struct RowNameTests {
 
     @Test func theDialogTheInspectorAndUndoSpeakNamesButThePlanKeepsTokens() throws {
         let view = try source("Sources/MacUpdater/UpdateView.swift")
-        #expect(view.contains("CaskDisplayName.labels(for: casks.map { ($0.name, scan.caskIconPaths[$0.name]) })"))
+        let sheet = try source("Sources/MacUpdater/UpdateReviewSheet.swift")
+        #expect(sheet.contains("CaskDisplayName.labels(for: casks.map { ($0.name, review.paths[$0.name]) })"))
         #expect(!view.contains("private struct PlanPreviewCaskRow"))
         #expect(try source("Sources/MacUpdater/PlanPreviewCaskRow.swift").contains("Text(token)"))
         #expect(try source("Sources/MacUpdater/InspectorPane.swift").contains("CaskDisplayName.name(token: item.name, appPath: iconPath)"))

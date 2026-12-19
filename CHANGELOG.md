@@ -20,6 +20,8 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Changed
 
+- **Review before updating.** The inspector now separates app details, the queue and scan status. The update button, plan link and ⌘Return open one review with editable selection, known download totals, backup coverage and separate vendor actions. Wega checks the approved installations again before starting. Dark panels now use higher-contrast labels.
+
 - **Updates.** Review scan sources in the compact header, sort within groups and collapse sections without losing selections. The queue stays visible below the list with undo coverage and the plan. **Needs attention** groups security fixes, handoffs and Homebrew takeovers. Search reveals collapsed matches and carries the query into Inventory.
 
 - Grouped the sidebar into four collapsible sections with a shortcut to update rules. Existing keyboard shortcuts keep their numbers. The inspector temporarily hides the sidebar in narrow windows and restores it when space permits.

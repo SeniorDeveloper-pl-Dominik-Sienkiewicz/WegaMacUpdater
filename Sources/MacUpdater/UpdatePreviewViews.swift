@@ -36,7 +36,7 @@ struct UpdatePreviewWindow: View {
                     UpdatePreviewList(fixture: fixture, table: table)
                 }
                 UpdateResultsQueue(presentation: fixture.band, allowsRun: !fixture.selected.isEmpty && !fixture.isChecking && fixture.report == nil,
-                                   allowsPlan: !fixture.isChecking && fixture.report == nil, help: "", onShowPlan: {}, onRun: {})
+                                   allowsPlan: !fixture.isChecking && fixture.report == nil, help: "", onShowPlan: {}, onRun: {}, onShowQueue: {})
             }
         }
         .padding(WegaLayout.listGutter)

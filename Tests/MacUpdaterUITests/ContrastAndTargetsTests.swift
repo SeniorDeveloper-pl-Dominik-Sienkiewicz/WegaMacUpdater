@@ -20,7 +20,7 @@ struct ContrastAndTargetsTests {
             #expect(trust[at...].prefix(160).contains(".foregroundStyle(.secondary)"), "\(label)")
         }
         #expect(!(try source("Sources/MacUpdater/ScanPhaseStrip.swift")).contains("AnyShapeStyle(.tertiary)"))
-        #expect(try source("Sources/MacUpdater/UpdateView.swift")
+        #expect(try source("Sources/MacUpdater/UpdateReviewSummaryView.swift")
             .contains("Text(tr(\"Sprawdzam rozmiary pobrań…\")).font(.wega(.subheadline)).foregroundStyle(.secondary)"))
     }
 

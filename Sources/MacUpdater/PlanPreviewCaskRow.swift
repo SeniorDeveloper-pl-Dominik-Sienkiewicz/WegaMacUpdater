@@ -37,10 +37,15 @@ struct PlanPreviewCaskRow: View {
                     .frame(width: 150, alignment: .leading)
                 Text(host)
                     .font(.wega(.footnote))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 6)
-                if download?.hasChecksum == true {
+                if download == nil {
+                    Label(tr("Suma kontrolna") + " • " + tr("nieznane"), systemImage: "questionmark.circle")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(.secondary)
+                        .help(tr("Suma kontrolna") + " • " + tr("nieznane"))
+                } else if download?.hasChecksum == true {
                     Label(tr("suma zostanie sprawdzona"), systemImage: "checkmark.seal")
                         .labelStyle(.iconOnly)
                         .foregroundStyle(.secondary)
@@ -56,7 +61,7 @@ struct PlanPreviewCaskRow: View {
                         .help(RollbackScopePresentation.notice(for: RollbackProtection.scope(token: token))?.localizedDescription
                               ?? tr("Chronione automatycznym cofnięciem"))
                 } else if protection != nil {
-                    Image(systemName: "shield.slash").foregroundStyle(.tertiary)
+                    Image(systemName: "shield.slash").foregroundStyle(.secondary)
                         .help(tr("Bez ochrony cofnięciem"))
                 }
                 if mayNeedPassword {
@@ -65,10 +70,14 @@ struct PlanPreviewCaskRow: View {
                 }
                 Text(sizeLabel)
                     .font(.wega(.footnote, monospaced: true))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .frame(width: 96, alignment: .trailing)
             }
             .font(.wega(.subheadline))
+            if download?.hasChecksum == false {
+                Label(tr("źródło nie podaje sumy do sprawdzenia"), systemImage: "exclamationmark.shield")
+                    .font(.wega(.caption)).foregroundStyle(Color.wegaDanger)
+            }
             if protection == .protected {
                 RollbackScopeNotice(scope: RollbackProtection.scope(token: token))
             }

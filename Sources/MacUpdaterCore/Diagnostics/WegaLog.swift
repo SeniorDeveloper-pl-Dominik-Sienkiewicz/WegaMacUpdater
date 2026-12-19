@@ -1,3 +1,4 @@
+import Foundation
 import OSLog
 
 public enum WegaLog {
@@ -15,9 +16,9 @@ public enum WegaLog {
     }
 
     public static func log(_ level: LogLevel, _ category: LogCategory, _ message: String,
-                           detail: LogDetail? = nil) {
+                           detail: LogDetail? = nil, operationID: UUID? = nil, operationToken: String? = nil) {
         let entry = LogEntry(date: Date(), level: level, category: category,
-                             message: message, detail: detail)
+                             message: message, detail: detail, operationID: operationID, operationToken: operationToken)
 
         // SEC-09: privacy is set per field. The category is structural, not user data,
         // so it stays `.public`; the message is user data and is `.private` by default —

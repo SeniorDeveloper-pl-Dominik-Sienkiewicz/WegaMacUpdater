@@ -22,6 +22,7 @@ struct CleanupView: View {
     @State private var search = ""
     @State private var inspectedTool: String?
     @State private var selection = CleanupSelection()
+    @State private var space = CleanupSpaceChange()
     /// Set by the band's "Przejrzyj i posprzątaj": the ticked items the review sheet lists.
     @State private var reviewing: CleanupReviewRequest?
     /// Whether the tools batch's lines show above the list; a scan the user starts hides them.
@@ -55,7 +56,10 @@ struct CleanupView: View {
         .wegaAttention(isReviewing.wrappedValue || showsPathWarning || !errorMessages.isEmpty)
         .onChange(of: store.phase) { old, new in announce(from: old, to: new) }
         .onChange(of: store.lastBatch) { _, new in showsBatchLines = new != nil }
-        .onAppear { store.applyTCCMapSetting() }
+        .onAppear {
+            selection.show(page.pill)
+            store.applyTCCMapSetting()
+        }
         .onChange(of: page) {
             search = ""
             selection.show(page.pill)
@@ -85,6 +89,8 @@ struct CleanupView: View {
                 if page == .tools { toolsControls }
             }
             .padding([.top, .horizontal], 16)
+            CleanupDetails(selection: selection, page: page, report: store.report,
+                           review: fileReview, home: store.home, mapEnabled: tccMapEnabled, space: $space)
             if page == .tools {
                 toolsPage
             } else {

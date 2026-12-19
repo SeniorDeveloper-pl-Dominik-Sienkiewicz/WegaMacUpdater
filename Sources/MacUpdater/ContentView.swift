@@ -21,6 +21,7 @@ enum SidebarTab: String, Identifiable {
     case logs      = "logs"
 
     var id: String { rawValue }
+    var supportsInspector: Bool { self == .update || self == .inventory }
 
     /// The screens with a `.searchable` field of their own, which ⌘F focuses — on Updates the one
     /// `UpdatesSearchField` carries. Elsewhere ⌘F is greyed out rather than taking the user
@@ -117,7 +118,7 @@ struct ContentView: View {
     @State private var columns = WindowColumnLayout()
     @State private var compactWindow = false
 
-    private var inspectorVisible: Bool { showInspector && selection.tab == .update }
+    private var inspectorVisible: Bool { showInspector && selection.tab.supportsInspector }
 
     var body: some View {
         NavigationSplitView(columnVisibility: Binding(
@@ -191,12 +192,12 @@ struct ContentView: View {
                     }
                     .help(tr("Panel szczegółów"))
                     .accessibilityLabel(tr("Panel szczegółów"))
-                    .disabled(selection.tab != .update)
-                    // UX-16 — gone, not dimmed, outside Updates. Faded rather than removed so
+                    .disabled(!selection.tab.supportsInspector)
+                    // UX-16 — hidden outside inspector destinations. Faded rather than removed so
                     // the toolbar item keeps its width: a toolbar whose geometry changes can
                     // invalidate the window's safe area (`ScanControlLayoutTests` replays that crash).
-                    .opacity(selection.tab == .update ? 1 : 0)
-                    .accessibilityHidden(selection.tab != .update)
+                    .opacity(selection.tab.supportsInspector ? 1 : 0)
+                    .accessibilityHidden(!selection.tab.supportsInspector)
                 }
             }
         }
@@ -214,7 +215,7 @@ struct ContentView: View {
             columns.adapt(compact: compactWindow, inspectorVisible: visible)
         }
         // UXP-23 — ⌥⌘I, under the toolbar button's own gate.
-        .focusedSceneValue(\.toggleInspectorAction, WegaMenuAction(isEnabled: selection.tab == .update, run: { showInspector.toggle() }))
+        .focusedSceneValue(\.toggleInspectorAction, WegaMenuAction(isEnabled: selection.tab.supportsInspector, run: { showInspector.toggle() }))
         .onChange(of: selection) { _, new in wegaState = .forTab(new.tab) }
         .task { migrateLegacyTab() }
         // I1 — a second registration beside `MenuBarLabel`'s, so a notification click can

@@ -15,6 +15,7 @@ struct UpdateHistoryView: View {
     @State private var undoTarget: UndoableUpdate?
     @State private var confirming = false
     let onNavigate: (SidebarTab) -> Void
+    var onDiagnostics: ((HistoryDiagnostics) -> Void)?
     var journal = UpdateRunJournal()
     var operations = UpdateOperationStore.shared
 
@@ -89,7 +90,7 @@ struct UpdateHistoryView: View {
                         .accessibilityAddTraits(.isHeader)
                     ForEach(day.events) { event in
                         UpdateHistoryCard(event: event, copies: scan.undoableUpdates, now: scan.dependencies.now(),
-                                          onCopies: { onNavigate(.rollback) }, onUndo: { copy in
+                                          onDiagnostics: onDiagnostics, onCopies: { onNavigate(.rollback) }, onUndo: { copy in
                             undoTarget = copy
                             confirming = true
                         })

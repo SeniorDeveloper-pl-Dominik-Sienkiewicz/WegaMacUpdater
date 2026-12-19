@@ -32,13 +32,14 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 /// A Settings card another screen can send the user to. Each one is the scroll target
 /// `.id(SettingsCard.…)` on its card.
 enum SettingsCard: String {
-    case selfUpdate, policies, trust, helper, touchID, launchAtLogin
+    case selfUpdate, policies, trust, helper, touchID, launchAtLogin, scanDirectories, diagnostics
 
     /// The tab that holds the card.
     var tab: SettingsTab {
         switch self {
         case .selfUpdate, .launchAtLogin: .general
-        case .policies:                 .checking
+        case .policies, .scanDirectories: .checking
+        case .diagnostics:              .advanced
         case .trust, .helper, .touchID: .permissions
         }
     }

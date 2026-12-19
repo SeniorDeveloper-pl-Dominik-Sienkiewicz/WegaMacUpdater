@@ -86,7 +86,8 @@ extension ScanStore {
             showBanner(BannerData(variant: .danger, title: tr("Cofanie się nie powiodło"),
                                   message: trf("%@: nie udało się przywrócić poprzedniej wersji — szczegóły w logu.", "\(undoable.token)"),
                                   action: .openLogs))
-            WegaLog.error(.homebrew, "\(undoable.token): cofanie aktualizacji nie powiodło się.")
+            WegaLog.log(.error, .homebrew, "\(undoable.token): cofanie aktualizacji nie powiodło się.",
+                         operationID: operation.id, operationToken: undoable.token)
             return
         }
 

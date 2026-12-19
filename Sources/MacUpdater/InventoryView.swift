@@ -1,7 +1,7 @@
 import SwiftUI
 import MacUpdaterCore
 
-private enum SourceFilter: String, CaseIterable {
+enum InventorySourceFilter: String, CaseIterable {
     case all      = "Wszystkie"
     case brew     = "Brew"
     case appStore = "App Store"
@@ -14,6 +14,21 @@ struct InventoryView: View {
     var onNavigate: ((SidebarSelection) -> Void)?
     var onReviewUninstall: ((URL) -> Void)?
     var initialSearch: String?
+    @Bindable var session = InventorySession()
+    var onInspect: (() -> Void)?
+
+    private var search: String {
+        get { session.search }
+        nonmutating set { session.search = newValue }
+    }
+    private var filter: InventorySourceFilter {
+        get { session.filter }
+        nonmutating set { session.filter = newValue }
+    }
+    private var order: Order { session.order }
+    private var sortAsc: Bool { session.sortAsc }
+    private var needsCheckingOnly: Bool { session.needsCheckingOnly }
+    private var largeUnusedOnly: Bool { session.largeUnusedOnly }
 
     @EnvironmentObject private var model: AppViewModel
     @EnvironmentObject private var scanStore: ScanStore
@@ -21,16 +36,10 @@ struct InventoryView: View {
     @EnvironmentObject private var cleanup: CleanupStore
     @ObservedObject private var menuBar = MenuBarAgent.shared
     @ObservedObject private var policies = UpdatePolicyStore.shared
-    @State private var needsCheckingOnly = false
-    @State private var largeUnusedOnly = false
 
     @EnvironmentObject private var inventory: InventoryStore
     /// The „dziś”/„wczoraj” of „Odczytano …” moves at midnight, after wake and on a clock change.
     @ObservedObject private var clock = DayClock.shared
-    @State private var search:       String            = ""
-    @State private var filter:       SourceFilter      = .all
-    @State private var order:        Order             = .key(.name)
-    @State private var sortAsc:      Bool              = true
     @State private var bandCollapsed = false
     private var measuredRead: Date? { inventory.footprintMeasurement?.readAt }
 
@@ -175,13 +184,13 @@ struct InventoryView: View {
             }
 
             if order.measuresDisk {
-                InventoryFootprintControls(order: $order, ascending: $sortAsc, measurement: currentMeasurement,
+                InventoryFootprintControls(order: $session.order, ascending: $session.sortAsc, measurement: currentMeasurement,
                                            measuring: measurementRequest != nil && measuredRead != measurementRequest,
                                            failed: measurementFailed,
                                            scope: footprintScope)
             }
 
-            SortHeader(order: $order, ascending: $sortAsc, footprintScope: footprintScope)
+            SortHeader(order: $session.order, ascending: $session.sortAsc, footprintScope: footprintScope)
 
             WegaCard(padded: false) {
                 list(rows: rows, empty: empty, presentations: presentations, duplicates: duplicates)
@@ -198,13 +207,14 @@ struct InventoryView: View {
         .wegaCompanionHidden(Self.hidesCompanion(isScanning: isScanning, empty: empty))
         // UX-11c — native search (`.searchable`) in place of the hand-built toolbar field.
         // `.searchFocused` keeps UX-10's ⌘F able to move focus into it.
-        .searchable(text: $search, prompt: tr("Szukaj po nazwie lub bundle ID…"))
+        .searchable(text: $session.search, prompt: tr("Szukaj po nazwie lub bundle ID…"))
         .searchFocused($searchFocused)
         // ⇧⌘F pressed from another destination navigates here first, so its request is
         // consumed on arrival rather than by `.onChange`.
         .receivesSearchFocusRequests(on: .inventory) { searchFocused = true }
         .task {
             scanStore.restoreLastScan()
+            session.prepare(search: initialSearch)
             if let initialSearch { search = initialSearch; return }
             if inventory.needsRead(given: changes) { await scan() }
         }
@@ -277,6 +287,10 @@ struct InventoryView: View {
                         let presentation = presentations[app.installation] ?? InventoryCheckPresentation(app: app, check: nil, policies: [:])
                         InventoryRow(
                             app: app,
+                            inspect: {
+                                session.inspect(app)
+                                onInspect?()
+                            },
                             order: order,
                             footprint: currentFootprints[app.installation],
                             change: currentMeasurement?.changes[app.installation],
@@ -291,26 +305,28 @@ struct InventoryView: View {
                         if app.id != rows.last?.id { Divider().opacity(0.3).padding(.leading, 48) }
                     }
                 }
+                .scrollTargetLayout()
                 .padding(.horizontal, 6)
             }
+            .scrollPosition(id: $session.anchor, anchor: .top)
             .scrollEdgeEffectStyle(.soft, for: .top)
         }
     }
 
     private func filterToolbar(rowCount: Int) -> some View {
         HStack(spacing: 6) {
-            ForEach(SourceFilter.allCases, id: \.self) { option in
-                WegaPill(label: tr(option.rawValue), value: option, selection: $filter)
+            ForEach(InventorySourceFilter.allCases, id: \.self) { option in
+                WegaPill(label: tr(option.rawValue), value: option, selection: $session.filter)
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
-                    WegaPill(label: tr("Wymaga sprawdzenia"), value: true, selection: toggling($needsCheckingOnly))
-                    WegaPill(label: tr("Duże i dawno nieotwierane"), value: true, selection: toggling($largeUnusedOnly))
+                    WegaPill(label: tr("Wymaga sprawdzenia"), value: true, selection: toggling($session.needsCheckingOnly))
+                    WegaPill(label: tr("Duże i dawno nieotwierane"), value: true, selection: toggling($session.largeUnusedOnly))
                 }
                 .fixedSize()
                 Menu {
-                    Toggle(tr("Wymaga sprawdzenia"), isOn: $needsCheckingOnly)
-                    Toggle(tr("Duże i dawno nieotwierane"), isOn: $largeUnusedOnly)
+                    Toggle(tr("Wymaga sprawdzenia"), isOn: $session.needsCheckingOnly)
+                    Toggle(tr("Duże i dawno nieotwierane"), isOn: $session.largeUnusedOnly)
                 } label: {
                     Label(tr("Filtry aplikacji"), systemImage: needsCheckingOnly || largeUnusedOnly
                           ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
@@ -356,8 +372,8 @@ struct InventoryView: View {
                 Button(tr("Wyczyść filtry")) {
                     filter = .all
                     search = ""
-                    needsCheckingOnly = false
-                    largeUnusedOnly = false
+                    session.needsCheckingOnly = false
+                    session.largeUnusedOnly = false
                 }
                 .buttonStyle(WegaSecondaryButtonStyle())
                 .controlSize(.small)
@@ -373,7 +389,7 @@ struct InventoryView: View {
         isScanning || empty != nil
     }
 
-    private func setFilter(_ f: SourceFilter) { filter = filter == f ? .all : f }
+    private func setFilter(_ f: InventorySourceFilter) { filter = filter == f ? .all : f }
 
     /// A pill sets its value when pressed; the two extra filters are switches, so pressing the
     /// active one turns it off.
@@ -459,6 +475,7 @@ private struct NpmGlobalsList: View {
 /// then the state chip, the measured size, the version and the row's own actions.
 private struct InventoryRow: View {
     let app: ApplicationInfo
+    let inspect: () -> Void
     let order: InventoryView.Order
     let footprint: InventoryFootprint?
     let change: InventoryFootprintChange?
@@ -491,39 +508,42 @@ private struct InventoryRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            WegaFamilyRow(icon: "app", title: app.name, detail: detail, appIcon: app.path)
-                .help(detail)
+        InventoryColumns {
+            Button(action: inspect) {
+                WegaFamilyRow(icon: "app", title: app.name, detail: detail, appIcon: app.path)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(detail)
+            .accessibilityHint(tr("Panel szczegółów"))
+        } status: {
             InventoryCheckCell(presentation: checkPresentation, chip: chip)
-                .fixedSize()
+        } version: {
+            UpdateTableVersion(version: app.version)
+        } actions: {
             if footprint != nil || order.measuresDisk {
                 InventoryFootprintCell(footprint: footprint, change: change, showingGrowth: order == .key(.diskGrowth))
-                    .fixedSize()
             }
-            Text(app.version ?? "—")
-                .font(.wega(.subheadline, monospaced: true))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .frame(minWidth: 56, alignment: .trailing)
-            // UX-14: an app Wega has no known way to update can be reported to the catalog.
-            // `.manual` provenance alone is not enough — a hand-installed app the catalog
-            // already tracks has a source — so this is gated on `CatalogReporting`, not the badge.
-            if !CatalogReporting.hasKnownUpdateSource(app, catalog: .shared) {
-                ReportAppButton(app: app)
-            }
-            if let reviewUninstall, let activity {
-                if let path = activity.uninstallReviewTarget(for: app) {
-                    Button(tr("Odinstaluj…")) { reviewUninstall(path) }
-                        .buttonStyle(.link)
-                        .font(.wega(.footnote))
-                        .accessibilityLabel(trf("Przejrzyj odinstalowanie %@", app.name))
-                } else if let protection = activity.protection {
-                    Image(systemName: "lock")
-                        .accessibilityLabel(UninstallProtectionPresentation.protectionReason(protection))
-                        .help(UninstallProtectionPresentation.protectionReason(protection))
+            HStack(spacing: 6) {
+                // UX-14: an app Wega has no known way to update can be reported to the catalog.
+                // `.manual` provenance alone is not enough — a hand-installed app the catalog
+                // already tracks has a source — so this is gated on `CatalogReporting`, not the badge.
+                if !CatalogReporting.hasKnownUpdateSource(app, catalog: .shared) {
+                    ReportAppButton(app: app)
+                }
+                if let reviewUninstall, let activity {
+                    if let path = activity.uninstallReviewTarget(for: app) {
+                        Button(tr("Odinstaluj…")) { reviewUninstall(path) }
+                            .buttonStyle(.link)
+                            .font(.wega(.footnote))
+                            .accessibilityLabel(trf("Przejrzyj odinstalowanie %@", app.name))
+                    } else if let protection = activity.protection {
+                        Image(systemName: "lock")
+                            .accessibilityLabel(UninstallProtectionPresentation.protectionReason(protection))
+                            .help(UninstallProtectionPresentation.protectionReason(protection))
+                    }
                 }
             }
         }
-        .padding(.trailing, 8)
     }
 }

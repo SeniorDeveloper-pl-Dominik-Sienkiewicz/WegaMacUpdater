@@ -47,6 +47,8 @@ struct DetailColumn: View {
     /// ⌘F's query on Updates (UXP-35). `UpdatesSearchField` empties it when Updates goes off screen.
     @State private var inspectingQueue = false
     @State private var ruleContext: RuleSubject?
+    @State private var inventorySession = InventorySession()
+    @State private var diagnostics: HistoryDiagnostics?
     @State private var inventorySearch: String?
     @State private var updatesSearch = ""
 
@@ -55,11 +57,10 @@ struct DetailColumn: View {
     }
 
     /// `.inspector` is attached unconditionally so the detail column is not rebuilt on every
-    /// destination change, but it only presents on Updates: `InspectorPane`'s empty state
-    /// ("pick an update") is meaningless on Logs or Inventory.
+    /// destination change. Updates and Inventory share one native inspector.
     private var inspectorPresented: Binding<Bool> {
         Binding(
-            get: { showInspector && selection.tab == .update },
+            get: { showInspector && selection.tab.supportsInspector },
             set: { showInspector = $0; if !$0 { inspectingQueue = false } }
         )
     }
@@ -79,7 +80,19 @@ struct DetailColumn: View {
                 .safeAreaInset(edge: .top, spacing: 0) { banners }
         }
             .inspector(isPresented: inspectorPresented) {
-                UpdateInspector(scan: scan, filter: selection.filter ?? .all, queue: $inspectingQueue)
+                Group {
+                    if selection == .inventory {
+                        InventoryInspector(session: inventorySession, onUpdate: { key in
+                            scan.inspectedKey = key
+                            onNavigate(.updates(.all))
+                        }, onRule: { ruleContext = $0 }, onReview: { path in
+                            uninstallPreselection = path
+                            onNavigate(.uninstall)
+                        })
+                    } else {
+                        UpdateInspector(scan: scan, filter: selection.filter ?? .all, queue: $inspectingQueue)
+                    }
+                }
                 .inspectorColumnWidth(
                     min: WindowColumnLayout.inspectorMinWidth,
                     ideal: WindowColumnLayout.inspectorIdealWidth,
@@ -123,6 +136,10 @@ struct DetailColumn: View {
                 }
             }
             .onChange(of: selection) { previous, destination in
+                if previous == .logs, diagnostics != nil {
+                    diagnostics = nil
+                    logsInitialFilter = .all
+                }
                 if previous == .rules { ruleContext = nil }
                 if destination != .inventory { inventorySearch = nil }
                 if destination != .uninstall { duplicateReviewBundleIdentifier = nil }
@@ -253,19 +270,25 @@ struct DetailColumn: View {
                         uninstallPreselection = path
                         duplicateReviewBundleIdentifier = nil
                         onNavigate(.uninstall)
-                    }, initialSearch: inventorySearch)
+                    }, initialSearch: inventorySearch, session: inventorySession, onInspect: {
+                        showInspector = true
+                    })
                 case .rules:
                     RuleCenterView(context: $ruleContext)
                 case .schedule:
                     ScheduleView()
                 case .history:
-                    UpdateHistoryView(onNavigate: navigate(fromBanner:))
+                    UpdateHistoryView(onNavigate: navigate(fromBanner:), onDiagnostics: { context in
+                        diagnostics = context
+                        navigate(fromBanner: .logs)
+                    })
                 case .rollback:
                     RollbackView(onNavigate: navigate(fromBanner:))
                 case .sources:
                     SourceStatusView(onNavigate: onNavigate)
                 case .logs:
-                    LogsView(onWegaState: { wegaState = $0 }, initialFilter: logsInitialFilter)
+                    LogsView(onWegaState: { wegaState = $0 }, initialFilter: logsInitialFilter,
+                             context: diagnostics, onReturn: diagnostics == nil ? nil : { onNavigate(.history) })
                         .id(logsInitialFilter)
                 }
             }

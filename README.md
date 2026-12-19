@@ -353,6 +353,10 @@ chosen installations before confirming. Wega keeps local profiles and settings b
 default. The file report shows what reached the Trash, what was already absent and
 what stayed on disk.
 
+Select an Inventory row to inspect that installation, open its update or rule,
+or review uninstallation. History links failures to Logs, where Wega labels the
+general filter if it cannot identify the exact operation and package.
+
 In Inventory, choose **Size** from the **Sort** menu to measure installations and list the largest first.
 Click a result for the bundle, cache and application support breakdown. **Change** in the same
 menu ranks their growth since the previous local measurement. Refresh

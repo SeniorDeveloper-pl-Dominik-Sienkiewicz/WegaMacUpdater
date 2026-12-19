@@ -18,8 +18,9 @@ final class SearchableFieldsTests: XCTestCase {
     func testSearchViewsAdoptSearchableModifier() throws {
         for path in searchViews {
             let contents = try source(path)
+            let binding = path.hasSuffix("/InventoryView.swift") ? "$session.search" : "$search"
             XCTAssertTrue(
-                contents.contains(".searchable(text: $search"),
+                contents.contains(".searchable(text: \(binding),"),
                 "\(path) must drive its search through `.searchable(text:)`"
             )
         }

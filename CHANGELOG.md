@@ -16,6 +16,7 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
+- **Library and tools.** Inspect an installed copy, return to its filtered list, review a Homebrew takeover and see which optional files an uninstall keeps. Cleanup distinguishes estimates from measured free space changes. History links failures to Logs with an explicit fallback filter.
 - **Source Status (⇧⌘0).** Review saved reports and start a full scan from Diagnostics.
 - **Menu bar.** Follow checks and updates in progress, see when and where results were collected, and open the matching installation from a row or single-update notification.
 - **Automation.** Open Update Rules (⌘9) for visibility rules, affected updates and revocable background permissions. Schedule (⌘0) shares the menu bar and Settings interval and shows the estimated next check.

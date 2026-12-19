@@ -164,8 +164,13 @@ struct MigrationView: View {
 
                 // Matchable section
                 WegaCard(padded: false) {
-                    WegaCardHeader(icon: "checkmark.circle.fill", tint: Color.wegaSuccess,
-                                   title: tr("Można przepiąć pod Homebrew"), count: matchable.count)
+                    WegaCardHeader(icon: "arrow.right.arrow.left", tint: Color.wegaHoney,
+                                   title: tr("Kandydaci do migracji"), count: matchable.count)
+                    Text(tr("Tu zmieniasz sposób zarządzania aplikacją. Aby tylko zaktualizować ją jeden raz, przejdź do Aktualizacji."))
+                        .font(.wega(.callout))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
 
                     if matchable.isEmpty {
                         Text(tr("Wszystko już przygarnięte. Dobra robota."))
@@ -175,14 +180,10 @@ struct MigrationView: View {
                             .frame(maxWidth: .infinity)
                     } else {
                         ForEach(matchable) { app in
-                            MigrationRow(
-                                app:      app,
-                                isBusy:   migrating == app.caskToken,
-                                // LT-03: measured once per scan by the store — the badge
-                                // reads a value, the view never touches a signature.
-                                correlation: migration.publisherCorrelations[app.id] ?? .unknown,
-                                onMigrate: { confirmingApp = app }
-                            )
+                            let review = MigrationReview(app: app, correlation: migration.publisherCorrelations[app.id] ?? .unknown)
+                            MigrationRow(app: app, isBusy: migrating == app.caskToken, confidence: review.confidence,
+                                         onReview: { review.open(in: migration) })
+                                .disabled(migrating != nil || dupBusy != nil)
                             if app.id != matchable.last?.id {
                                 Divider().opacity(0.4).padding(.leading, 48)
                             }
@@ -290,9 +291,10 @@ struct MigrationView: View {
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .sheet(item: binding(\.confirmingApp)) { app in
-            MigrationConfirmSheet(app: app) {
-                confirmingApp = nil
-                Task { await migrate(app) }
+            let review = MigrationReview(app: app, correlation: migration.publisherCorrelations[app.id] ?? .unknown)
+            MigrationConfirmSheet(review: review, canConfirm: review.canConfirm(in: migration)) {
+                guard let confirmed = review.confirm(in: migration) else { return }
+                Task { await migrate(confirmed) }
             }
         }
         .wegaAttention(confirmingApp != nil || migration.duplicateConfirmation != nil || migration.pendingForceTermination != nil || errorMessage != nil || banner?.variant == .danger)
@@ -390,21 +392,8 @@ struct MigrationView: View {
 private struct MigrationRow: View {
     let app:         ApplicationInfo
     let isBusy:      Bool
-    let correlation: CaskPublisherCorrelation
-    let onMigrate:   () -> Void
-
-    /// FEAT-02: jak pewne jest dopasowanie .app → cask. Słabe dopasowania dostają wyraźny
-    /// sygnał, bo `brew install --cask --force` nadpisuje aplikację. LT-03 dokłada
-    /// najmocniejszy sygnał — korelację Team ID wydawcy — ale wyliczoną wcześniej przez
-    /// `MigrationStore`, więc sam widok nadal jest czystą heurystyką bez I/O.
-    private var confidence: CaskMatchConfidence {
-        guard let provenance = app.caskMatchProvenance else { return CaskMatchScorer.unmatched }
-        return CaskMatchScorer.score(
-            provenance: provenance,
-            installedAppTeamID: correlation.installedAppTeamID,
-            caskExpectedTeamID: correlation.caskExpectedTeamID
-        )
-    }
+    let confidence: CaskMatchConfidence
+    let onReview:   () -> Void
 
     @ViewBuilder private var confidenceBadge: some View {
         switch confidence {
@@ -431,17 +420,16 @@ private struct MigrationRow: View {
                 }
             }
             Button {
-                onMigrate()
+                onReview()
             } label: {
                 if isBusy { ProgressView().controlSize(.small) }
-                else { Label(tr("Przenieś"), systemImage: "arrow.right.doc.on.clipboard") }
+                else { Label(tr("Przejrzyj…"), systemImage: "doc.text.magnifyingglass") }
             }
             .buttonStyle(WegaSecondaryButtonStyle())
             .controlSize(.small)
             .disabled(isBusy)
-            // UX-02 — every row carries the same button, so "Przenieś" alone tells a
-            // VoiceOver user which of them they are on: nothing.
             .accessibilityLabel(trf("Przenieś %@ do Homebrew", app.name))
+            .accessibilityHint(tr("Otwiera przegląd. Zmiana wymaga osobnego potwierdzenia."))
         }
         .padding(.horizontal, 6)
     }
@@ -468,7 +456,9 @@ private struct AppStoreMigrationRow: View {
 }
 
 private struct MigrationConfirmSheet: View {
-    let app: ApplicationInfo
+    let review: MigrationReview
+    let canConfirm: Bool
+    private var app: ApplicationInfo { review.app }
     let onConfirm: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -479,29 +469,26 @@ private struct MigrationConfirmSheet: View {
             explanation: trf("Zrobię kopię obecnej aplikacji, a Homebrew zainstaluje najnowszą wersję w jej miejscu. Jeśli nowa wersja nie przejdzie sprawdzenia podpisu, przywrócę kopię. Zamknij %@ przed kontynuowaniem.", app.name),
             confirmTitle: tr("Przenieś"),
             role: .standard,
+            dangerNote: warning,
+            isConfirmEnabled: canConfirm,
             onCancel: { dismiss() },
             onConfirm: {
                 onConfirm()
                 dismiss()
             },
             content: {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
-                        AppIcon(path: app.path, size: 28)
-                        Text(app.name).font(.wega(.body, weight: .semibold))
-                    }
-                    if let token = app.caskToken {
-                        Text(tr("Polecenie:"))
-                            .font(.wega(.subheadline, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                        Text("brew install --cask --force \(token)")
-                            .font(.wega(.callout, monospaced: true))
-                            .textSelection(.enabled)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                MigrationReviewDetails(app: app, correlation: review.correlation)
             }
         )
+    }
+
+    private var warning: String? {
+        if review.correlation.isPublisherMismatch {
+            return tr("Wydawca aplikacji różni się od wydawcy znanego dla tej paczki. Przeniesienie zablokowane.")
+        }
+        if review.isBlocked { return tr("Nie potwierdzono dopasowania paczki. Przeniesienie zablokowane.") }
+        if !canConfirm { return tr("Kandydat jest już niedostępny lub trwa operacja. Zamknij przegląd i sprawdź ponownie.") }
+        return nil
     }
 }
 

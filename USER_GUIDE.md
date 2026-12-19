@@ -159,6 +159,16 @@ them.
 
 ### Checking status in Inventory
 
+Click an app name to inspect that installed copy. Wega keeps the search, filters,
+sort order and scroll position while you visit another section of the window.
+A new search from Updates starts a fresh query. The inspector links to the matching
+update or rule when available, and to scan directories in Settings. A review of
+uninstallation still requires a separate confirmation.
+
+**To Homebrew** is a change of package manager. Review the current installation,
+proposed cask and any publisher conflict before confirming. For a one-time update
+use Updates. A changed candidate needs a new review.
+
 Choose **Size** from the **Sort** menu to measure installed applications and show the largest
 first. Choose it again to reverse the order. The **Name**, **State** and **Version** headings
 above the list sort too. Click a size for its breakdown. The estimate
@@ -648,12 +658,12 @@ you click the Updates row again.
 
 | Group | Destinations |
 | --- | --- |
-| Library | Updates and Inventory |
+| Library | Updates, Inventory and History |
 | Management | Undo updates, To Homebrew, Uninstall and Cleanup |
-| Automation | Update Rules opens the paused updates card in Settings. Closing Settings returns to the current screen. |
-| Diagnostics | Logs |
+| Automation | Update Rules and Schedule |
+| Diagnostics | Logs and Source Status |
 
-On a narrow window, opening the Updates inspector can temporarily hide the sidebar.
+On a narrow window, opening the Updates or Inventory inspector can temporarily hide the sidebar.
 Closing the inspector or widening the window restores a sidebar that Wega hid.
 A sidebar you hid yourself stays hidden. Use the sidebar button to show it again.
 
@@ -668,7 +678,7 @@ opens this guide.
 | **⌘↩** | **Update** the queue — only on **Updates**, and only when something is queued. |
 | **⌘.** | **Cancel Scan**, or, while an update runs, **Stop After Active Installs**. |
 | **⇧⌘A** | **Select All Visible** rows — only on **Updates**. |
-| **⌥⌘I** | **Show Inspector** — opens or closes the details panel. |
+| **⌥⌘I** | **Show Inspector** — opens or closes the details panel in Updates and Inventory. |
 | **⌘F** | **Find on This Screen** — focuses the search field on **Updates** (**Find an app**), **Logs**, **Uninstall**, **Inventory** and **Cleanup** (tools and paths); disabled on the other screens, which have none. |
 | **⇧⌘F** | **Find in inventory** — goes to **Inventory** and focuses its search field, from any screen. |
 | **⌘1** | Updates (all categories). |
@@ -772,6 +782,12 @@ test, including when its application bundle was renamed.
 ## 4. Diagnostics & troubleshooting
 
 ### The Logs tab
+
+From History, open Logs on a failed operation. When an undo failure has an exact
+operation and package match in memory, Wega shows those errors. Without this
+evidence, including after relaunch, the general filter is explicitly labelled.
+The History button takes you back. Opening Logs does not send a report or create
+a diagnostic archive. Use the Diagnostics shortcut for the related Settings card.
 
 Every scan, source response, install result and error is recorded in the **Logs** tab
 (sidebar), newest first. You can:
@@ -1320,6 +1336,12 @@ file can be removed.
 
 ### Cleanup: what each action does
 
+Selection details show only items selected in the current category. Reviewing
+these items does not add anything to the selection. Sizes are estimates. Check
+free space again to see the net change since the first reading on the home
+volume. Other applications can affect this number and files in Trash can still
+occupy space.
+
 **Batch cleanup.** On the **Tools**, **Old installers** and **After Xcode** pages, tick the items
 you want gone. Only items Wega can move to the Trash, or remove with Homebrew, can be ticked. The
 band's honey button, **Review and clean up**, lists every ticked item, including any the search
@@ -1378,6 +1400,11 @@ The confirm button is red. An action that removes nothing, such as one that only
 step or opens **Uninstall apps** with an app selected, shows no such line.
 
 ### Uninstalling apps
+
+Review the exact application paths, sizes and running state. The file summary
+separates optional files marked for Trash from those kept, including shared
+files protected by a retained copy. Optional files start unchecked. Homebrew
+zap has its own confirmation.
 
 In **Uninstall**, search for an app and tick its row. You can search again and add more
 apps; the selection is kept across searches and summed up above the list. The filter pills

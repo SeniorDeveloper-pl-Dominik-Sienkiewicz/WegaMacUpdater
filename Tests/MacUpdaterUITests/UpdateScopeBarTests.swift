@@ -50,13 +50,21 @@ struct UpdateScopeBarTests {
     }
 
     /// The gear duplicated ⌘, and the app menu; the inspector toggle stays put but disappears
-    /// outside Updates instead of sitting there dimmed. Its geometry never changes: a toolbar
+    /// outside Updates and Inventory instead of sitting there dimmed. Its geometry never changes: a toolbar
     /// item whose width changes can invalidate the window's safe area.
     @Test func theToolbarDropsTheGearAndHidesTheInspectorToggleElsewhere() throws {
         let content = try source("Sources/MacUpdater/ContentView.swift")
 
         #expect(!content.contains("SettingsLink"))
-        #expect(content.contains(".opacity(selection.tab == .update ? 1 : 0)"))
+        let supported = SidebarSelection.allCases.filter { $0.tab.supportsInspector }
+        #expect(supported == SidebarSelection.allCases.filter { $0.filter != nil || $0 == .inventory })
+        #expect(content.contains(".opacity(selection.tab.supportsInspector ? 1 : 0)"))
+        #expect(content.contains(".disabled(!selection.tab.supportsInspector)"))
+        #expect(content.contains(".accessibilityHidden(!selection.tab.supportsInspector)"))
+        #expect(content.contains("toggleInspectorAction, WegaMenuAction(isEnabled: selection.tab.supportsInspector"))
+        let commands = try source("Sources/MacUpdater/WegaCommands.swift")
+        #expect(commands.contains(#".keyboardShortcut("i", modifiers: [.command, .option])"#))
+        #expect(commands.contains(".disabled(toggleInspector?.isEnabled != true)"))
         #expect(content.contains(#"Image(systemName: "globe")"#), "the language menu stays")
     }
 

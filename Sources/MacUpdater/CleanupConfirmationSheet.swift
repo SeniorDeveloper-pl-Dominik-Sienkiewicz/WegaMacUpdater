@@ -266,7 +266,7 @@ private struct CleanupReviewSheet: View {
 /// One reviewed item: a family row with its `~` path and size, then the reason, the takeover
 /// warning, the exact action, the risk, the effect and the processes seen during the scan. The
 /// takeover and a high risk are the only red lines.
-private struct CleanupReviewRow: View {
+struct CleanupReviewRow: View {
     let item: CleanupReviewItem
 
     var body: some View {

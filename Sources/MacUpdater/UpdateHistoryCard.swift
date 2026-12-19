@@ -6,6 +6,7 @@ struct UpdateHistoryCard: View {
     let event: UpdateHistoryTimeline.Event
     let copies: [UndoableUpdate]
     let now: Date
+    var onDiagnostics: ((HistoryDiagnostics) -> Void)?
     let onCopies: () -> Void
     let onUndo: (UndoableUpdate) -> Void
 
@@ -61,6 +62,13 @@ struct UpdateHistoryCard: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 4)
+            if let onDiagnostics, event.restoration == .failed || (event.restoration == nil && item.phase != .succeeded) {
+                Button(tr("Logi")) {
+                    let identifier = event.ambiguousTokens.contains(item.name) ? nil : item.operationID
+                    onDiagnostics(HistoryDiagnostics(operationID: identifier, token: item.name))
+                }
+                    .buttonStyle(.link)
+            }
             if event.restoration == nil {
                 switch action(item) {
                 case .undo(let copy):

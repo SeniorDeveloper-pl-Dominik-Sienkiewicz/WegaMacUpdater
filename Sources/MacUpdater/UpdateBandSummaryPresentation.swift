@@ -77,12 +77,14 @@ struct UpdateBandSummaryPresentation: Equatable {
 
     private var counts: [Count] {
         let updated = report.count(.updated)
+        let review = report.count(.publisherReview)
         let failed = report.count(.failed)
         let rolledBack = report.count(.rolledBack)
         let notConfirmed = report.count(.notConfirmed)
         let notStarted = report.count(.notStarted)
         let all = [
             Count(text: trf("Zaktualizowano: %@", "\(updated)"), value: updated, isUpdated: true),
+            Count(text: trf("Sprawdź wydawcę: %@", "\(review)"), value: review),
             Count(text: trf("Nie udało się: %@", "\(failed)"), value: failed),
             Count(text: trf("Cofnięto: %@", "\(rolledBack)"), value: rolledBack),
             Count(text: trf("Bez potwierdzenia: %@", "\(notConfirmed)"), value: notConfirmed),
@@ -95,7 +97,7 @@ struct UpdateBandSummaryPresentation: Equatable {
     /// The earliest expiry among this run's undos of the items it updated (`report.undo(for:in:)`).
     static func earliestUndoExpiry(of report: UpdateRunReport, in undoables: [UndoableUpdate]) -> Date? {
         report.entries
-            .filter { $0.result == .updated }
+            .filter { $0.result == .updated || $0.result == .publisherReview }
             .compactMap { report.undo(for: $0, in: undoables)?.expiresAt }
             .min()
     }

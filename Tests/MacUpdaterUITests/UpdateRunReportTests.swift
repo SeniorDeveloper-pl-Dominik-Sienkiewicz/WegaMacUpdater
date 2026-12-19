@@ -114,7 +114,7 @@ struct UpdateRunReportTests {
             #expect(unanswered?.offersPublisherTrust == true)
 
             let confirmed = entry("proton-mail", in: report([cask], changed))
-            #expect(confirmed?.result == .updated)
+            #expect(confirmed?.result == .publisherReview)
             #expect(confirmed?.checkAnswer == .confirmed)
         }
     }
@@ -173,7 +173,7 @@ struct UpdateRunReportTests {
             #expect(changed?.offersPublisherTrust == true)
             #expect(changed?.reportedTeamID == "BBB")
             #expect(changed?.group == .needsAttention)
-            #expect(changed?.result == .updated)
+            #expect(changed?.result == .publisherReview)
             #expect(entry("tool", in: built)?.offersPublisherTrust == false, "a formula has no publisher to trust")
             #expect(entry("signal", in: built)?.offersPublisherTrust == false, "a rolled-back change offers no trust")
             #expect(entry("figma", in: built)?.offersPublisherTrust == true)
@@ -284,7 +284,7 @@ struct UpdateRunReportTests {
         case .succeeded:
             return Expected(result: .updated, group: .updated, note: tr("bez cofnięcia"))
         case .publisherChanged(let old, let new):
-            let result: UpdateRunResult = answer == .confirmed ? .updated : answer == .stillListed ? .failed : .notConfirmed
+            let result: UpdateRunResult = answer == .confirmed ? .publisherReview : answer == .stillListed ? .failed : .notConfirmed
             return Expected(result: result, group: .needsAttention, note: trf(changed, "tool", old, new ?? "—"))
         case .publisherChangedAndRolledBack(let old, let new):
             return Expected(result: .rolledBack, group: .needsAttention, note: trf(restored, "tool", old, new ?? "—"))
@@ -344,13 +344,13 @@ struct UpdateRunReportTests {
 
     // MARK: - Wega's ball
 
-    /// Final review C4 — a confirmed changed publisher finishes the run, and its banner waits
+    /// Final review C4 — a confirmed changed publisher needs review, and its banner waits
     /// for the summary to close: until then the row in „Wymaga uwagi” is what holds the ball.
-    @Test func aChangedPublisherHoldsWegasBallEvenInAFinishedRun() {
+    @Test func aChangedPublisherHoldsWegasBallAfterConfirmation() {
         let changed = item("proton-mail", .cask)
         let tool = item("tool", .formula)
         let finished = report([changed, tool], [outcome(changed, .publisherChanged(old: "AAA", new: "BBB")), outcome(tool, .succeeded)])
-        #expect(finished.status == .finished, "sanity: the check confirmed both")
+        #expect(finished.status == .incomplete, "the install is confirmed but its publisher needs review")
         #expect(finished.holdsAttention, "a possible takeover sits in „Wymaga uwagi”")
 
         #expect(!report([tool], [outcome(tool, .succeeded)]).holdsAttention, "a clean run lets the ball go")

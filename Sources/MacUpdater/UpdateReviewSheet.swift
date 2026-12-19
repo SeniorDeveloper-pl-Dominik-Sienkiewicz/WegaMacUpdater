@@ -58,7 +58,7 @@ struct UpdateReviewSheet: View {
                         .disabled(review.targets.isEmpty)
                 } else {
                     Button(tr("Odśwież plan")) {
-                        _ = scan.makeReview(for: filter)
+                        if scan.makeReview(for: filter, retry: review.retry) == nil { onCancel() }
                     }
                     .disabled(scan.updating || scan.isRefreshing || scan.status != .results || scan.manualBusy != nil || scan.undoBusy != nil)
                 }

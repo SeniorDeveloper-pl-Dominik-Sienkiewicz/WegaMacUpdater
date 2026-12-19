@@ -99,7 +99,7 @@ struct WegaCompanionCardContent: View {
                 } else {
                     Text(presentation.freshness)
                         .font(.wega(.footnote))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.primary.opacity(0.85))
                         .lineLimit(1)
                 }
             }

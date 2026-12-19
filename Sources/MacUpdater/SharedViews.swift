@@ -179,18 +179,20 @@ struct SelectionCheckbox: View {
 
 struct WegaCard<Content: View>: View {
     var padded: Bool = true
+    var clipsContent = true
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(spacing: 0) {
-            content()
+        let shape = RoundedRectangle(cornerRadius: WegaLayout.cardRadius)
+        let stack = VStack(spacing: 0) { content() }
+        Group {
+            if clipsContent {
+                stack.background(Color.wegaCardSurface).clipShape(shape)
+            } else {
+                stack.background(Color.wegaCardSurface, in: shape)
+            }
         }
-        .background(Color.wegaCardSurface)
-        .clipShape(RoundedRectangle(cornerRadius: WegaLayout.cardRadius))
-        .overlay {
-            RoundedRectangle(cornerRadius: WegaLayout.cardRadius)
-                .strokeBorder(Color.wegaHairline, lineWidth: 1)
-        }
+        .overlay { shape.strokeBorder(Color.wegaHairline, lineWidth: 1) }
     }
 }
 

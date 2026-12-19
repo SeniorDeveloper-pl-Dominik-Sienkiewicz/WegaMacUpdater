@@ -68,18 +68,16 @@ struct PackageRow: View {
                     identity
                 }
             } installed: {
-                UpdateTableVersion(version: currentVersion)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .opacity(runStatus == nil ? 1 : 0)
-                    .overlay(alignment: .leading) {
-                        if let runStatus {
-                            UpdateRunStatusChip(status: runStatus, isStopping: runIsStopping)
-                                .accessibilityHidden(true)
-                        }
-                    }
+                if let runStatus {
+                    UpdateRunStatusChip(status: runStatus, isStopping: runIsStopping)
+                        .accessibilityHidden(true)
+                } else {
+                    UpdateTableVersion(version: currentVersion)
+                }
             } available: {
-                UpdateTableVersion(version: latestVersion, previous: currentVersion, emphasis: emphasis)
-                    .opacity(runStatus == nil ? 1 : 0)
+                if runStatus == nil {
+                    UpdateTableVersion(version: latestVersion, previous: currentVersion, emphasis: emphasis)
+                }
             } source: {
                 Text(source ?? "—")
                     .font(.wega(.caption))

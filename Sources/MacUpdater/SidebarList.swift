@@ -93,7 +93,10 @@ struct SidebarList: View {
     /// A section header carrying the same leading inset the rows get from `safeAreaPadding`,
     /// which does not reach sticky headers on this SDK.
     private func header(_ title: String) -> some View {
-        Text(title).font(.wega(.footnote, weight: .semibold)).padding(.leading, 18)
+        Text(title)
+            .font(.wega(.footnote, weight: .semibold))
+            .foregroundStyle(Color.primary.opacity(0.8))
+            .padding(.leading, 18)
     }
 
     @ViewBuilder
@@ -131,13 +134,13 @@ struct SidebarList: View {
 
     private func runBadgeText(_ run: UpgradeProgress) -> AttributedString {
         var text = AttributedString("\(run.completedUnits)/\(run.totalUnits)")
-        text.foregroundColor = .wegaCaramel
+        text.foregroundColor = .wegaSidebarCount
         return text
     }
 
     private func badgeText(_ count: Int, isDanger: Bool) -> AttributedString {
         var text = AttributedString(SidebarBadgeCopy.text(count: count, isDanger: isDanger))
-        text.foregroundColor = isDanger ? .wegaDanger : .wegaCaramel
+        text.foregroundColor = isDanger ? .wegaSidebarWarning : .wegaSidebarCount
         return text
     }
 }

@@ -125,7 +125,7 @@ struct MenuBarPanel: View {
             HStack {
                 Picker(tr("Sprawdzaj automatycznie"), selection: $agent.interval) {
                     ForEach(CheckInterval.allCases) { interval in
-                        Text(intervalLabel(interval)).tag(interval)
+                        Text(interval.scheduleTitle).tag(interval)
                     }
                 }
                 .pickerStyle(.menu)
@@ -176,14 +176,6 @@ struct MenuBarPanel: View {
         ).statusText
     }
 
-    private func intervalLabel(_ interval: CheckInterval) -> String {
-        switch interval {
-        case .off:         return tr("Wyłączone")
-        case .hourly:      return tr("Co godzinę")
-        case .every6Hours: return tr("Co 6 godzin")
-        case .daily:       return tr("Codziennie")
-        }
-    }
 }
 
 /// One update in the panel: the name, the security marker when the notes may describe a fix,

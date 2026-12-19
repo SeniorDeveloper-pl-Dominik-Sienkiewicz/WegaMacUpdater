@@ -13,6 +13,8 @@ public enum SidebarSelection: Hashable, Sendable {
     case rollback
     case uninstall
     case cleanup
+    case rules
+    case schedule
     case logs
 }
 
@@ -37,6 +39,8 @@ extension SidebarSelection: CaseIterable {
         .migration,
         .uninstall,
         .cleanup,
+        .rules,
+        .schedule,
         .logs,
     ]
 }
@@ -55,6 +59,8 @@ extension SidebarSelection: RawRepresentable {
         case "rollback":         self = .rollback
         case "uninstall":        self = .uninstall
         case "cleanup":          self = .cleanup
+        case "rules":            self = .rules
+        case "schedule":         self = .schedule
         case "logs":             self = .logs
         default:                 return nil
         }
@@ -73,6 +79,8 @@ extension SidebarSelection: RawRepresentable {
         case .rollback:           return "rollback"
         case .uninstall:          return "uninstall"
         case .cleanup:            return "cleanup"
+        case .rules:              return "rules"
+        case .schedule:           return "schedule"
         case .logs:               return "logs"
         }
     }

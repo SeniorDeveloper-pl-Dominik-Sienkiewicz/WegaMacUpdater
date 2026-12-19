@@ -15,6 +15,8 @@ enum SidebarTab: String, Identifiable {
     case cleanup   = "cleanup"
     case migration = "migration"
     case inventory = "inventory"
+    case rules     = "rules"
+    case schedule  = "schedule"
     case logs      = "logs"
 
     var id: String { rawValue }
@@ -25,13 +27,15 @@ enum SidebarTab: String, Identifiable {
     var hasSearchField: Bool {
         switch self {
         case .update, .logs, .uninstall, .inventory, .cleanup: return true
-        case .history, .rollback, .migration: return false
+        case .rules, .schedule, .history, .rollback, .migration: return false
         }
     }
 
     var hint: String {
         switch self {
         case .update:    return tr("Co do odświeżenia")
+        case .rules:     return tr("Widoczność i zgody")
+        case .schedule:  return tr("Częstotliwość kontroli")
         case .history:   return tr("Ostatnie zmiany aplikacji")
         case .rollback:  return tr("Co da się cofnąć")
         case .uninstall: return tr("Usuń aplikacje")

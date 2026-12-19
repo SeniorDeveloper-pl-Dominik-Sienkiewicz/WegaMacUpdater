@@ -20,6 +20,13 @@ final class SidebarSelectionTests: XCTestCase {
         }
     }
 
+    func testAutomationScreensRestoreWithoutChangingTheUpdatesFilter() {
+        XCTAssertEqual(SidebarSelection(rawValue: "rules"), .rules)
+        XCTAssertEqual(SidebarSelection(rawValue: "schedule"), .schedule)
+        XCTAssertNil(SidebarSelection.rules.filter)
+        XCTAssertNil(SidebarSelection.schedule.filter)
+    }
+
     func testHistoryRestoresIndependentlyOfUndo() {
         XCTAssertEqual(SidebarSelection(rawValue: "history"), .history)
         XCTAssertEqual(SidebarSelection(rawValue: "rollback"), .rollback)

@@ -15,6 +15,8 @@ extension SidebarSelection {
         case .rollback:  return .rollback
         case .uninstall: return .uninstall
         case .cleanup:   return .cleanup
+        case .rules:     return .rules
+        case .schedule:  return .schedule
         case .logs:      return .logs
         }
     }
@@ -29,6 +31,8 @@ extension SidebarSelection {
         case .rollback:           return tr("Cofnij aktualizacje")
         case .uninstall:          return tr("Odinstaluj aplikacje")
         case .cleanup:            return tr("Porządki")
+        case .rules:              return tr("Reguły aktualizacji")
+        case .schedule:           return tr("Harmonogram")
         case .logs:               return tr("Logi")
         }
     }
@@ -49,6 +53,8 @@ extension SidebarSelection {
         case .rollback:           return "arrow.uturn.backward.circle"
         case .uninstall:          return "trash"
         case .cleanup:            return "sparkles"
+        case .rules:              return "slider.horizontal.3"
+        case .schedule:           return "calendar.badge.clock"
         case .logs:               return "doc.text.magnifyingglass"
         }
     }
@@ -63,6 +69,8 @@ extension SidebarSelection {
         case .cleanup:   return .cleanup
         case .migration: return .migration
         case .inventory: return .inventory
+        case .rules:     return .rules
+        case .schedule:  return .schedule
         case .logs:      return .logs
         }
     }

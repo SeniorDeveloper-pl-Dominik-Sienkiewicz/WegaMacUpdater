@@ -216,6 +216,7 @@ struct UpdateSection: View {
     var onSkip:   ((OutdatedItem) -> Void)? = nil
     var onInspect: ((OutdatedItem) -> Void)? = nil
 
+    @Environment(\.selectedRule) private var selectedRule
     @Environment(\.updateDisclosure) private var disclosure
     @FocusState private var focusedKey: String?
     @Environment(\.updatesOnScreen) private var onScreen
@@ -275,6 +276,7 @@ struct UpdateSection: View {
                             runIsStopping: run?.isStopping ?? false,
                             onToggle:       { toggle(item.key) },
                             onSelect:       { focus(item.key); onInspect?(item) },
+                            onRules:        selectedRule.map { route in { route.wrappedValue = RuleSubject(.outdated(item, iconPath: iconPaths[item.name])) } },
                             onIgnore:       { onIgnore?(item) },
                             onPin:          { onPin?(item) },
                             onSkip:         skipAction(for: item),
@@ -418,6 +420,7 @@ struct ManualUpdateSection: View {
     var onSkip:    ((ManualOutdatedApp) -> Void)? = nil
     var onInspect: ((ManualOutdatedApp) -> Void)? = nil
 
+    @Environment(\.selectedRule) private var selectedRule
     @Environment(\.updateDisclosure) private var disclosure
     @FocusState private var focusedMenuKey: String?
     @FocusState private var focusedKey: String?
@@ -603,6 +606,11 @@ struct ManualUpdateSection: View {
             Button { scan.toggleQueuedCaskReplacement(item) } label: {
                 Label(tr(isQueued ? "Usuń z kolejki" : "Dodaj do kolejki"),
                       systemImage: isQueued ? "minus.circle" : "plus.circle")
+            }
+        }
+        if let selectedRule {
+            Button { selectedRule.wrappedValue = RuleSubject(.manual(item)) } label: {
+                Label(tr("Reguły aktualizacji"), systemImage: "slider.horizontal.3")
             }
         }
         UpdatePolicyMenu(onIgnore: { onIgnore?(item) }, onPin: { onPin?(item) }, onSkip: skipAction(for: item))

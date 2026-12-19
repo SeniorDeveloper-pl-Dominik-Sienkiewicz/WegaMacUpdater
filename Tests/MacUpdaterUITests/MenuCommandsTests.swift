@@ -4,7 +4,7 @@ import MacUpdaterCore
 
 /// UX-10 — keyboard shortcuts and menu items. The `.commands` wiring itself is a SwiftUI
 /// scene and not unit-testable, so these tests pin the two pieces of logic behind it: the
-/// ⌘1…⌘8 destination mapping, and the ⌘F focus-request bus.
+/// ⌘1…⌘9 and ⌘0 destination mapping, and the ⌘F focus-request bus.
 @MainActor
 final class MenuCommandsTests: XCTestCase {
 
@@ -14,7 +14,7 @@ final class MenuCommandsTests: XCTestCase {
 
         XCTAssertEqual(
             destinations.map(\.tab),
-            [.update, .migration, .inventory, .rollback, .uninstall, .cleanup, .logs, .history],
+            [.update, .migration, .inventory, .rollback, .uninstall, .cleanup, .logs, .history, .rules, .schedule],
             "Regrouping destinations must preserve existing keyboard shortcuts"
         )
         XCTAssertEqual(
@@ -22,6 +22,8 @@ final class MenuCommandsTests: XCTestCase {
             Set(SidebarSelection.allCases.map(\.tab)),
             "Every sidebar section must be reachable by a number key"
         )
+        XCTAssertEqual(WegaMenuNavigation.digit(for: .rules), 9)
+        XCTAssertEqual(WegaMenuNavigation.digit(for: .schedule), 0)
         XCTAssertEqual(destinations.first, .updates(.all), "⌘1 opens the unfiltered Updates list")
         XCTAssertEqual(
             Set(destinations.map(\.tab)).count,

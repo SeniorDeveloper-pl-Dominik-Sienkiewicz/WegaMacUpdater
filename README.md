@@ -19,7 +19,11 @@ review a new plan for selected failures or skipped items. **History** groups the
 distinguishes manual, background and external changes. An eligible app links to its own
 backup. **Undo updates** (⌘4) still lists all available steps back.
 
-Every tool screen (History, To Homebrew, Inventory, Undo updates, Uninstall, Cleanup and Logs) opens with the same slim band, and the menu-bar item opens a small Wega panel with the pending updates and the check button.
+**Automation** groups Update Rules (⌘9) and Schedule (⌘0). Inspect which updates a rule
+hides, undo the latest edit and review background install permissions separately.
+The window, Settings and menu bar share one check interval.
+
+Every tool screen (Update Rules, Schedule, History, To Homebrew, Inventory, Undo updates, Uninstall, Cleanup and Logs) opens with the same slim band, and the menu-bar item opens a small Wega panel with the pending updates and the check button.
 Wega's portrait — broad ears with rounded tips, dark brows and muzzle, a white chin — is the app icon and the animated mascot.
 
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange?style=for-the-badge&logo=swift&logoColor=white)

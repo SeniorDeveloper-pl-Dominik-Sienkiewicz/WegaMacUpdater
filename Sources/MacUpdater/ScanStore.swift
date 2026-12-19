@@ -202,20 +202,23 @@ final class ScanStore: ObservableObject {
     }
 
     let announcer: any AccessibilityAnnouncing
+    let policyStore: UpdatePolicyStore
 
     init(
         resultStore: ScanResultStore = ScanResultStore(),
         runningApplicationInspector: any RunningApplicationInspecting = WorkspaceRunningApplicationInspector(),
         dependencies: ScanStoreDependencies = .live,
         announcer: any AccessibilityAnnouncing = LiveAccessibilityAnnouncer(),
-        startupRecoveryPending: Bool = false
+        startupRecoveryPending: Bool = false,
+        policyStore: UpdatePolicyStore = .shared
     ) {
+        self.policyStore = policyStore
         self.startupRecoveryPending = startupRecoveryPending
         self.announcer = announcer
         self.resultStore = resultStore
         self.runningApplicationInspector = runningApplicationInspector
         self.dependencies = dependencies
-        ruleUndoWatch = UpdatePolicyStore.shared.$entries.sink { [weak self] entries in
+        ruleUndoWatch = policyStore.$entries.sink { [weak self] entries in
             MainActor.assumeIsolated {
                 self?.dropRuleUndo(ifStaleIn: entries)
                 self?.deselectRows(hiddenBy: entries)
@@ -605,7 +608,7 @@ final class ScanStore: ObservableObject {
     }
 
     /// Every installable row the scan found, before the user's rules.
-    private var itemCandidates: [OutdatedItem] {
+    var itemCandidates: [OutdatedItem] {
         UpdatePlanner.attachingReleaseNotes(
             to: reconciledSourceUpdates.items,
             manual: manualOutdated,
@@ -616,7 +619,7 @@ final class ScanStore: ObservableObject {
     // Keys carry a source tag ("f:", "c:", "a:", "n:"); see UpdatePlanner.
     // Items the user has ignored or pinned below the available version are filtered out.
     var allItems: [OutdatedItem] {
-        UpdatePlanner.applyPolicies(itemCandidates, policies: UpdatePolicyStore.shared.policiesMap)
+        UpdatePlanner.applyPolicies(itemCandidates, policies: policyStore.policiesMap)
     }
 
     /// A row a rule hides leaves the queue with it, wherever the rule was written: a pin from
@@ -674,7 +677,7 @@ final class ScanStore: ObservableObject {
     }
 
     /// Every manual update the scan found, before the user's rules.
-    private var manualCandidates: [ManualOutdatedApp] {
+    var manualCandidates: [ManualOutdatedApp] {
         let rows = reconciledSourceUpdates.manual
         let existingPaths = Set(rows.map { InstallationIdentity(path: $0.path) })
         let managed = (dockerManagedUpdates + serviceManagedUpdates).filter { !existingPaths.contains(InstallationIdentity(path: $0.path)) }
@@ -683,13 +686,13 @@ final class ScanStore: ObservableObject {
 
     /// Manual updates with ignore/pin rules applied.
     var visibleManual: [ManualOutdatedApp] {
-        UpdatePlanner.applyPolicies(manualCandidates, policies: UpdatePolicyStore.shared.policiesMap)
+        UpdatePlanner.applyPolicies(manualCandidates, policies: policyStore.policiesMap)
     }
 
     /// UXP-11 — one entry per rule that hides something this scan found, in the order Settings
     /// lists them. A rule that hides nothing today (a pin the offer stays under) is not here.
     var rulesHidingResults: [UpdatePolicyEntry] {
-        let policies = UpdatePolicyStore.shared.policiesMap
+        let policies = policyStore.policiesMap
         guard !policies.isEmpty else { return [] }
         let items = itemCandidates.map { (keys: [$0.policyKey], available: $0.to) }
         // The same two keys `UpdatePlanner.applyPolicies` reads for a manual app.
@@ -700,7 +703,7 @@ final class ScanStore: ObservableObject {
         let hiding = Set((items + manual).flatMap { candidate in
             candidate.keys.filter { UpdatePlanner.isSuppressed(key: $0, availableVersion: candidate.available, policies: policies) }
         })
-        return UpdatePolicyStore.shared.sortedEntries.filter { hiding.contains($0.key) }
+        return policyStore.sortedEntries.filter { hiding.contains($0.key) }
     }
 
     /// The update currently shown in the inspector pane, resolved from `inspectedKey`
@@ -780,15 +783,16 @@ final class ScanStore: ObservableObject {
     /// out of its queue. The list offers no menu then; this also covers every other caller.
     func ignoreItem(_ item: OutdatedItem) {
         guard !updating else { return }
-        let previous = UpdatePolicyStore.shared.entries[item.policyKey]
-        UpdatePolicyStore.shared.ignore(key: item.policyKey, name: item.name)
+        let previous = policyStore.entries[item.policyKey]
+        policyStore.ignore(key: item.policyKey, name: item.name)
         selected.remove(item.key)
         noteRuleChange(key: item.policyKey, previous: previous, message: trf("Nie będę proponować aktualizacji %@.", item.name))
     }
 
     func ignoreManual(_ app: ManualOutdatedApp) {
-        let previous = UpdatePolicyStore.shared.entries[app.policyKey]
-        UpdatePolicyStore.shared.ignore(key: app.policyKey, name: app.name)
+        guard !updating else { return }
+        let previous = policyStore.entries[app.policyKey]
+        policyStore.ignore(key: app.policyKey, name: app.name)
         noteRuleChange(key: app.policyKey, previous: previous, message: trf("Nie będę proponować aktualizacji %@.", app.name))
     }
 
@@ -797,17 +801,17 @@ final class ScanStore: ObservableObject {
     /// refused while an update runs, like `ignoreItem`.
     func skipItem(_ item: OutdatedItem) {
         guard !updating, let version = item.to, !version.isEmpty else { return }
-        let previous = UpdatePolicyStore.shared.entries[item.policyKey]
-        UpdatePolicyStore.shared.skip(key: item.policyKey, name: item.name, version: version)
+        let previous = policyStore.entries[item.policyKey]
+        policyStore.skip(key: item.policyKey, name: item.name, version: version)
         selected.remove(item.key)
         noteRuleChange(key: item.policyKey, previous: previous,
                        message: trf("Pominęłam wersję %@ aplikacji %@. Następną pokażę.", version, item.name))
     }
 
     func skipManual(_ app: ManualOutdatedApp) {
-        guard let version = app.availableVersion, !version.isEmpty else { return }
-        let previous = UpdatePolicyStore.shared.entries[app.policyKey]
-        UpdatePolicyStore.shared.skip(key: app.policyKey, name: app.name, version: version)
+        guard !updating, let version = app.availableVersion, !version.isEmpty else { return }
+        let previous = policyStore.entries[app.policyKey]
+        policyStore.skip(key: app.policyKey, name: app.name, version: version)
         noteRuleChange(key: app.policyKey, previous: previous,
                        message: trf("Pominęłam wersję %@ aplikacji %@. Następną pokażę.", version, app.name))
     }

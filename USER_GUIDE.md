@@ -667,6 +667,8 @@ opens this guide.
 | **⌘6** | Cleanup. |
 | **⌘7** | Logs. |
 | **⌘8** | History. |
+| **⌘9** | Update Rules. |
+| **⌘0** | Schedule. |
 
 ### When something fails
 
@@ -686,7 +688,25 @@ replacing an old one starts collapsed again. The red banners on **To Homebrew** 
 Logs**. The other error banners on **To Homebrew**, and those on **Inventory**, **Cleanup** and
 **Uninstall**, name the failure but have no button.
 
+### Schedule
+
+Open **Automation → Schedule** (⌘0) to see the last check and the estimated next one.
+Choose Off, Hourly, Every 6 hours or Daily here, in Checking & Background settings,
+or in the menu bar. All three share one schedule. Off stops the automatic loop.
+Wega must be running, although its main window can be closed. The login link takes you
+to the separate launch preference. Changing frequency leaves that setting and install
+permissions unchanged.
+
 ### Skip or pin updates
+
+Open **Automation → Update Rules** (⌘9) to see every saved rule, including rules that
+currently hide nothing. From an update row or the inspector, choose **Update Rules**
+to see that installation and any associated Homebrew rule. Choose **All rules** to
+clear this context. Each entry describes its source, limits and affected updates.
+
+The **Background update permissions** tab lists saved consents separately. You can
+revoke one even when the app is no longer eligible. Visibility rules never grant consent.
+
 
 Use the **⋯** menu on a Homebrew, App Store or npm row to (rows the developer finishes have
 the same choices in the context menu — right-click the row):
@@ -695,9 +715,10 @@ the same choices in the context menu — right-click the row):
 - **Skip this version** — hide just that version; the next one is shown.
 - **Pin version…** — *"pin Parallels to 18"*; only updates up to that ceiling are shown.
 
-**Don't update** and **Skip this version** hide the row at once, and an **Undo** toast stays
+Ignoring, skipping, pinning and restoring a rule offer **Undo** for the latest edit.
+A later edit to that rule invalidates the previous undo. The **Undo** toast stays
 for 8 seconds — one click takes the change back. VoiceOver reads the toast out, and while
-VoiceOver is on it stays until you close it. **Pin version…** shows no toast; it hides the row
+VoiceOver is on it stays until you close it. **Pin version…** hides the row
 when the offered version is above the pin. Any time, the line **"Hidden by your rules: N ·
 Show"** under the list opens the rules, where **Restore** removes any of them. A restored row
 comes back to the list, never into the queue.

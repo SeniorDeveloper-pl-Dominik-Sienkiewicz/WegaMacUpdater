@@ -46,7 +46,6 @@ struct SidebarList: View {
         )
     }
 
-    @Environment(\.openSettings) private var openSettings
     @State private var groups = SidebarGroups()
 
     var body: some View {
@@ -64,23 +63,8 @@ struct SidebarList: View {
                 row(.cleanup)
             } header: { header(tr("Zarządzanie")) }
             Section(isExpanded: $groups[expanded: .automation]) {
-                Button {
-                    SettingsRoute.shared.open(.policies, with: openSettings)
-                } label: {
-                    Label {
-                        HStack {
-                            Text(tr("Reguły aktualizacji"))
-                            Spacer(minLength: 4)
-                            Image(systemName: "arrow.up.forward")
-                                .font(.wega(.caption)).accessibilityHidden(true)
-                        }
-                    } icon: {
-                        Image(systemName: "slider.horizontal.3").foregroundStyle(Color.wegaLavender)
-                    }
-                }
-                .buttonStyle(.plain)
-                .help(tr("Otwórz reguły aktualizacji w Ustawieniach"))
-                .accessibilityHint(tr("Otwórz reguły aktualizacji w Ustawieniach"))
+                row(.rules)
+                row(.schedule)
             } header: { header(tr("Automatyzacja")) }
             Section(isExpanded: $groups[expanded: .diagnostics]) {
                 row(.logs, badge: logsErrorBadge, isDanger: true)

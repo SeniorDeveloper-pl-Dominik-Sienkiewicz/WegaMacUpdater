@@ -12,11 +12,12 @@ final class MenuBarAgent: ObservableObject {
 
     @Published var interval: CheckInterval {
         didSet {
+            guard interval != oldValue else { return }
             defaults.set(interval.rawValue, forKey: Keys.interval)
             // ARCH-08b: the loop is driven by this setting, not by a timer that outlives it.
             // Turning checks off has to actually stop the wake-ups, and turning them back on
             // has to start them again without waiting for the next tick.
-            restartLoop()
+            if started && (interval == .off || !isChecking || loop == nil) { restartLoop() }
         }
     }
     @Published private(set) var updateCount: Int
@@ -66,6 +67,14 @@ final class MenuBarAgent: ObservableObject {
     /// same count as the round before it, so the new one was never announced.
     private var lastNotifiedFingerprint: String
     private var loop: Task<Void, Never>?
+    private var started = false
+    var isPolling: Bool { loop != nil }
+    private let scan: @MainActor ([String: UpdatePolicy]) async -> MenuBarScanResult
+
+    func nextScheduledCheck(now: Date) -> Date? {
+        guard !checkInProgress, let seconds = interval.seconds else { return nil }
+        return UpdateSchedule.nextCheckDate(lastCheck: lastCheck, interval: seconds, now: now)
+    }
 
     /// Injectable so tests can drive a throwaway suite instead of the process-wide
     /// `.standard` domain (QA-01 — unblocking orchestrator testability).
@@ -99,7 +108,11 @@ final class MenuBarAgent: ObservableObject {
         }
     }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard,
+         scan: @escaping @MainActor ([String: UpdatePolicy]) async -> MenuBarScanResult = {
+             await MenuBarUpdateChecker().availableUpdateCount(policies: $0)
+         }) {
+        self.scan = scan
         self.defaults = defaults
         interval = defaults.string(forKey: Keys.interval).flatMap(CheckInterval.init(rawValue:)) ?? .every6Hours
         updateCount = defaults.integer(forKey: Keys.lastCount)
@@ -177,9 +190,11 @@ final class MenuBarAgent: ObservableObject {
 
     /// Starts the background polling loop (idempotent, and a no-op while checks are off).
     func start() {
+        started = true
         guard loop == nil, Self.shouldPoll(for: interval) else { return }
         loop = Task { [weak self] in
             while !Task.isCancelled {
+                guard self != nil else { return }
                 if let self, self.isDue() {
                     await self.performCheck()
                 }
@@ -219,7 +234,8 @@ final class MenuBarAgent: ObservableObject {
         // REL-02 — exactly one current result for the whole round. The badge used to be
         // refreshed after the background upgrade while the notification still described the
         // list from *before* it, so the two disagreed about what was outstanding.
-        var current = await MenuBarUpdateChecker().availableUpdateCount(policies: policies)
+        var current = await scan(policies)
+        guard !Task.isCancelled else { return }
 
         // F3 — upgrade the safe, opted-in subset before announcing anything, so the badge and
         // the notification describe the world *after* the background work, not before it.

@@ -24,6 +24,7 @@ extension SidebarSelection {
         switch self {
         case .updates, .inventory, .history: .library
         case .rollback, .migration, .uninstall, .cleanup: .management
+        case .rules, .schedule: .automation
         case .logs: .diagnostics
         }
     }

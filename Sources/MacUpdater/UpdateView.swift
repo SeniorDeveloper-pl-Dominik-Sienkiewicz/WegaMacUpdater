@@ -109,12 +109,12 @@ struct UpdateView: View {
             .disabled(!onScreen)
             .sheet(item: $pinTarget) { req in
                 PinVersionSheet(request: req) { version in
-                    policies.pin(key: req.key, name: req.name, version: version)
+                    scan.applyPin(req, version: version)
                 }
             }
             .sheet(isPresented: $scan.showPlanPreview) { planSheet }
             .sheet(isPresented: $showsHiddenRules) {
-                PolicyRulesSheet(entries: scan.rulesHidingResults, onRestore: { policies.remove(key: $0.key) })
+                PolicyRulesSheet(entries: scan.rulesHidingResults, onRestore: scan.restoreVisibleUpdates)
             }
             .wegaAttention(scan.showPlanPreview || scan.pendingForceRestart != nil)
             .wegaAttention(scan.runReport?.holdsAttention ?? false)
@@ -411,7 +411,7 @@ struct UpdateView: View {
 
             // UXP-11 — in the column above the list, so it never lies on a row.
             if let notice = scan.ruleUndo {
-                RuleUndoToast(notice: notice, onUndo: { scan.undoRuleChange() }, onClose: { scan.dismissRuleUndo(id: notice.id) })
+                RuleUndoToast(notice: notice, onUndo: { scan.undoRuleChange(id: notice.id) }, onClose: { scan.dismissRuleUndo(id: notice.id) })
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
             }

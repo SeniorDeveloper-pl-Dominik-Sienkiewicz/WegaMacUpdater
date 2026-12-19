@@ -76,8 +76,7 @@ extension ScanStore {
         for path in closed { vendorMessages[path.path] = nil }
         if !confirmed.isEmpty {
             dependencies.recordUpdateRun(UpdateJournalEntry(finishedAt: Date(), trigger: .external, items: confirmed.map {
-                UpdateJournalItem(name: $0.name, kind: "manual", phase: .succeeded,
-                                  upgraded: true, rolledBack: false, publisherChanged: false)
+                UpdateJournalProjection.external($0, checks: installationChecks)
             }))
         }
         persistLastScan()
@@ -113,8 +112,7 @@ extension ScanStore {
             vendorMessages[item.path.path] = nil
             remaining = nil
             dependencies.recordUpdateRun(UpdateJournalEntry(finishedAt: checkedAt, trigger: .external, items: [
-                UpdateJournalItem(name: item.name, kind: "manual", phase: .succeeded,
-                                  upgraded: true, rolledBack: false, publisherChanged: false)
+                UpdateJournalProjection.external(item, checks: check.map { [$0] } ?? [])
             ]))
             showBanner(BannerData(variant: .success, title: tr("Wykonano poza Wegą"),
                                   message: trf("%@ — potwierdzono wersję na dysku. Podpis i działający proces nie były sprawdzane.", item.name)))

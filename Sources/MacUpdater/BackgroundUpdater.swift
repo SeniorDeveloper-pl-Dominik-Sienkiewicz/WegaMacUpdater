@@ -307,7 +307,7 @@ final class BackgroundUpdater {
                 } else if let dependencies {
                     dependencies.notify(run.summary)
                 } else {
-                    notify(summary: run.summary)
+                    recordAndNotify(summary: run.summary, operation: operation.operation)
                 }
                 return []
             }
@@ -464,7 +464,7 @@ final class BackgroundUpdater {
             if let dependencies {
                 dependencies.notify(summary)
             } else {
-                notify(summary: summary)
+                recordAndNotify(summary: summary, operation: operation.operation)
             }
             return summary.upgraded.map(\.name)
     }
@@ -568,18 +568,19 @@ final class BackgroundUpdater {
         return brewOutcome
     }
 
+    /// Notifications can be disabled or dismissed, so persist the evidence first.
+    private func recordAndNotify(summary: UpdateRunSummary, operation: UpdateOperation) {
+        guard !summary.isEmpty else { return }
+        UpdateRunJournal().record(UpdateJournalProjection.background(summary, operation: operation, finishedAt: Date()))
+        notify(summary: summary)
+    }
+
     /// Reports what happened — every outcome, not just the happy one. A background updater
     /// that only ever announces success is one you cannot trust with the failures, and a
     /// round whose *only* result was a changed publisher or a failed rollback used to post
     /// no notification at all.
     private func notify(summary: UpdateRunSummary) {
         guard !summary.isEmpty else { return }
-        // OBS-02 — an unattended round happens with nobody watching, so its verdicts are
-        // recorded before anything else: the notification may be suppressed, dismissed or
-        // never authorized, and the journal is then the only account of what ran.
-        UpdateRunJournal().record(
-            UpdateJournalEntry(summary: summary, trigger: .background, finishedAt: Date())
-        )
         guard Bundle.main.bundleIdentifier != nil else { return }
         let title = summary.critical.isEmpty
             ? tr("Aktualizacje w tle")

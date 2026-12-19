@@ -342,9 +342,7 @@ extension ScanStore {
 
         // OBS-02 — the summary closes with the window. The same run is also written to the
         // durable journal, so a bug report filed tomorrow can still say what happened today.
-        dependencies.recordUpdateRun(
-            UpdateJournalEntry(summary: summary, trigger: .manual, finishedAt: Date())
-        )
+        dependencies.recordUpdateRun(UpdateJournalProjection.manual(summary, report: report))
 
         for outcome in summary.rollbackFailures {
             showStickyBanner(BannerData(variant: .danger,

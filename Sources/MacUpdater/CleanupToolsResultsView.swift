@@ -5,11 +5,22 @@ struct CleanupToolsResultsView: View {
     let review: CleanupToolsReview
     let searching: Bool
     let actions: CleanupFindingActions
+    var duplicateReview: UUID?
     @State private var expandedCards: Set<String> = []
     @State private var showsChecked = false
     @State private var showsScope = false
 
     var body: some View {
+        ScrollViewReader { proxy in
+            results
+                .onChange(of: duplicateReview, initial: true) { _, request in
+                    guard request != nil, let card = review.cards.first(where: { $0.kind == .duplicateApplications }) else { return }
+                    proxy.scrollTo(card.id, anchor: .top)
+                }
+        }
+    }
+
+    private var results: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 if !review.warnings.isEmpty {

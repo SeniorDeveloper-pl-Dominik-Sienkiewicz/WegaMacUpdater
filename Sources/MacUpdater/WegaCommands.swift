@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import MacUpdaterCore
 
 // MARK: - UX-10 — pozycje menu i skróty klawiaturowe
@@ -118,6 +119,13 @@ extension FocusedValues {
 /// screen being torn down and rebuilt on every tab switch.
 @MainActor
 final class WegaCommandCenter: ObservableObject {
+    let paletteRequests = PassthroughSubject<NSWindow, Never>()
+
+    func requestPalette() {
+        guard let window = NSApp.keyWindow, window.sheetParent == nil, window.attachedSheet == nil else { return }
+        paletteRequests.send(window)
+    }
+
     /// Bumped per screen by ⌘F and ⇧⌘F. Monotonic, so a repeat request while already on the
     /// screen still trips the view's `.onChange`.
     @Published private(set) var searchFocusRequests: [SidebarTab: Int] = [:]
@@ -226,6 +234,9 @@ struct WegaCommands: Commands {
         }
 
         CommandMenu(tr("Aktualizacje")) {
+            Button(tr("Paleta poleceń")) { commandCenter.requestPalette() }
+                .keyboardShortcut("k", modifiers: .command)
+            Divider()
             Button(tr("Sprawdź teraz")) { startCheck?.run() }
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(startCheck?.isEnabled != true)

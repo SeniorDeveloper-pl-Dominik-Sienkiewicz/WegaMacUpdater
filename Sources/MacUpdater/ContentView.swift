@@ -221,6 +221,7 @@ struct ContentView: View {
         .task { migrateLegacyTab() }
         .onPreferenceChange(WegaDetailPortraitKey.self) { portraitLocation = $0 }
         .environment(\.wegaPortraitLocation, portraitLocation)
+        .modifier(CommandPalettePresenter(selection: $selection))
         .modifier(GuidePresenter(attentionHeld: wegaAttentionHeld))
         // I1 — a second registration beside `MenuBarLabel`'s, so a notification click can
         // reopen a closed window even if the menu-bar label never appeared.

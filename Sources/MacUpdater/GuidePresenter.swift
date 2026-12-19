@@ -11,7 +11,11 @@ struct GuidePresenter: ViewModifier {
     @State private var presented = false
 
     private var blocked: Bool {
-        attentionHeld || scan.hasStartupRecoveryNotice || scan.banner?.variant == .danger ||
+        #if DEBUG
+        // The layout probe drives Updates and Logs on a fresh profile without a user to dismiss a sheet.
+        if ScanStore.layoutRegressionScenarioRequested { return true }
+        #endif
+        return attentionHeld || scan.hasStartupRecoveryNotice || scan.banner?.variant == .danger ||
             scan.updating || scan.undoBusy != nil || scan.manualBusy != nil ||
             scan.reservedReviewID != nil || !scan.heldForPasswordKeys.isEmpty
     }

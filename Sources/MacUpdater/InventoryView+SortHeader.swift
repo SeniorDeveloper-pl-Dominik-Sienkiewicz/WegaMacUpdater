@@ -60,9 +60,13 @@ extension InventoryView {
         let footprintScope: String
 
         var body: some View {
-            HStack(spacing: 16) {
-                column(Order.header[0]).frame(maxWidth: .infinity, alignment: .leading)
-                ForEach(Order.header.dropFirst(), id: \.self) { column($0) }
+            InventoryColumns {
+                column(.key(.name))
+            } status: {
+                column(.status)
+            } version: {
+                column(.key(.version))
+            } actions: {
                 Menu {
                     ForEach(Order.menu, id: \.self) { option in
                         Button { choose(option) } label: {
@@ -81,7 +85,8 @@ extension InventoryView {
                 }
                 .menuStyle(.button)
                 .controlSize(.small)
-                .fixedSize()
+                .lineLimit(1)
+                .help(order.label)
             }
             .padding(.horizontal, 22)
             .padding(.bottom, 6)

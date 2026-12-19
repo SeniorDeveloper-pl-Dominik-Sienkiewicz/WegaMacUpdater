@@ -92,7 +92,7 @@ extension InfoView {
             ScheduleSettingsCard()
             policiesCard
             BackgroundUpdateConsentSettingsCard()
-            ScanDirectoriesSettingsCard()
+            ScanDirectoriesSettingsCard().id(SettingsCard.scanDirectories)
             ResourceGateSettingsCard()
         }
     }
@@ -119,7 +119,7 @@ extension InfoView {
             CrashReportingSettingsCard()
             catalogCard
             githubTokenCard
-            diagnosticsCard
+            diagnosticsCard.id(SettingsCard.diagnostics)
             environmentCard
             licensesCard
         }

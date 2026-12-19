@@ -34,9 +34,15 @@ public struct LogEntry: Identifiable, Equatable, Sendable {
     /// Strukturalny kontekst awarii, gdy wpis go niesie. Opcjonalny, więc każde
     /// istniejące wywołanie `WegaLog.error(...)` kompiluje się bez zmian.
     public let detail: LogDetail?
+    /// In-memory navigation only. Never written to the log file or diagnostic archive.
+    public let operationID: UUID?
+    public let operationToken: String?
 
     public init(id: UUID = UUID(), date: Date, level: LogLevel,
-                category: LogCategory, message: String, detail: LogDetail? = nil) {
+                category: LogCategory, message: String, detail: LogDetail? = nil, operationID: UUID? = nil,
+                operationToken: String? = nil) {
+        self.operationToken = operationToken
+        self.operationID = operationID
         self.id = id
         self.date = date
         self.level = level

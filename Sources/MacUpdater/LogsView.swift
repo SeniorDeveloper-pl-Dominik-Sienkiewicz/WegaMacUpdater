@@ -26,6 +26,14 @@ struct LogsView: View {
     @ObservedObject var store = LogStore.shared
     var onWegaState: ((WegaState) -> Void)?
     var initialFilter: LogLevelFilter = .all
+    var context: HistoryDiagnostics?
+    var onReturn: (() -> Void)?
+    @Environment(\.openSettings) private var openSettings
+    @State private var narrowed = true
+
+    private var related: [LogEntry]? {
+        narrowed && filter == .errorsOnly ? context?.matching(store.entries) : nil
+    }
 
     @State private var filter: LogLevelFilter = .all
     @State private var search: String = ""
@@ -41,7 +49,7 @@ struct LogsView: View {
 
     private var visible: [LogEntry] {
         // Najnowsze na górze.
-        filterLogEntries(store.entries, level: filter, search: search).reversed()
+        filterLogEntries(related ?? store.entries, level: filter, search: search).reversed()
     }
 
     var body: some View {
@@ -49,6 +57,19 @@ struct LogsView: View {
             band
                 .padding([.top, .horizontal], 16)
                 .padding(.bottom, 12)
+            if let onReturn {
+                HStack {
+                    Button(action: onReturn) { Label(tr("Historia"), systemImage: "chevron.left") }
+                    if related != nil {
+                        Text(tr("Błędy tej operacji"))
+                        Button(tr("Pokaż wszystkie błędy")) { narrowed = false }
+                    } else {
+                        Text(tr("Filtr ogólny") + " · " + filter.label)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+            }
             toolbar
             DiagnosticsExportStatusRow(controller: diagnosticsExport)
                 .padding(.horizontal, 16)
@@ -142,6 +163,10 @@ struct LogsView: View {
 
     @ViewBuilder
     private var secondaryActions: some View {
+        Button {
+            SettingsRoute.shared.open(.diagnostics, with: openSettings)
+        } label: { Label(tr("Diagnostyka"), systemImage: "gearshape") }
+        .help(tr("Diagnostyka"))
         Button { revealInFinder() } label: { Label(tr("Pokaż w Finderze"), systemImage: "folder") }
             .buttonStyle(WegaSecondaryButtonStyle())
         Button { copyVisible() } label: { Label(tr("Kopiuj"), systemImage: "doc.on.doc") }

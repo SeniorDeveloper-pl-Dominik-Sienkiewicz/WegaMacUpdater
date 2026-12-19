@@ -100,6 +100,15 @@ enum WegaPalette {
         light: 0x826547, dark: 0xD4A574,
         lightIncreasedContrast: 0x5D4833, darkIncreasedContrast: 0xEAB680
     )
+    // Sidebar selection adds a second tint under the small count.
+    static let sidebarCount = WegaAdaptiveColor(
+        light: 0x603917, dark: 0xFFCA8C,
+        lightIncreasedContrast: 0x452405, darkIncreasedContrast: 0xFFE1B8
+    )
+    static let sidebarWarning = WegaAdaptiveColor(
+        light: 0x70221D, dark: 0xFFB5AF,
+        lightIncreasedContrast: 0x510F0B, darkIncreasedContrast: 0xFFDCD9
+    )
     static let caramel = WegaAdaptiveColor(
         light: 0x905F34, dark: 0xC88549,
         lightIncreasedContrast: 0x674425, darkIncreasedContrast: 0xFBAF6B
@@ -231,6 +240,8 @@ enum WegaPalette {
         ("wegaHoney", honey),
         ("wegaToffee", toffee),
         ("wegaCaramel", caramel),
+        ("wegaSidebarCount", sidebarCount),
+        ("wegaSidebarWarning", sidebarWarning),
         ("wegaLavender", lavender),
         ("wegaCoral", coral),
         ("wegaSuccess", success),
@@ -243,6 +254,8 @@ extension Color {
     // Accent
     static let wegaHoney    = WegaPalette.honey.color
     static let wegaToffee   = WegaPalette.toffee.color
+    static let wegaSidebarCount = WegaPalette.sidebarCount.color
+    static let wegaSidebarWarning = WegaPalette.sidebarWarning.color
     static let wegaCaramel  = WegaPalette.caramel.color
     static let wegaLavender = WegaPalette.lavender.color
     static let wegaCoral    = WegaPalette.coral.color

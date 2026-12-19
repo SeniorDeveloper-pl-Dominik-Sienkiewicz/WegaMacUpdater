@@ -7,6 +7,7 @@ import MacUpdaterCore
 // the pipeline's resource probe. `@main` cannot sit on both.
 struct WegaMacUpdaterApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @AppStorage(WegaAppearance.storageKey) private var appearance = WegaAppearance.system
     @StateObject private var model = AppViewModel()
     @State private var localization = LocalizationManager.shared
     @StateObject private var policies = UpdatePolicyStore.shared
@@ -50,6 +51,7 @@ struct WegaMacUpdaterApp: App {
                 // Re-key the whole tree on language change so every tr(...) re-evaluates.
                 .id(localization.language)
                 .tint(Color.wegaHoneyFill)
+                .wegaAppearance()
                 .onReceive(appDelegate.$startupRecoveryReport.compactMap { $0 }) { report in
                     scan.finishStartupRecovery(report)
                     scan.refreshUndoableUpdates()
@@ -81,6 +83,10 @@ struct WegaMacUpdaterApp: App {
                 .environmentObject(policies)
                 .id(localization.language)
                 .tint(Color.wegaHoney)
+                .wegaAppearance()
+                .onChange(of: appearance) { _, mode in
+                    NSApp.appearance = mode.nativeAppearance
+                }
         }
         // UX-03 — a Settings window whose content is fixed-size cannot be resized at all.
         // `.contentSize` lets the frame's ideal size open the window and its min/max let the
@@ -89,7 +95,9 @@ struct WegaMacUpdaterApp: App {
 
         MenuBarExtra {
             MenuBarPanel(agent: menuBar)
+                .id(localization.language)
                 .environment(localization)
+                .wegaAppearance()
         } label: {
             MenuBarLabel(status: MenuBarStatusPresentation(
                 count: menuBar.updateCount, isChecking: menuBar.isChecking, failed: menuBar.lastCheckFailed,
@@ -118,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         guard enforceSingleInstance() else { return }
+        NSApp.appearance = WegaAppearance.stored(in: .standard).nativeAppearance
         // LT-05: attach the MetricKit source first thing. A diagnostic recorded by a previous
         // run is delivered shortly after launch, so a late subscription can miss the very
         // crash it exists to capture. Attaching does not subscribe — the controller starts

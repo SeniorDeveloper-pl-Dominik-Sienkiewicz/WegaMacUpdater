@@ -82,6 +82,7 @@ extension InfoView {
         page(.general) {
             appCard
             languageCard
+            AppearanceSettingsCard()
             CompanionStyleSettingsCard()
             LaunchAtLoginSettingsCard().id(SettingsCard.launchAtLogin)
             NotificationsSettingsCard()

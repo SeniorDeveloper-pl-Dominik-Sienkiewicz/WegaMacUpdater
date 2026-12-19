@@ -40,6 +40,7 @@ struct GuidePresenter: ViewModifier {
                     resumeSchedule()
                 })
                 .environment(\.wegaPortraitSuppressed, false)
+                .wegaAppearance()
                 .interactiveDismissDisabled()
             }
             .onChange(of: session.shouldPresent(active: phase == .active, blocked: blocked), initial: true) { _, show in

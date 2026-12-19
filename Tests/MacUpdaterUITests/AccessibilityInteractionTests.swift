@@ -116,6 +116,7 @@ final class AccessibilityInteractionTests: XCTestCase {
             "row(.rules)",
             "row(.schedule)",
             "row(.logs",
+            "row(.sources)",
         ]
         let positions = try orderedRows.map { marker in
             try XCTUnwrap(

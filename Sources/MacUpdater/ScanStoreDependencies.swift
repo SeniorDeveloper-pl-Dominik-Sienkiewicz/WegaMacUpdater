@@ -35,7 +35,7 @@ struct ScanStoreDependencies {
     /// is still true before an icon is drawn from it.
     let bundleExists: (URL) -> Bool
     let manualScan: ManualScan
-    let reportWindowScan: (Int, Int, String) -> Void
+    let reportWindowScan: (MenuBarScanResult, String) -> Void
     var recordUpdateRun: (UpdateJournalEntry) -> Void
     let settleAppManagementPermission: ((Bool) -> Void)?
     let undoableUpdates: () -> [UndoableUpdate]
@@ -102,13 +102,7 @@ struct ScanStoreDependencies {
                 brewOutdatedCasks: outdatedCasks
             )
         },
-        reportWindowScan: { count, failedChecks, fingerprint in
-            MenuBarAgent.shared.reportWindowScan(
-                count: count,
-                failedChecks: failedChecks,
-                fingerprint: fingerprint
-            )
-        },
+        reportWindowScan: { MenuBarAgent.shared.reportWindowScan($0, fingerprint: $1) },
         recordUpdateRun: { UpdateRunJournal().record($0) },
         settleAppManagementPermission: nil,
         undoableUpdates: { UpdateOperationStore.shared.undoableUpdates() },

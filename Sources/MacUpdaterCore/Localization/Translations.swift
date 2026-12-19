@@ -14,6 +14,7 @@ public enum Translations {
         ("base", base),
         ("sidebar", sidebar),
         ("schedule", schedule),
+        ("sourceStatus", sourceStatus),
         ("consentList", consentList),
         ("ruleCenter", ruleCenter),
         ("updateHistory", updateHistory),

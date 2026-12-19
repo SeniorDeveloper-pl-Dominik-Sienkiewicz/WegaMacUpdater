@@ -16,6 +16,8 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
+- **Source Status (⇧⌘0).** Review saved reports and start a full scan from Diagnostics.
+- **Menu bar.** Follow checks and updates in progress, see when and where results were collected, and open the matching installation from a row or single-update notification.
 - **Automation.** Open Update Rules (⌘9) for visibility rules, affected updates and revocable background permissions. Schedule (⌘0) shares the menu bar and Settings interval and shows the estimated next check.
 
 - **Update history.** Review manual, background and external changes by local day. See recorded versions, separate manual and automatic restores, and open the matching backup when it is still available.

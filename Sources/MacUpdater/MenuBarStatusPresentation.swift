@@ -18,6 +18,8 @@ struct MenuBarStatusPresentation: Equatable {
     var windowScanning = false
 
     /// The count, then the incomplete-check note, then the security nuance — the band's order.
+    var showsResults: Bool { run == nil && !isChecking && !windowScanning }
+
     var statusText: String {
         if let run { return trf("Aktualizuję %@ z %@…", "\(run.completedUnits)", "\(run.totalUnits)") }
         if isChecking { return tr("Sprawdzam aktualizacje…") }
@@ -29,6 +31,7 @@ struct MenuBarStatusPresentation: Equatable {
             if securityCount > 0 { parts.append(trp("%@ z możliwą poprawką bezp.", securityCount)) }
             return parts.joined(separator: " · ")
         }
+        if incomplete { return tr("skan niepełny") }
         if lastCheck == nil { return tr("Jeszcze nie sprawdzano") }
         return tr("Wszystko aktualne")
     }

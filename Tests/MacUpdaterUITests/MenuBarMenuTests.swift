@@ -80,11 +80,11 @@ struct MenuBarMenuTests {
         let menu = try source("Sources/MacUpdater/MenuBarPanel.swift")
         #expect(menu.contains("ForEach(agent.outdatedEntries.prefix(Self.maxListedApps), id: \\.key)"))
         #expect(MenuBarPanel.maxListedApps == 5)
-        #expect(menu.contains("NotificationRouter.shared.route(to: .updates(.all))"))
-        #expect(menu.contains("agent.revealInWindow?(entry.key)"))
+        #expect(menu.contains("NotificationRouter.shared.route(to: .updates(.all),"))
+        #expect(menu.contains("target: NotificationRouting.Target(key: entry.key)"))
         #expect(menu.contains("MenuBarMenuCopy.checkTitle(isChecking: agent.checkInProgress, consentCount: consents.consents.count)"))
         #expect(!menu.contains("tr(\"Otwórz Wega\")") && !menu.contains("tr(\"Zakończ Wega\")"))
-        #expect(try source("Sources/MacUpdater/ScanStore.swift").contains("MenuBarAgent.shared.revealInWindow = { [weak self] key in self?.inspectedKey = key }"))
+        #expect(try source("Sources/MacUpdater/UpdateView.swift").contains("NotificationRouter.shared.revealIfReady(in: scan)"))
     }
 
     /// Fix round 1 — „Sprawdzono 23:55” and „Kolejna próba: jutro, …” were worked out once, when

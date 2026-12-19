@@ -175,6 +175,7 @@ extension View {
 
 /// Key equivalents remain stable when destinations move between sidebar groups.
 enum WegaMenuNavigation {
+    static let shiftedZero: SidebarSelection = .sources
     static let numberedDestinations: [SidebarSelection] = [
         .updates(.all),   // ⌘1
         .migration,       // ⌘2
@@ -269,6 +270,8 @@ struct WegaCommands: Commands {
                         .keyboardShortcut(Self.numberKey(digit), modifiers: .command)
                 }
             }
+            Button(WegaMenuNavigation.shiftedZero.label) { selection = WegaMenuNavigation.shiftedZero }
+                .keyboardShortcut("0", modifiers: [.command, .shift])
         }
 
         // Replaces the default item, which only says that help is not available.

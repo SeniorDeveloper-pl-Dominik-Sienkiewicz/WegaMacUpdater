@@ -15,7 +15,7 @@ struct MenuBarPanel: View {
     @State private var dismiss = MenuBarPanelDismiss()
 
     /// How many updates the panel names before „i jeszcze N w Wedze”; the full list is one click
-    /// away behind „Otwórz Wegę”.
+    /// away through the list button.
     static let maxListedApps = 5
 
     /// „i jeszcze 3 w Wedze” under the listed rows, or nothing when every update is listed.
@@ -27,15 +27,13 @@ struct MenuBarPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            if let run = agent.windowRun {
-                Button(run.stopLabel) { agent.stopWindowRun?() }
-                    .buttonStyle(WegaSecondaryButtonStyle())
-                    // The Polish „stopping” label is a few points wider than the panel.
-                    .minimumScaleFactor(0.85)
-                    .disabled(!run.canStop)
+            if presentation().showsResults {
+                updates
+                actions
+            } else {
+                progress
             }
-            updates
-            actions
+            shortcuts
             footer
         }
         .padding(12)
@@ -49,17 +47,18 @@ struct MenuBarPanel: View {
     /// next attempt — which needs Wega running.
     private var header: some View {
         HStack(alignment: .top, spacing: 10) {
-            WegaHead(size: 28)
+            Image(nsImage: WegaHeadGlyph.menuBarImage)
+                .resizable().scaledToFit().frame(width: 26, height: 26)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(statusText)
                     .font(.wega(.body, weight: .semibold))
-                if let last = agent.lastCheck {
-                    Text(CheckedAtCopy.checked(at: last, now: clock.now))
+                if presentation().showsResults, let last = agent.lastCheck {
+                    Text(lastResultLabel(last))
                         .font(.wega(.footnote))
                         .foregroundStyle(.secondary)
                 }
-                if let next = MenuBarMenuCopy.nextAttempt(
+                if agent.windowRun == nil, let next = MenuBarMenuCopy.nextAttempt(
                     lastCheck: agent.lastCheck, interval: agent.interval, isChecking: agent.checkInProgress, now: clock.now) {
                     Text(next)
                         .font(.wega(.footnote))
@@ -70,8 +69,31 @@ struct MenuBarPanel: View {
         }
     }
 
-    /// The names come from the last check under the same ignore and pin rules as the badge, so
-    /// the list can never disagree with the count above it. Each row opens its update in the window.
+    private func lastResultLabel(_ last: Date) -> String {
+        let checked = CheckedAtCopy.checked(at: last, now: clock.now)
+        switch agent.latestOrigin {
+        case .agent: return trf("Pasek menu · %@", checked)
+        case .window: return trf("Okno Wegi · %@", checked)
+        case nil: return trf("Zapisany wynik · %@", checked)
+        }
+    }
+
+    @ViewBuilder private var progress: some View {
+        if let run = agent.windowRun {
+            ProgressView(value: Double(run.completedUnits), total: Double(max(1, run.totalUnits)))
+                .accessibilityLabel(statusText)
+            VStack(alignment: .leading, spacing: 8) {
+                Button(run.stopLabel) { agent.stopWindowRun?() }
+                    .buttonStyle(WegaSecondaryButtonStyle())
+                    .disabled(!run.canStop)
+                openButton
+            }
+        } else {
+            ProgressView().progressViewStyle(.linear).accessibilityLabel(statusText)
+            openButton
+        }
+    }
+
     @ViewBuilder private var updates: some View {
         if !agent.outdatedEntries.isEmpty {
             WegaCard {
@@ -83,12 +105,17 @@ struct MenuBarPanel: View {
                 }
                 .padding(.horizontal, 6)
             }
-            if let overflow = Self.overflowLine(total: agent.outdatedEntries.count) {
-                Text(overflow)
+        }
+        if agent.updateCount > 0 || !agent.outdatedEntries.isEmpty {
+            Button {
+                navigate(.updates(.all))
+            } label: {
+                Label(Self.overflowLine(total: agent.outdatedEntries.count) ?? tr("Pokaż wszystkie aktualizacje"),
+                      systemImage: "list.bullet")
                     .font(.wega(.footnote))
-                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.borderless)
         }
     }
 
@@ -119,6 +146,34 @@ struct MenuBarPanel: View {
         .buttonStyle(WegaSecondaryButtonStyle())
     }
 
+    private var shortcuts: some View {
+        HStack {
+            shortcut(.history)
+            Spacer()
+            shortcut(.rollback)
+            Spacer()
+            shortcut(.schedule)
+            Spacer()
+            shortcut(.sources)
+        }
+    }
+
+    private func shortcut(_ destination: SidebarSelection) -> some View {
+        Button { navigate(destination) } label: {
+            Label(destination.label, systemImage: destination.systemImage)
+                .labelStyle(.iconOnly)
+                .frame(width: 44, height: 26)
+                .contentShape(Rectangle())
+        }
+        .help(destination.label)
+        .buttonStyle(.borderless)
+    }
+
+    private func navigate(_ destination: SidebarSelection) {
+        NotificationRouter.shared.route(to: destination)
+        dismiss()
+    }
+
     private var footer: some View {
         VStack(spacing: 8) {
             Divider()
@@ -144,9 +199,7 @@ struct MenuBarPanel: View {
     /// Opens the window on all updates with this row in the inspector. Activate first, as
     /// „Otwórz Wegę” does: while the app is hidden its window counts as closed.
     private func reveal(_ entry: MenuBarOutdatedEntry) {
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        NotificationRouter.shared.route(to: .updates(.all))
-        agent.revealInWindow?(entry.key)
+        NotificationRouter.shared.route(to: .updates(.all), target: NotificationRouting.Target(key: entry.key))
         dismiss()
     }
 
@@ -167,13 +220,15 @@ struct MenuBarPanel: View {
         NSApplication.shared.terminate(nil)
     }
 
-    private var statusText: String {
+    private var statusText: String { presentation().statusText }
+
+    private func presentation() -> MenuBarStatusPresentation {
         MenuBarStatusPresentation(
             count: agent.updateCount, isChecking: agent.isChecking, failed: agent.lastCheckFailed,
             incomplete: agent.lastCheckIncomplete, lastCheck: agent.lastCheck, run: agent.windowRun,
             securityCount: agent.outdatedEntries.filter(\.possibleSecurityFix).count,
             windowScanning: agent.windowScanRunning
-        ).statusText
+        )
     }
 
 }
@@ -195,6 +250,23 @@ struct MenuBarPanelRow: View {
     }
 
     var body: some View {
-        WegaFamilyRow(icon: icon, title: entry.name, detail: detail, value: versions)
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .foregroundStyle(entry.possibleSecurityFix ? Color.orange : Color.secondary)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.name).font(.wega(.body, weight: .semibold))
+                if let versions {
+                    Text(versions).font(.wega(.footnote, monospaced: true)).foregroundStyle(.secondary)
+                }
+                if !detail.isEmpty { Text(detail).font(.wega(.footnote)) }
+            }
+            .lineLimit(1)
+            .truncationMode(.middle)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 5)
+        .help(MenuBarMenuCopy.entryTitle(entry))
     }
 }

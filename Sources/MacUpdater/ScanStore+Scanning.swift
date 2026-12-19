@@ -327,7 +327,8 @@ extension ScanStore {
                                                mas: masOutdated, masEvidence: masScan.evidence),
             previous: installationChecks
         )
-        lastCheck = Date()
+        let scannedAt = dependencies.now()
+        lastCheck = scannedAt
         // `nil` after a lightweight rescan too: it stamps a new check time over no catalog read.
         setCatalogAgeMinutes(catalogAge)
         // REL-09 — the per-source picture is part of the result from here on: it decides
@@ -338,7 +339,7 @@ extension ScanStore {
         status    = .results
         progress  = .finished
 
-        finishScan(emitActivity: emitActivity, silentSources: silentSources, failedSources: failed,
+        finishScan(scannedAt: scannedAt, emitActivity: emitActivity, silentSources: silentSources, failedSources: failed,
                    manualFailureMessage: manualFailureMessage)
     }
 
@@ -411,7 +412,7 @@ extension ScanStore {
     /// Reports a finished scan: structured log (breakdown + per-item lines), the tab-icon
     /// status (green/red, unless suppressed for the upgrade flow), the result banner, and
     /// the badge/error counts. Split out of `runCheck` to keep that method's complexity down.
-    private func finishScan(emitActivity: Bool, silentSources: [String], failedSources sources: Int, manualFailureMessage: String?) {
+    private func finishScan(scannedAt: Date, emitActivity: Bool, silentSources: [String], failedSources sources: Int, manualFailureMessage: String?) {
         failedSources = sources
         let total = allItems.count + visibleManual.count
         let breakdown = ScanLog.breakdown(items: allItems, manual: visibleManual)
@@ -464,8 +465,11 @@ extension ScanStore {
         // number instead of leaving yesterday's. Only from here, never from `emitCounts()`,
         // which also runs on a bare view rebuild and must not claim a scan just happened.
         dependencies.reportWindowScan(
-            updateCount.badgeCount,
-            sources,
+            MenuBarScanResult(
+                brew: brewOutdated, mas: masOutdated, npm: npmOutdated, manualApps: manualOutdated,
+                failedChecks: sources, scannedAt: scannedAt, total: updateCount.badgeCount,
+                installationChecks: installationChecks, sources: sourceReports
+            ),
             UpdateFingerprint.of(items: allItems, manual: visibleManual)
         )
         emitCounts()

@@ -32,7 +32,7 @@ struct MasInstallationEvidenceForegroundTests {
         let dependencies = ScanStoreDependencies(
             operations: operations, upgrades: UpgradeCoordinator(operations: operations),
             caskAppPathResolver: CaskAppPathResolver(), bundleExists: { _ in true },
-            manualScan: { _, _ in ([], 0) }, reportWindowScan: { _, _, _ in },
+            manualScan: { _, _ in ([], 0) }, reportWindowScan: { _, _ in },
             recordUpdateRun: { _ in }, settleAppManagementPermission: { _ in }, undoableUpdates: { [] },
             detailedManualScan: { _, _ in ManualScanReport(apps: [], failedChecks: 0, installations: [check]) }
         )

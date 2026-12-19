@@ -343,10 +343,22 @@ read-only unless you allowed background updates for specific apps; then the butt
 **Check and update in background (N)**, with N the number of apps you allowed, because a
 check may then install those apps' updates. The agent installs an update on its own only for
 an app you opted in to background updates, and only when every safety condition holds.
+The panel shows the time and origin of the latest result. During a scan or an update,
+progress takes the place of the previous list. Reopen the panel to follow an ongoing run.
+Stopping a window update lets the current package finish first. The shortcuts below
+the controls open History, Undo Updates, Schedule and Source Status.
+
+**Diagnostics → Source Status** (⇧⌘0) reads existing reports. Counts precede visibility
+rules. A skipped catalog refresh, a missing tool and a failed check are shown separately
+from a successful check with no updates. An unavailable report stays unknown. The off
+setting applies to the automatic schedule. **Run full scan** checks all sources.
+
 The panel names the apps that have updates, one row each for the first five and then a line
-such as **and 3 more in Wega**, with the versions when they are known (**Slack 4.47 → 4.48**); a **⚠︎** in front of a name means its release notes may describe a
+such as **and 3 more in Wega**, with the versions when they are known (**Slack 4.47 → 4.48**); a **⚠︎** on a row means its release notes may describe a
 security fix. Clicking a row opens Wega on the Updates screen with that update's details
-showing. **Open Wega**, a row and **Check now** close the panel. Under the status, the panel dates the last check in words — **"Checked yesterday,
+showing. A notification for a single pending update opens the matching installation.
+When it is gone or a notification covers multiple updates, Wega shows the current list.
+**Open Wega**, a row and **Check now** close the panel. Under the status, the panel dates the last check in words — **"Checked yesterday,
 21:14"** — and, while automatic checks are on, says when the next one is due: **"Next attempt:
 today, 15:00, while Wega is running. Closing the window doesn't quit the app."** While a check you started in the main window
 runs, the panel says **Checking for updates in the Wega window…**, its check button waits, and
@@ -669,6 +681,7 @@ opens this guide.
 | **⌘8** | History. |
 | **⌘9** | Update Rules. |
 | **⌘0** | Schedule. |
+| **⇧⌘0** | Source Status. |
 
 ### When something fails
 

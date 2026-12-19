@@ -16,6 +16,7 @@ public enum SidebarSelection: Hashable, Sendable {
     case rules
     case schedule
     case logs
+    case sources
 }
 
 /// Every destination, in the order the sidebar lists them.
@@ -42,6 +43,7 @@ extension SidebarSelection: CaseIterable {
         .rules,
         .schedule,
         .logs,
+        .sources,
     ]
 }
 
@@ -61,6 +63,7 @@ extension SidebarSelection: RawRepresentable {
         case "cleanup":          self = .cleanup
         case "rules":            self = .rules
         case "schedule":         self = .schedule
+        case "sources":          self = .sources
         case "logs":             self = .logs
         default:                 return nil
         }
@@ -81,6 +84,7 @@ extension SidebarSelection: RawRepresentable {
         case .cleanup:            return "cleanup"
         case .rules:              return "rules"
         case .schedule:           return "schedule"
+        case .sources:            return "sources"
         case .logs:               return "logs"
         }
     }

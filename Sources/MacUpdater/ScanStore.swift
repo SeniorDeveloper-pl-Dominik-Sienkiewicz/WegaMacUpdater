@@ -230,7 +230,11 @@ final class ScanStore: ObservableObject {
     func attach(model: AppViewModel) {
         self.model = model
         MenuBarAgent.shared.stopWindowRun = { [weak self] in self?.cancelUpdate() }
-        MenuBarAgent.shared.revealInWindow = { [weak self] key in self?.inspectedKey = key }
+    }
+
+    func reveal(_ target: NotificationRouting.Target) {
+        let keys = allItems.map(\.key) + visibleManual.map { "m:" + $0.path.path }
+        inspectedKey = keys.first { NotificationRouting.Target(key: $0) == target }
     }
 
     // MARK: - REL-12: stopping a running update

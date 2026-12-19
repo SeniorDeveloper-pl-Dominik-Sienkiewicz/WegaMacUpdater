@@ -3,6 +3,8 @@ import AppKit
 import UserNotifications
 import MacUpdaterCore
 
+enum MenuScanOrigin { case window, agent }
+
 /// Drives the menu-bar presence: periodic read-only update checks, the badge count,
 /// and notifications. Pure scheduling lives in `MacUpdaterCore.UpdateSchedule`; the
 /// read-only scan in `MacUpdaterCore.MenuBarUpdateChecker`.
@@ -32,9 +34,9 @@ final class MenuBarAgent: ObservableObject {
     @Published private(set) var needsNotificationExplanation = false
     /// What macOS currently allows; `nil` until first read (and always, outside a bundled app).
     @Published private(set) var systemNotificationAuthorization: NotificationPrompt.SystemStatus?
-    /// M2(a) — the lists the last background check produced. The agent used to build these,
-    /// keep the count and throw the rest away, so the window opened empty and rescanned from
-    /// scratch. Now the window adopts them, which is the whole "instant value" of M2.
+    private(set) var latestOrigin: MenuScanOrigin?
+    var latestReports: ScanSourceReports { lastResult?.sources ?? ScanSourceReports() }
+    private var windowRevision = 0
     @Published private(set) var lastResult: MenuBarScanResult?
     /// UXP-30 — background rounds that installed at least one update. The inventory reads
     /// again after one, also when the window was closed while it ran.
@@ -49,10 +51,6 @@ final class MenuBarAgent: ObservableObject {
     /// Stops the window's run the way its own button does: the packages already installing
     /// finish, nothing new starts. Registered by the `ScanStore` that owns the run.
     var stopWindowRun: (@MainActor () -> Void)?
-
-    /// UXP-17 — shows one update in the window's inspector, by the key the window's rows use.
-    /// Registered by the `ScanStore` that owns the window's list.
-    var revealInWindow: (@MainActor (String) -> Void)?
 
     /// UX-11g — the apps/packages the dropdown names as having updates, derived from the
     /// last check and filtered by the same ignore/pin rules that produced the badge count,
@@ -83,6 +81,7 @@ final class MenuBarAgent: ObservableObject {
     private enum Keys {
         static let interval = "wega.menubar.interval"
         static let lastCheck = "wega.menubar.lastCheck"
+        static let incomplete = "wega.menubar.incomplete"
         static let lastCount = "wega.menubar.lastCount"
         static let lastNotifiedFingerprint = "wega.menubar.lastNotifiedFingerprint"
         static let notificationAnswer = "wega.notifications.inAppAnswer"
@@ -118,7 +117,9 @@ final class MenuBarAgent: ObservableObject {
         updateCount = defaults.integer(forKey: Keys.lastCount)
         let stored = defaults.double(forKey: Keys.lastCheck)
         lastCheck = stored > 0 ? Date(timeIntervalSinceReferenceDate: stored) : nil
+        lastCheckIncomplete = defaults.bool(forKey: Keys.incomplete)
         lastNotifiedFingerprint = defaults.string(forKey: Keys.lastNotifiedFingerprint) ?? ""
+        lastCheckFailed = lastCheckIncomplete && updateCount == 0
     }
 
     /// The user accepted the in-app explanation. Now — and only now — ask macOS.
@@ -217,7 +218,9 @@ final class MenuBarAgent: ObservableObject {
     }
 
     func setWindowScanRunning(_ running: Bool) {
-        if windowScanRunning != running { windowScanRunning = running }
+        guard windowScanRunning != running else { return }
+        if running { windowRevision += 1 }
+        windowScanRunning = running
     }
 
     /// Manual "check now" from the menu.
@@ -234,8 +237,9 @@ final class MenuBarAgent: ObservableObject {
         // REL-02 — exactly one current result for the whole round. The badge used to be
         // refreshed after the background upgrade while the notification still described the
         // list from *before* it, so the two disagreed about what was outstanding.
+        let revision = windowRevision
         var current = await scan(policies)
-        guard !Task.isCancelled else { return }
+        guard canPublish(current, revision: revision) else { return }
 
         // F3 — upgrade the safe, opted-in subset before announcing anything, so the badge and
         // the notification describe the world *after* the background work, not before it.
@@ -252,16 +256,10 @@ final class MenuBarAgent: ObservableObject {
             current = current.removingUpgradedCasks(upgraded, policies: policies)
         }
 
-        guard !Task.isCancelled else { return }
+        guard canPublish(current, revision: revision) else { return }
         let previous = lastResult
         current.installationChecks = InstallationCheck.retainingLastSuccess(current.installationChecks, previous: previous?.installationChecks ?? [])
-        lastResult = current
-        updateCount = current.total
-        lastCheckFailed = current.total == 0 && current.failedChecks > 0
-        lastCheckIncomplete = current.failedChecks > 0
-        lastCheck = Date()
-        persist()
-        updateDockBadge()
+        publish(current, origin: .agent)
 
         // Notify only when the set of updates actually changed — compared by identity, not
         // by size, so a swap between rounds is still news.
@@ -285,12 +283,26 @@ final class MenuBarAgent: ObservableObject {
     /// reports its result here instead of leaving the badge showing yesterday's number.
     /// Also resets the notification watermark, so the next background check does not
     /// re-announce updates the user has just seen (or just installed).
-    func reportWindowScan(count: Int, failedChecks: Int, fingerprint: String) {
-        updateCount = count
-        lastCheckFailed = count == 0 && failedChecks > 0
-        lastCheckIncomplete = failedChecks > 0
-        lastCheck = Date()
+    func reportWindowScan(_ result: MenuBarScanResult, fingerprint: String) {
+        guard lastCheck.map({ result.scannedAt > $0 }) ?? true else { return }
+        windowRevision += 1
+        publish(result, origin: .window)
         rememberNotified(fingerprint)
+    }
+
+    // An older poll can finish after a window scan even with a later completion timestamp.
+    private func canPublish(_ result: MenuBarScanResult, revision: Int) -> Bool {
+        !Task.isCancelled && revision == windowRevision && !windowScanRunning
+            && (lastCheck.map { result.scannedAt > $0 } ?? true)
+    }
+
+    private func publish(_ current: MenuBarScanResult, origin: MenuScanOrigin) {
+        latestOrigin = origin
+        lastResult = current
+        updateCount = current.total
+        lastCheckFailed = current.total == 0 && current.failedChecks > 0
+        lastCheckIncomplete = current.failedChecks > 0
+        lastCheck = current.scannedAt
         persist()
         updateDockBadge()
     }
@@ -299,6 +311,7 @@ final class MenuBarAgent: ObservableObject {
     func reportVendorCheck(
         item: ManualOutdatedApp, remaining: ManualOutdatedApp?, check: InstallationCheck?, count: Int, fingerprint: String
     ) {
+        windowRevision += 1
         if var result = lastResult {
             result.manualApps.removeAll { $0.path == item.path && $0.bundleIdentifier == item.bundleIdentifier }
             if let remaining { result.manualApps.append(remaining) }
@@ -324,12 +337,13 @@ final class MenuBarAgent: ObservableObject {
     }
 
     private func persist() {
+        defaults.set(lastCheckIncomplete, forKey: Keys.incomplete)
         defaults.set(updateCount, forKey: Keys.lastCount)
         defaults.set(lastCheck?.timeIntervalSinceReferenceDate ?? 0, forKey: Keys.lastCheck)
     }
 
     private func updateDockBadge() {
-        NSApp.dockTile.badgeLabel = updateCount > 0 ? "\(updateCount)" : nil
+        NSApp?.dockTile.badgeLabel = updateCount > 0 ? "\(updateCount)" : nil
     }
 
     // MARK: - Notifications
@@ -346,6 +360,7 @@ final class MenuBarAgent: ObservableObject {
         let body = names.isEmpty
             ? trp("%@ aktualizacji dostępnych", count)
             : NotificationCopy.newUpdatesBody(names: names)
+        let keys = outdatedEntries.map(\.key)
         // Task inherits this @MainActor context, so the non-Sendable center never
         // crosses an actor boundary.
         Task {
@@ -365,7 +380,7 @@ final class MenuBarAgent: ObservableObject {
                 content.body = body
                 content.badge = NSNumber(value: count)
                 // OBS-02 — clicking it opens the list it is counting.
-                content.userInfo = NotificationRouting.payload(for: NotificationRouting.pendingUpdatesDestination)
+                content.userInfo = NotificationRouting.payload(forPendingKeys: keys)
                 let request = UNNotificationRequest(identifier: "wega.updates", content: content, trigger: nil)
                 try? await center.add(request)
             }

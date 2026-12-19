@@ -68,6 +68,7 @@ struct SidebarList: View {
             } header: { header(tr("Automatyzacja")) }
             Section(isExpanded: $groups[expanded: .diagnostics]) {
                 row(.logs, badge: logsErrorBadge, isDanger: true)
+                row(.sources)
             } header: { header(tr("Diagnostyka")) }
         }
         .onChange(of: selection, initial: true) { _, destination in groups.reveal(destination) }

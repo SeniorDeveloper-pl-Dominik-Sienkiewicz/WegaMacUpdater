@@ -34,6 +34,7 @@ struct OBS02NotificationRoutingTests {
         .uninstall,
         .cleanup,
         .logs,
+        .sources,
     ])
     func aDestinationSurvivesTheTripThroughUserInfo(destination: SidebarSelection) {
         let payload = NotificationRouting.payload(for: destination)

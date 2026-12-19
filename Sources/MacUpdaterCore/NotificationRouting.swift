@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// OBS-02 — where a notification takes you when you click it.
@@ -20,6 +21,38 @@ public enum NotificationRouting {
     /// What a posted notification carries so it can be routed later.
     public static func payload(for destination: SidebarSelection) -> [String: String] {
         [destinationKey: destination.rawValue]
+    }
+
+    /// The key of a manual installation contains a local path. Notification Center only
+    /// needs a stable opaque reference that can be compared with the current result.
+    public struct Target: Equatable, Sendable {
+        fileprivate let digest: Data
+
+        public init(key: String) {
+            digest = Data(SHA256.hash(data: Data(key.utf8)))
+        }
+
+        fileprivate init?(encoded: String) {
+            guard encoded.utf8.count == 44, let bytes = Data(base64Encoded: encoded),
+                  bytes.count == SHA256.Digest.byteCount else { return nil }
+            digest = bytes
+        }
+    }
+
+    private static let targetKey = "wega.notification.update"
+
+    public static func payload(forPendingKeys keys: [String]) -> [String: String] {
+        var info = payload(for: pendingUpdatesDestination)
+        if keys.count == 1, let key = keys.first {
+            info[targetKey] = Target(key: key).digest.base64EncodedString()
+        }
+        return info
+    }
+
+    public static func target(from userInfo: [AnyHashable: Any]) -> Target? {
+        guard destination(from: userInfo) == pendingUpdatesDestination,
+              let value = userInfo[targetKey] as? String else { return nil }
+        return Target(encoded: value)
     }
 
     /// The destination a clicked notification asks for, or `nil` when it carries none.

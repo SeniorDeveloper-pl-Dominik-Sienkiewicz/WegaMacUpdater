@@ -104,6 +104,10 @@ struct UpdateView: View {
             : tr("Zaznacz przynajmniej jedną pozycję — Wega nie aktualizuje niczego, czego sam nie wskażesz.")
     }
 
+    private var canRevealUpdate: Bool {
+        onScreen && updateFilter == .all && scan.status == .results && !scan.isRefreshing && !scan.updating
+    }
+
     var body: some View {
         content
             .disabled(!onScreen)
@@ -172,6 +176,12 @@ struct UpdateView: View {
             // value that is already there: `restoreLastScan` weighs that one against the snapshot.
             .onReceive(MenuBarAgent.shared.$lastResult.dropFirst().compactMap { $0 }) { result in
                 scan.adoptBackgroundResultIfNewer(result)
+            }
+            .onChange(of: canRevealUpdate, initial: true) { _, ready in
+                if ready { NotificationRouter.shared.revealIfReady(in: scan) }
+            }
+            .onReceive(NotificationRouter.shared.revealRequested) {
+                if canRevealUpdate { NotificationRouter.shared.revealIfReady(in: scan) }
             }
             // UX-10 — expose the scan and the "Zaktualizuj…" action to the menu bar (⌘R, ⌘⏎).
             // `UpdateView` stays mounted for the whole session, so these are the window's

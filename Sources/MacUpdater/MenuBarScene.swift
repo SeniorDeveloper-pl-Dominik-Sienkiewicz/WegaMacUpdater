@@ -14,7 +14,7 @@ struct MenuBarLabel: View {
 
     var body: some View {
         Group {
-            if count > 0 {
+            if status.showsResults && count > 0 {
                 Label { Text("\(count)") } icon: { Image(nsImage: WegaHeadGlyph.menuBarImage) }
             } else {
                 Image(nsImage: WegaHeadGlyph.menuBarImage)

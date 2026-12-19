@@ -93,6 +93,7 @@ struct WegaMacUpdaterApp: App {
             MenuBarLabel(status: MenuBarStatusPresentation(
                 count: menuBar.updateCount, isChecking: menuBar.isChecking, failed: menuBar.lastCheckFailed,
                 incomplete: menuBar.lastCheckIncomplete, lastCheck: menuBar.lastCheck, run: menuBar.windowRun,
+                securityCount: menuBar.outdatedEntries.filter(\.possibleSecurityFix).count,
                 windowScanning: menuBar.windowScanRunning
             ))
         }

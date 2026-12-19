@@ -93,7 +93,7 @@ final class DockerDesktopRestartUITests: XCTestCase {
         var dependencies = ScanStoreDependencies(
             operations: operations, upgrades: UpgradeCoordinator(operations: operations),
             caskAppPathResolver: CaskAppPathResolver(), bundleExists: { _ in true },
-            manualScan: { _, _ in ([], 0) }, reportWindowScan: { _, _, _ in },
+            manualScan: { _, _ in ([], 0) }, reportWindowScan: { _, _ in },
             recordUpdateRun: { _ in }, settleAppManagementPermission: { _ in }, undoableUpdates: { [] }
         )
         dependencies.restartDocker = { url in

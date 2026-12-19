@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MacUpdaterCore
 import UserNotifications
 
@@ -42,6 +43,9 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, @unc
     @MainActor
     var findMainWindow: @MainActor () -> (any MainWindowPresenting)? = { MainWindowLookup.existing() }
 
+    @MainActor private var pendingTarget: NotificationRouting.Target?
+    @MainActor let revealRequested = PassthroughSubject<Void, Never>()
+
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -73,9 +77,10 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, @unc
         let destination = NotificationRouting.destination(
             from: response.notification.request.content.userInfo
         )
+        let target = NotificationRouting.target(from: response.notification.request.content.userInfo)
         let finish = UncheckedCompletion(completionHandler)
         Task { @MainActor in
-            route(to: destination)
+            route(to: destination, target: target)
             finish.run()
         }
     }
@@ -101,11 +106,22 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, @unc
     /// Notification Center — brings Wega forward and changes nothing. Moving the user somewhere
     /// they did not ask to go is worse than the default behaviour this replaces.
     @MainActor
-    func route(to destination: SidebarSelection?) {
+    func route(to destination: SidebarSelection?, target: NotificationRouting.Target? = nil) {
         activateApp()
         showMainWindow()
         guard let destination else { return }
         defaults.set(destination.rawValue, forKey: SidebarSelection.storageKey)
+        pendingTarget = destination == .updates(.all) ? target : nil
+        if pendingTarget != nil { revealRequested.send() }
+    }
+
+    /// A closed window has no subscriber. Keep the request until the unfiltered list is
+    /// mounted and its first result has arrived, then resolve against that result once.
+    @MainActor
+    func revealIfReady(in scan: ScanStore) {
+        guard let pendingTarget, scan.status == .results, !scan.isRefreshing, !scan.updating else { return }
+        self.pendingTarget = nil
+        scan.reveal(pendingTarget)
     }
 }
 

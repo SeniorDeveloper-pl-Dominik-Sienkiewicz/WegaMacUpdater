@@ -151,8 +151,8 @@ func makeScanStoreRuntimeHarness(
         ),
         bundleExists: bundleExists,
         manualScan: manualScan,
-        reportWindowScan: { count, failedChecks, fingerprint in
-            reports.record(count: count, failedChecks: failedChecks, fingerprint: fingerprint)
+        reportWindowScan: { result, fingerprint in
+            reports.record(count: result.total, failedChecks: result.failedChecks, fingerprint: fingerprint)
         },
         recordUpdateRun: { _ in },
         settleAppManagementPermission: { _ in },

@@ -404,6 +404,7 @@ struct WegaState: Equatable {
         case .cleanup:   return WegaState(pose: .idle,  line: tr("Posprzątam po aktualizacjach."))
         case .migration: return WegaState(pose: .idle,  line: tr("Pójdę zwęszyć /Applications."))
         case .inventory: return WegaState(pose: .idle,  line: tr("Obejdę wszystkie kąty."))
+        case .sources:   return WegaState(pose: .sniff, line: tr("Stan źródeł"))
         case .logs:      return WegaState(pose: .sniff, line: tr("Co się ostatnio działo?"))
         }
     }

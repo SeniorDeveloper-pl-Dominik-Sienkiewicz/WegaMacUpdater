@@ -17,6 +17,7 @@ extension SidebarSelection {
         case .cleanup:   return .cleanup
         case .rules:     return .rules
         case .schedule:  return .schedule
+        case .sources:   return .sources
         case .logs:      return .logs
         }
     }
@@ -33,6 +34,7 @@ extension SidebarSelection {
         case .cleanup:            return tr("Porządki")
         case .rules:              return tr("Reguły aktualizacji")
         case .schedule:           return tr("Harmonogram")
+        case .sources:            return tr("Stan źródeł")
         case .logs:               return tr("Logi")
         }
     }
@@ -55,6 +57,7 @@ extension SidebarSelection {
         case .cleanup:            return "sparkles"
         case .rules:              return "slider.horizontal.3"
         case .schedule:           return "calendar.badge.clock"
+        case .sources:            return "antenna.radiowaves.left.and.right"
         case .logs:               return "doc.text.magnifyingglass"
         }
     }
@@ -71,6 +74,7 @@ extension SidebarSelection {
         case .inventory: return .inventory
         case .rules:     return .rules
         case .schedule:  return .schedule
+        case .sources:   return .sources
         case .logs:      return .logs
         }
     }

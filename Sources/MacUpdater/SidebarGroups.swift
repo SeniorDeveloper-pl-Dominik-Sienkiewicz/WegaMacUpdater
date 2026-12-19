@@ -25,7 +25,7 @@ extension SidebarSelection {
         case .updates, .inventory, .history: .library
         case .rollback, .migration, .uninstall, .cleanup: .management
         case .rules, .schedule: .automation
-        case .logs: .diagnostics
+        case .logs, .sources: .diagnostics
         }
     }
 }

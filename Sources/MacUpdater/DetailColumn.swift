@@ -262,6 +262,8 @@ struct DetailColumn: View {
                     UpdateHistoryView(onNavigate: navigate(fromBanner:))
                 case .rollback:
                     RollbackView(onNavigate: navigate(fromBanner:))
+                case .sources:
+                    SourceStatusView(onNavigate: onNavigate)
                 case .logs:
                     LogsView(onWegaState: { wegaState = $0 }, initialFilter: logsInitialFilter)
                         .id(logsInitialFilter)

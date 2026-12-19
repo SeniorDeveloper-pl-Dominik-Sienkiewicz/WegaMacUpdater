@@ -62,6 +62,8 @@ final class SidebarSelectionTests: XCTestCase {
         XCTAssertEqual(SidebarSelection.updates(.security).filter, .security)
         XCTAssertEqual(SidebarSelection.updates(.all).filter, .all)
         XCTAssertNil(SidebarSelection.logs.filter)
+        XCTAssertEqual(SidebarSelection(rawValue: "sources"), .sources)
+        XCTAssertNil(SidebarSelection.sources.filter)
         XCTAssertNil(SidebarSelection.migration.filter)
         XCTAssertNil(SidebarSelection.inventory.filter)
         XCTAssertNil(SidebarSelection.rollback.filter)

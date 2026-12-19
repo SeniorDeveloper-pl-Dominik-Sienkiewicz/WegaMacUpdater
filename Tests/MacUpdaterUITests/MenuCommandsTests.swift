@@ -18,10 +18,12 @@ final class MenuCommandsTests: XCTestCase {
             "Regrouping destinations must preserve existing keyboard shortcuts"
         )
         XCTAssertEqual(
-            Set(destinations.map(\.tab)),
+            Set((destinations + [WegaMenuNavigation.shiftedZero]).map(\.tab)),
             Set(SidebarSelection.allCases.map(\.tab)),
             "Every sidebar section must be reachable by a number key"
         )
+        XCTAssertEqual(WegaMenuNavigation.shiftedZero, .sources)
+        XCTAssertNil(WegaMenuNavigation.digit(for: .sources))
         XCTAssertEqual(WegaMenuNavigation.digit(for: .rules), 9)
         XCTAssertEqual(WegaMenuNavigation.digit(for: .schedule), 0)
         XCTAssertEqual(destinations.first, .updates(.all), "⌘1 opens the unfiltered Updates list")

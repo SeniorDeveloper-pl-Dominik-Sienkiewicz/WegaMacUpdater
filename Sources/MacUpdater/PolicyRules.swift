@@ -7,6 +7,7 @@ import MacUpdaterCore
 struct PolicyRulesList: View {
     let entries: [UpdatePolicyEntry]
     let onRestore: (UpdatePolicyEntry) -> Void
+    var catalog: RuleCatalog?
 
     var body: some View {
         ForEach(entries) { entry in
@@ -16,9 +17,16 @@ struct PolicyRulesList: View {
                     .frame(width: 18)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(entry.displayName).font(.wega(.body, weight: .medium))
+                    Text(RuleSubject.source(entry.key)).font(.wega(.caption)).foregroundStyle(.secondary)
                     Text(Self.description(of: entry.policy))
                         .font(.wega(.subheadline))
-                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let catalog {
+                        let names = catalog.affected(by: entry)
+                        Text(names.isEmpty ? tr("Ta reguła nie ukrywa teraz żadnej aktualizacji.")
+                            : trf("Ukrywa: %@", names.joined(separator: ", ")))
+                            .font(.wega(.caption)).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
                 Button(tr("Przywróć")) { onRestore(entry) }
@@ -44,9 +52,9 @@ struct PolicyRulesList: View {
 
     private static func description(of policy: UpdatePolicy) -> String {
         switch policy {
-        case .ignored:              return tr("Ignorowane")
-        case .pinned(let version):  return trf("Przypięte do %@", version)
-        case .skipped(let version): return trf("Pominięta wersja %@", version)
+        case .ignored:              return tr("Wszystkie wydania do usunięcia reguły")
+        case .pinned(let version):  return trf("Ukrywa wersje nowsze niż %@ do usunięcia reguły", version)
+        case .skipped(let version): return trf("Pomija tylko %@. Inne wydania są widoczne.", version)
         }
     }
 }

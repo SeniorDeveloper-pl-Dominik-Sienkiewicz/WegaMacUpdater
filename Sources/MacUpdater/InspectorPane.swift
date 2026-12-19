@@ -272,7 +272,7 @@ struct InspectorPane: View {
                 }
             }
             if let onOpenRules {
-                Button(tr("Otwórz reguły aktualizacji w Ustawieniach"), action: onOpenRules)
+                Button(tr("Reguły aktualizacji"), action: onOpenRules)
                     .buttonStyle(.link)
             }
         }

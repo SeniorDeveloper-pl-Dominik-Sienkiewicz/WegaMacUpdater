@@ -6,6 +6,7 @@ struct InfoView: View {
     var onWegaState: ((WegaState) -> Void)?
 
     @Environment(LocalizationManager.self) private var localization
+    @EnvironmentObject private var scan: ScanStore
     @EnvironmentObject private var policies: UpdatePolicyStore
     @StateObject var operations = InfoOperationsController()
     @StateObject private var selfUpdateController = SelfUpdateController()
@@ -81,13 +82,14 @@ extension InfoView {
         page(.general) {
             appCard
             languageCard
-            LaunchAtLoginSettingsCard()
+            LaunchAtLoginSettingsCard().id(SettingsCard.launchAtLogin)
             NotificationsSettingsCard()
         }
     }
 
     private var checkingTab: some View {
         page(.checking) {
+            ScheduleSettingsCard()
             policiesCard
             BackgroundUpdateConsentSettingsCard()
             ScanDirectoriesSettingsCard()
@@ -179,6 +181,11 @@ extension InfoView {
                     }
                 }
 
+                if let notice = scan.ruleUndo {
+                    RuleUndoToast(notice: notice, onUndo: { scan.undoRuleChange(id: notice.id) },
+                                  onClose: { scan.dismissRuleUndo(id: notice.id) })
+                        .padding(12)
+                }
                 if policies.isEmpty {
                     Text(tr("Brak reguł. Na liście aktualizacji otwórz „Więcej działań” przy aplikacji."))
                         .font(.wega(.callout))
@@ -187,7 +194,9 @@ extension InfoView {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(14)
                 } else {
-                    PolicyRulesList(entries: policies.sortedEntries, onRestore: { policies.remove(key: $0.key) })
+                    PolicyRulesList(entries: policies.sortedEntries, onRestore: scan.restoreVisibleUpdates,
+                                    catalog: RuleCatalog(packages: scan.itemCandidates, manual: scan.manualCandidates))
+                        .disabled(scan.updating)
                 }
             }
         }

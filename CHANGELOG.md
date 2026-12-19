@@ -16,11 +16,15 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
+- **Automation.** Open Update Rules (⌘9) for visibility rules, affected updates and revocable background permissions. Schedule (⌘0) shares the menu bar and Settings interval and shows the estimated next check.
+
 - **Update history.** Review manual, background and external changes by local day. See recorded versions, separate manual and automatic restores, and open the matching backup when it is still available.
 
 - **Terminal-free Homebrew installation.** On Apple Silicon, the *"install Homebrew"* card now guides you through installing Apple's Command Line Tools (when missing) and downloads, verifies (Gatekeeper + Homebrew Developer ID Team ID), and opens Homebrew's official `.pkg` installer in macOS Installer, automatically detecting Homebrew and starting a scan when finished. The Terminal command remains available under **Wolisz Terminal?** / **Prefer Terminal?** and as the primary option on Intel.
 
 ### Changed
+
+- **Rule edits and consent.** Undo now covers pinning and restoring rules. A stale action cannot overwrite a later edit. Background updates recheck permissions after resource checks and before installation or retry.
 
 - **Undo updates.** Wega rechecks the latest backup, expiry and installation before restoring. A missing newest copy no longer exposes an older step for the same app.
 

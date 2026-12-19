@@ -46,6 +46,7 @@ struct DetailColumn: View {
     @State private var inspectorDialogOpen = false
     /// ⌘F's query on Updates (UXP-35). `UpdatesSearchField` empties it when Updates goes off screen.
     @State private var inspectingQueue = false
+    @State private var ruleContext: RuleSubject?
     @State private var inventorySearch: String?
     @State private var updatesSearch = ""
 
@@ -87,6 +88,10 @@ struct DetailColumn: View {
                 .onPreferenceChange(WegaAttentionKey.self) { inspectorDialogOpen = $0 }
                 .onDisappear { inspectorDialogOpen = false }
             }
+            .environment(\.selectedRule, $ruleContext)
+            .onChange(of: ruleContext) { _, subject in
+                if subject != nil && selection != .rules { onNavigate(.rules) }
+            }
             // UXP-09 — the sidebar names the run's "done/total"; stage changes inside one package
             // would re-render the root for nothing, so only a change of the pair gets through.
             .onReceive(scan.$upgradeProgress.removeDuplicates {
@@ -118,6 +123,7 @@ struct DetailColumn: View {
                 }
             }
             .onChange(of: selection) { previous, destination in
+                if previous == .rules { ruleContext = nil }
                 if destination != .inventory { inventorySearch = nil }
                 if destination != .uninstall { duplicateReviewBundleIdentifier = nil }
                 scan.endCleanupSpaceReviewIfLeaving(from: previous, to: destination)
@@ -248,6 +254,10 @@ struct DetailColumn: View {
                         duplicateReviewBundleIdentifier = nil
                         onNavigate(.uninstall)
                     }, initialSearch: inventorySearch)
+                case .rules:
+                    RuleCenterView(context: $ruleContext)
+                case .schedule:
+                    ScheduleView()
                 case .history:
                     UpdateHistoryView(onNavigate: navigate(fromBanner:))
                 case .rollback:

@@ -29,6 +29,7 @@ struct PackageRow: View {
     var onToggle: (@MainActor @Sendable () -> Void)? = nil
     var onSelect: (() -> Void)? = nil
     /// M5 — the ignore / pin actions, previously reachable only by right-click.
+    var onRules: (() -> Void)? = nil
     var onIgnore: (() -> Void)? = nil
     var onPin:    (() -> Void)? = nil
     /// UX-12 — skip just the version on offer; a later release surfaces again.
@@ -141,6 +142,7 @@ struct PackageRow: View {
         .accessibilityActions {
             if isEnabled {
                 if let onSelect { Button(tr("Pokaż szczegóły"), action: onSelect) }
+                if let onRules { Button(tr("Reguły aktualizacji"), action: onRules) }
                 if let onIgnore { Button(tr("Nie aktualizuj"), action: onIgnore) }
                 if let onSkip { Button(tr("Pomiń tę wersję"), action: onSkip) }
             }
@@ -162,6 +164,9 @@ struct PackageRow: View {
                 Label(tr(isSelected ? "Usuń z kolejki" : "Dodaj do kolejki"),
                       systemImage: isSelected ? "minus.circle" : "plus.circle")
             }
+        }
+        if let onRules {
+            Button(action: onRules) { Label(tr("Reguły aktualizacji"), systemImage: "slider.horizontal.3") }
         }
         if let onIgnore {
             Button(action: onIgnore) { Label(tr("Nie aktualizuj"), systemImage: "bell.slash") }

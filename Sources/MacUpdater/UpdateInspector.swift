@@ -22,7 +22,7 @@ struct UpdateInspector: View {
     let filter: UpdateFilter
     @Binding var queue: Bool
     @EnvironmentObject private var policies: UpdatePolicyStore
-    @Environment(\.openSettings) private var openSettings
+    @Environment(\.selectedRule) private var selectedRule
 
     var body: some View {
         switch scan.inspectorMode(queue: queue) {
@@ -33,7 +33,9 @@ struct UpdateInspector: View {
                 caskDownloads: scan.caskDownloads, caskProtection: scan.caskProtection,
                 caskProtectionResolved: scan.caskProtectionResolved,
                 queueableReplacements: scan.queueableCaskReplacements(for: .all),
-                rules: policies.policiesMap, onOpenRules: { SettingsRoute.shared.open(.policies, with: openSettings) }
+                rules: policies.policiesMap, onOpenRules: {
+                    if let update = scan.inspectedUpdate { selectedRule?.wrappedValue = RuleSubject(update) }
+                }
             )
         case .queue:
             ScrollView {

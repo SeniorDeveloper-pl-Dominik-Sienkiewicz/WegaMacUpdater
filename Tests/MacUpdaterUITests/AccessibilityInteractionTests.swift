@@ -113,6 +113,8 @@ final class AccessibilityInteractionTests: XCTestCase {
             "row(.migration)",
             "row(.uninstall)",
             "row(.cleanup)",
+            "row(.rules)",
+            "row(.schedule)",
             "row(.logs",
         ]
         let positions = try orderedRows.map { marker in

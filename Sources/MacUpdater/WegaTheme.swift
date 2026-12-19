@@ -396,6 +396,8 @@ struct WegaState: Equatable {
     static func forTab(_ tab: SidebarTab) -> WegaState {
         switch tab {
         case .update:    return WegaState(pose: .idle,  line: tr("Sprawdzimy, co się zestarzało?"))
+        case .rules:     return WegaState(pose: .idle, line: tr("Widoczność i zgody"))
+        case .schedule:  return WegaState(pose: .idle, line: tr("Częstotliwość kontroli"))
         case .history:   return WegaState(pose: .idle, line: tr("Ostatnie zmiany aplikacji"))
         case .rollback:  return WegaState(pose: .sniff, line: tr("Coś poszło nie tak? Przyniosę starą."))
         case .uninstall: return WegaState(pose: .alert, line: tr("Aport! Zaznacz, co mam zabrać."))

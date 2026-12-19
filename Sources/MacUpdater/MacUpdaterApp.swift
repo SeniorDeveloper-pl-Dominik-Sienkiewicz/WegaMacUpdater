@@ -74,6 +74,7 @@ struct WegaMacUpdaterApp: App {
 
         Settings {
             SettingsView()
+                .environmentObject(scan)
                 .environmentObject(model)
                 .environment(localization)
                 .environmentObject(policies)

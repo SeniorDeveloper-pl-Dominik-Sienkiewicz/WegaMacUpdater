@@ -27,6 +27,12 @@ struct UpdateResultsHeader: View {
                     }
                 }
                 .font(.wega(.caption))
+                if recoveryTitle == nil, presentation.incompleteNote != nil,
+                   let note = SourceCommunication.failureNote(sourceReports) {
+                    Text(note)
+                        .font(.wega(.callout))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 0)
             Button {

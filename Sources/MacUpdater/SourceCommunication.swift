@@ -8,6 +8,14 @@ import MacUpdaterCore
 /// are tool names shared by both languages and stay verbatim, but the manual checkers and
 /// the sentence around them are localized.
 enum SourceCommunication {
+    static func failureNote(_ reports: ScanSourceReports) -> String? {
+        let sources = [(readyName(.homebrew), reports.brew), (readyName(.appStore), reports.mas),
+                       (readyName(.npm), reports.npm), (readyName(.manual), reports.manual),
+                       (tr("Katalog Homebrew"), reports.brewMetadata)]
+        let failed = sources.compactMap { name, report in report?.didFail == true ? name : nil }
+        return failed.isEmpty ? nil : trf("Nie udało się sprawdzić: %@", failed.joined(separator: ", "))
+    }
+
     /// A source's friendly name for the readiness sentence.
     static func readyName(_ source: ScanSource) -> String {
         switch source {

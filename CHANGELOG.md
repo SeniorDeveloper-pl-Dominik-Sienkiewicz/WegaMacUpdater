@@ -16,6 +16,7 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
+- **Meet Wega.** A replayable five-step tutorial on new foreground installations keeps practice choices separate from real updates. Wega responds to scan, installation and rollback states, respects Reduce Motion and offers shorter professional messages.
 - **Library and tools.** Inspect an installed copy, return to its filtered list, review a Homebrew takeover and see which optional files an uninstall keeps. Cleanup distinguishes estimates from measured free space changes. History links failures to Logs with an explicit fallback filter.
 - **Source Status (⇧⌘0).** Review saved reports and start a full scan from Diagnostics.
 - **Menu bar.** Follow checks and updates in progress, see when and where results were collected, and open the matching installation from a row or single-update notification.

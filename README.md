@@ -6,7 +6,9 @@ Native macOS app that keeps every application on your Mac up to date — Homebre
 
 The five-step **Meet Wega** tutorial uses a practice queue and sample backups.
 Start a scan from the last step or return to the window. Replay the tutorial from
-Help. Settings → General offers Friendly and Professional message styles.
+Help. Settings → General offers Friendly and Professional message styles and
+System, Light and Dark appearances. Press **⌘K** to find a command in English
+or Polish. Updates and Inventory remember their table layouts separately.
 
 The collapsible sidebar groups destinations under **Library**, **Management**,
 **Automation** and **Diagnostics**. Source Status (⇧⌘0) shows which checks returned results and when.

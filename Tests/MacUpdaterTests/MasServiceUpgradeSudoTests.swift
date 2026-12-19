@@ -1,4 +1,5 @@
 import XCTest
+import Synchronization
 @testable import MacUpdaterCore
 
 /// Why: `mas upgrade` invokes `sudo softwareupdate …` internally for Safari
@@ -113,6 +114,92 @@ final class MasServiceUpgradeSudoTests: XCTestCase {
         }
     }
 
+    func testAuthorizationCallbackBracketsOnlySudoPrewarm() async throws {
+        let runner = QueuingProcessRunner(responses: [
+            Self.sudoRequired,
+            ProcessResult(exitCode: 0, stdout: "", stderr: ""),
+            ProcessResult(exitCode: 0, stdout: "", stderr: "")
+        ])
+        let service = MasService(locator: locator, runner: runner, passwordPromptsAllowed: { true })
+        let authorization = AuthorizationEvents()
+
+        _ = try await service.upgrade(appStoreIDs: ["123"], holdingPasswordPrompts: false) { active in
+            await authorization.record(active, requestCount: runner.requests.count)
+        }
+
+        let events = await authorization.events
+        XCTAssertEqual(events, [
+            .init(active: true, requestCount: 1),
+            .init(active: false, requestCount: 2)
+        ])
+        XCTAssertEqual(runner.requests.count, 3)
+    }
+
+    func testAuthorizationCallbackClearsAfterSudoThrows() async {
+        let runner = QueuingProcessRunner(responses: [Self.sudoRequired], throwAt: 2)
+        let service = MasService(locator: locator, runner: runner, passwordPromptsAllowed: { true })
+        let authorization = AuthorizationEvents()
+
+        do {
+            _ = try await service.upgrade(appStoreIDs: ["123"], holdingPasswordPrompts: false) { active in
+                await authorization.record(active, requestCount: runner.requests.count)
+            }
+            XCTFail("Expected authorization failure")
+        } catch QueuingProcessRunner.StubError.authorizationFailed {
+            let events = await authorization.events
+            XCTAssertEqual(events, [
+                .init(active: true, requestCount: 1),
+                .init(active: false, requestCount: 2)
+            ])
+            XCTAssertEqual(runner.requests.count, 2)
+        } catch {
+            XCTFail("Wrong error: \(error)")
+        }
+    }
+
+    func testAuthorizationRechecksPolicyAfterNotifyingTheWindow() async {
+        let runner = QueuingProcessRunner(responses: [Self.sudoRequired])
+        let allowed = Mutex(true)
+        let service = MasService(locator: locator, runner: runner, passwordPromptsAllowed: { allowed.withLock { $0 } })
+        let authorization = AuthorizationEvents()
+        do {
+            _ = try await service.upgrade(appStoreIDs: ["123"], holdingPasswordPrompts: false) { active in
+                if active { allowed.withLock { $0 = false } }
+                await authorization.record(active, requestCount: runner.requests.count)
+            }
+            XCTFail("Expected held password prompt")
+        } catch MasServiceError.passwordPromptHeld {
+            let events = await authorization.events
+            XCTAssertEqual(events, [.init(active: true, requestCount: 1), .init(active: false, requestCount: 1)])
+            XCTAssertEqual(runner.requests.count, 1)
+        } catch {
+            XCTFail("Wrong error: \(error)")
+        }
+    }
+
+    func testAuthorizationCallbackDoesNotReportHeldPrompt() async {
+        let runner = QueuingProcessRunner(responses: [Self.sudoRequired])
+        let service = MasService(locator: locator, runner: runner, passwordPromptsAllowed: { true })
+        let authorization = AuthorizationEvents()
+
+        do {
+            _ = try await service.upgrade(appStoreIDs: ["123"], holdingPasswordPrompts: true) { active in
+                await authorization.record(active, requestCount: runner.requests.count)
+            }
+            XCTFail("Expected held password prompt")
+        } catch MasServiceError.passwordPromptHeld {
+            let events = await authorization.events
+            XCTAssertTrue(events.isEmpty)
+            XCTAssertEqual(runner.requests.count, 1)
+        } catch {
+            XCTFail("Wrong error: \(error)")
+        }
+    }
+
+    private static let sudoRequired = ProcessResult(
+        exitCode: 1, stdout: "", stderr: "sudo: a password is required"
+    )
+
     func testUpgradePropagatesRetryFailure() async {
         // If the retry also fails (e.g. user dismissed askpass), surface the
         // failure — do not loop forever.
@@ -136,15 +223,22 @@ final class MasServiceUpgradeSudoTests: XCTestCase {
 }
 
 private final class QueuingProcessRunner: ProcessRunning, @unchecked Sendable {
+    enum StubError: Error { case authorizationFailed }
+
     private var responses: [ProcessResult]
     private(set) var requests: [ProcessRequest] = []
     private let lock = NSLock()
+    private let throwAt: Int?
 
-    init(responses: [ProcessResult]) { self.responses = responses }
+    init(responses: [ProcessResult], throwAt: Int? = nil) {
+        self.responses = responses
+        self.throwAt = throwAt
+    }
 
     func run(_ request: ProcessRequest) async throws -> ProcessResult {
-        lock.withLock {
+        try lock.withLock {
             requests.append(request)
+            if requests.count == throwAt { throw StubError.authorizationFailed }
             guard !responses.isEmpty else {
                 return ProcessResult(exitCode: 0, stdout: "", stderr: "")
             }
@@ -154,5 +248,19 @@ private final class QueuingProcessRunner: ProcessRunning, @unchecked Sendable {
 
     func events(for request: ProcessRequest) -> AsyncThrowingStream<ProcessOutputEvent, Error> {
         AsyncThrowingStream { $0.finish() }
+    }
+}
+
+
+private actor AuthorizationEvents {
+    struct Event: Equatable, Sendable {
+        let active: Bool
+        let requestCount: Int
+    }
+
+    private(set) var events: [Event] = []
+
+    func record(_ active: Bool, requestCount: Int) {
+        events.append(Event(active: active, requestCount: requestCount))
     }
 }

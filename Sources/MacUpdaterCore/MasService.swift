@@ -66,13 +66,37 @@ public final class MasService: @unchecked Sendable {
     /// `holdingPasswordPrompts`: the run already holds them (owner decision 2026-11-21), so `mas`
     /// never primes `sudo`, whatever a fresh read of the settings says.
     public func upgrade(appStoreIDs: [String], holdingPasswordPrompts: Bool = false) async throws -> ProcessResult {
+        try await upgrade(appStoreIDs: appStoreIDs, holdingPasswordPrompts: holdingPasswordPrompts, onAuthorization: { _ in })
+    }
+
+    /// The callback brackets the sudo authorization request, including a failed or cancelled request.
+    package func upgrade(
+        appStoreIDs: [String],
+        holdingPasswordPrompts: Bool,
+        onAuthorization: @escaping @Sendable (Bool) async -> Void
+    ) async throws -> ProcessResult {
         guard !appStoreIDs.isEmpty else {
             return ProcessResult(exitCode: 0, stdout: "", stderr: "")
         }
-        return try await runUpgrade(arguments: ["upgrade"] + appStoreIDs, holdingPasswordPrompts: holdingPasswordPrompts)
+        return try await runUpgrade(
+            arguments: ["upgrade"] + appStoreIDs,
+            holdingPasswordPrompts: holdingPasswordPrompts,
+            onAuthorization: onAuthorization
+        )
     }
 
-    private func runUpgrade(arguments: [String], holdingPasswordPrompts: Bool = false) async throws -> ProcessResult {
+    /// The window callback can suspend. Re-read the policy immediately before invoking sudo.
+    private func authorizeAfterNotification(arguments: [String], holdingPasswordPrompts: Bool) async throws {
+        guard !holdingPasswordPrompts, passwordPromptsAllowed() else {
+            throw MasServiceError.passwordPromptHeld(arguments: arguments)
+        }
+        try await prewarmSudoTimestamp()
+    }
+
+    private func runUpgrade(
+        arguments: [String], holdingPasswordPrompts: Bool = false,
+        onAuthorization: @Sendable (Bool) async -> Void = { _ in }
+    ) async throws -> ProcessResult {
         let first = try await runMas(arguments, timeouts: .download)
         if first.exitCode == 0 {
             return first
@@ -91,7 +115,14 @@ public final class MasService: @unchecked Sendable {
         guard !holdingPasswordPrompts, passwordPromptsAllowed() else {
             throw MasServiceError.passwordPromptHeld(arguments: arguments)
         }
-        try await prewarmSudoTimestamp()
+        await onAuthorization(true)
+        do {
+            try await authorizeAfterNotification(arguments: arguments, holdingPasswordPrompts: holdingPasswordPrompts)
+        } catch {
+            await onAuthorization(false)
+            throw error
+        }
+        await onAuthorization(false)
         let retry = try await runMas(arguments, timeouts: .download)
         try ensureSuccess(retry, arguments: arguments)
         return retry

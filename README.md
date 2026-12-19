@@ -5,8 +5,8 @@
 Native macOS app that keeps every application on your Mac up to date — Homebrew casks, Mac App Store, JetBrains IDEs, GitHub Releases, and Sparkle apps — from a single window. Daily use never needs a terminal; on Apple Silicon, Homebrew itself can be installed from inside Wega via its signed `.pkg` installer (Terminal remains a fallback on Intel or on demand), leaving Touch ID for `sudo` without the optional Wega helper as the one setup step that uses Terminal.
 
 The collapsible sidebar groups destinations under **Library**, **Management**,
-**Automation** and **Diagnostics**. Update Rules opens the existing settings for paused
-updates. On smaller windows, opening the inspector temporarily makes room by hiding
+**Automation** and **Diagnostics**. Source Status (⇧⌘0) shows which checks returned results and when.
+The menu panel tracks live work and opens a pending update directly. On smaller windows, opening the inspector temporarily makes room by hiding
 the sidebar. The [keyboard shortcuts](USER_GUIDE.md#keyboard-shortcuts) keep their
 original numbers.
 

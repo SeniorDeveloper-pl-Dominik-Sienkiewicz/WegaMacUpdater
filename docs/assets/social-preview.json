@@ -9,6 +9,6 @@
     {"icon": "homebrew", "label": "Homebrew", "color": "#FBB040"}
   ],
   "preview": {"type": "image", "path": "docs/assets/updates-screen.png", "position": "left top"},
-  "previewLabel": "Updates in dark mode · Polish · sample data",
+  "previewLabel": "Updates and inspector · Polish · sample data",
   "authorCaption": "Designed and maintained by"
 }

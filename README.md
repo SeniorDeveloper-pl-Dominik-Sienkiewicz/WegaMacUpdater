@@ -5,15 +5,17 @@
 Native macOS app that keeps every application on your Mac up to date — Homebrew casks, Mac App Store, JetBrains IDEs, GitHub Releases, and Sparkle apps — from a single window. Daily use never needs a terminal; on Apple Silicon, Homebrew itself can be installed from inside Wega via its signed `.pkg` installer (Terminal remains a fallback on Intel or on demand), leaving Touch ID for `sudo` without the optional Wega helper as the one setup step that uses Terminal.
 
 The five-step **Meet Wega** tutorial uses a practice queue and sample backups.
-Start a scan from the last step or return to the window. Replay the tutorial from
-Help. Settings → General offers Friendly and Professional message styles and
-System, Light and Dark appearances. Press **⌘K** to find a command in English
-or Polish. Updates and Inventory remember their table layouts separately.
+Start a scan from the last step or return to the window. Replay it from
+**Help → Open tutorial**. **Help → Wega User Guide** opens the guide. Settings → General
+offers Friendly and Professional message styles and System, Light and Dark appearances. Press **⌘K** to find a command in English
+or Polish, including navigation, a scan and duplicate application review. Updates
+and Inventory remember their table density, visible columns, widths and sorting separately.
 
 The collapsible sidebar groups destinations under **Library**, **Management**,
 **Automation** and **Diagnostics**. Source Status (⇧⌘0) shows which checks returned results and when.
-The menu panel tracks live work and opens a pending update directly. On smaller windows, opening the inspector temporarily makes room by hiding
-the sidebar. The [keyboard shortcuts](USER_GUIDE.md#keyboard-shortcuts) keep their
+The menu-bar panel identifies the latest result, follows live work and opens a pending
+update directly. On smaller windows, opening the inspector temporarily makes room by
+hiding the sidebar. The [keyboard shortcuts](USER_GUIDE.md#keyboard-shortcuts) keep their
 original numbers.
 
 Updates shows the last scan and its sources above a sortable list. Collapse groups or choose
@@ -23,13 +25,15 @@ scans and updates. During a run the queue shows active installations, waiting it
 checks. The summary separates signature changes from successful installs and lets you
 review a new plan for selected failures or skipped items. **History** groups the last 40 runs by local day and
 distinguishes manual, background and external changes. An eligible app links to its own
-backup. **Undo updates** (⌘4) still lists all available steps back.
+backup. **Undo updates** (⌘4) lists the available restores for each app.
 
 **Automation** groups Update Rules (⌘9) and Schedule (⌘0). Inspect which updates a rule
 hides, undo the latest edit and review background install permissions separately.
 The window, Settings and menu bar share one check interval.
 
-Every tool screen (Update Rules, Schedule, History, To Homebrew, Inventory, Undo updates, Uninstall, Cleanup and Logs) opens with the same slim band, and the menu-bar item opens a small Wega panel with the pending updates and the check button.
+Tool screens use a compact header with the primary action and relevant filters. Inventory
+has an inspector for installed copies, while Cleanup and Uninstall review the selected
+paths before changing files.
 Wega's portrait — broad ears with rounded tips, dark brows and muzzle, a white chin — is the app icon and the animated mascot.
 
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange?style=for-the-badge&logo=swift&logoColor=white)
@@ -41,7 +45,7 @@ Wega's portrait — broad ears with rounded tips, dark brows and muzzle, a white
 
 ![The Updates screen in dark mode after a scan: scan status above the version columns and the selected updates in a fixed queue below](docs/assets/updates-window.png)
 
-*The Updates view in Polish, shown in dark mode with sample data.*
+*Updates and the open inspector in Polish, shown in dark mode with demonstration data.*
 
 ## The Vision: one window, zero terminals
 

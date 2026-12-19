@@ -9,34 +9,36 @@ struct UpdateTableGeometry: Layout {
 
     static let compactThreshold: CGFloat = 460
 
+    var columns = UpdateColumnLayout()
+
     static func widths(for width: CGFloat) -> [CGFloat] {
-        let compact = width < compactThreshold
-        let remaining = max(0, width - WegaLayout.queueCircleSize - 32 - 28 - (compact ? 5 : 6) * spacing)
-        if compact {
-            return [WegaLayout.queueCircleSize, remaining * 0.52, remaining * 0.24,
-                    remaining * 0.24, 0, 32, 28]
-        }
-        return [WegaLayout.queueCircleSize, remaining * 0.39, remaining * 0.20,
-                remaining * 0.20, remaining * 0.21, 32, 28]
+        UpdateColumnLayout().widths(for: width)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 600
-        let widths = Self.widths(for: width)
+        let widths = columns.widths(for: width)
         let heights = measuredHeights(subviews, widths: widths)
-        let compact = width < Self.compactThreshold
+        let compact = columns.showSource && width < Self.compactThreshold
         let mainHeight = heights.enumerated().filter { !compact || $0.offset != 4 }.map(\.element).max() ?? 0
         return CGSize(width: width, height: mainHeight + (compact ? heights[4] + Self.spacing : 0))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let widths = Self.widths(for: bounds.width)
-        let compact = bounds.width < Self.compactThreshold
+        let widths = columns.widths(for: bounds.width)
+        let compact = columns.showSource && bounds.width < Self.compactThreshold
         let heights = measuredHeights(subviews, widths: widths)
         let mainHeight = bounds.height - (compact ? heights[4] + Self.spacing : 0)
         var x = bounds.minX
         for index in subviews.indices {
-            if compact, index == 4 {
+            if index == 2 && !columns.showInstalled {
+                if spansVersions {
+                    subviews[index].place(at: CGPoint(x: x, y: bounds.minY + mainHeight / 2), anchor: .leading,
+                                          proposal: .init(width: widths[3], height: nil))
+                }
+            } else if index == 4 && !columns.showSource {
+                continue
+            } else if compact, index == 4 {
                 let nameX = bounds.minX + widths[0] + Self.spacing
                 subviews[index].place(at: CGPoint(x: nameX, y: bounds.minY + mainHeight + Self.spacing),
                                       anchor: .topLeading, proposal: .init(width: widths[1], height: nil))
@@ -50,6 +52,12 @@ struct UpdateTableGeometry: Layout {
 
     private func measuredHeights(_ subviews: Subviews, widths: [CGFloat]) -> [CGFloat] {
         subviews.indices.map { index in
+            if index == 4 && !columns.showSource { return 0 }
+            if index == 2 && !columns.showInstalled && !spansVersions { return 0 }
+            if index == 2 && spansVersions {
+                let width = widths[3] + (columns.showInstalled ? widths[2] + Self.spacing : 0)
+                return subviews[index].sizeThatFits(.init(width: width, height: nil)).height
+            }
             let width = index == 4 && widths[4] == 0 ? widths[1] : widths[index]
             return subviews[index].sizeThatFits(.init(width: width, height: nil)).height
         }
@@ -60,6 +68,7 @@ struct UpdateTableGeometry: Layout {
 struct UpdateTableColumns<Queue: View, Identity: View, Installed: View, Available: View,
                           Source: View, Rollback: View, Menu: View>: View {
     var spansVersions = false
+    @Environment(\.updateColumns) private var columns
     @ViewBuilder let queue: () -> Queue
     @ViewBuilder let identity: () -> Identity
     @ViewBuilder let installed: () -> Installed
@@ -69,12 +78,12 @@ struct UpdateTableColumns<Queue: View, Identity: View, Installed: View, Availabl
     @ViewBuilder let menu: () -> Menu
 
     var body: some View {
-        UpdateTableGeometry(spansVersions: spansVersions) {
+        UpdateTableGeometry(spansVersions: spansVersions, columns: columns) {
             VStack { queue() }
             VStack(alignment: .leading) { identity() }
-            VStack(alignment: .leading) { installed() }
+            VStack(alignment: .leading) { if columns.showInstalled || spansVersions { installed() } }
             VStack(alignment: .leading) { available() }
-            VStack(alignment: .leading) { source() }
+            VStack(alignment: .leading) { if columns.showSource { source() } }
             VStack { rollback() }.frame(maxWidth: .infinity)
             VStack { menu() }.frame(maxWidth: .infinity)
         }

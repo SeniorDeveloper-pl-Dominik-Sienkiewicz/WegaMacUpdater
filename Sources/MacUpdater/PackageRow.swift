@@ -4,6 +4,7 @@ import MacUpdaterCore
 // MARK: - PackageRow
 
 struct PackageRow: View {
+    @Environment(\.updateColumns) private var columns
     let name: String
     var token: String?          = nil
     var iconPath: URL?          = nil
@@ -107,7 +108,7 @@ struct PackageRow: View {
             }
         }
         .padding(.horizontal, WegaLayout.cardPadding)
-        .padding(.vertical, WegaLayout.updateRowPadding)
+        .padding(.vertical, columns.padding)
         .queueRowSelection(isInspected)
         .contentShape(Rectangle())
         .onTapGesture { onSelect?() }

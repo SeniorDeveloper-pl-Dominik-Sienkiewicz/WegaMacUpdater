@@ -76,6 +76,7 @@ struct UpdateView: View {
         nonmutating set { scan.showsRunSummary = newValue }
     }
     /// UX-18 — how the list is grouped; by urgency unless the user picks by source.
+    @AppStorage(UpdateTableState.storageKey) private var savedTable = Data()
     @State var table = UpdateTableState()
     @State var searchJump: UpdateSearchJump?
     @AppStorage(UpdateGrouping.storageKey) var grouping: UpdateGrouping = .default
@@ -113,6 +114,9 @@ struct UpdateView: View {
     var body: some View {
         content
             .disabled(!onScreen)
+            .environment(\.updateColumns, table.layout)
+            .onAppear { table = UpdateTableState.restore(savedTable) }
+            .onChange(of: table) { _, value in savedTable = value.encoded }
             .sheet(item: $pinTarget) { req in
                 PinVersionSheet(request: req) { version in
                     scan.applyPin(req, version: version)
@@ -598,7 +602,10 @@ struct UpdateView: View {
                 ScrollView {
                     LazyVStack(spacing: WegaLayout.sectionSpacing) {
                         if scopeHasUpdates {
-                            UpdateTableHeader(column: table.column, ascending: table.ascending) { table.sort(by: $0) }
+                            UpdateTableHeader(column: table.column, ascending: table.ascending, layout: $table.layout, onReset: {
+                                table = UpdateTableState()
+                                grouping = .default
+                            }, onSort: { table.sort(by: $0) })
                         }
                         switch grouping {
                         case .urgency: urgencyGroupedSections

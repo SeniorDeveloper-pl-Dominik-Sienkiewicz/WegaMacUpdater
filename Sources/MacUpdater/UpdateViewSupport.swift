@@ -402,6 +402,7 @@ struct PinVersionSheet: View {
 }
 
 struct ManualUpdateSection: View {
+    @Environment(\.updateColumns) private var columns
     let items:     [ManualOutdatedApp]
     let busyToken: String?
     let onInstall: (String) -> Void
@@ -539,7 +540,7 @@ struct ManualUpdateSection: View {
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .padding(.horizontal, WegaLayout.cardPadding)
-                    .padding(.vertical, WegaLayout.updateRowPadding)
+                    .padding(.vertical, columns.padding)
                     .queueRowSelection(isInspected)
                     .id(key)
                     .opacity(run?.isDimmed(key) == true ? 0.55 : 1)

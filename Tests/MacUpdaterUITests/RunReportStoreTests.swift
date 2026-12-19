@@ -589,7 +589,7 @@ struct RunReportStoreTests {
                 "a run the lock refuses leaves the summary open")
 
         let scanning = executableSource(try source("Sources/MacUpdater/ScanStore+Scanning.swift"))
-        let guarded = try #require(scanning.range(of: "guard scanTask == nil else { return }"))
+        let guarded = try #require(scanning.range(of: "guard !startupRecoveryPending, scanTask == nil else { return }"))
         let closesForScan = try #require(scanning.range(of: "closeRunReport()"))
         #expect(guarded.upperBound < closesForScan.lowerBound, "a refused scan leaves the summary open")
     }
@@ -613,7 +613,7 @@ struct RunReportStoreTests {
         #expect(clears == 1, "only one call clears the report")
 
         let store = executableSource(try source("Sources/MacUpdater/ScanStore.swift"))
-        #expect(store.contains("func setRunReport(_ report: UpdateRunReport?) {\n        runReport = report\n    }"))
+        #expect(store.contains("func setRunReport(_ report: UpdateRunReport?) {\n        if runReport?.finishedAt != report?.finishedAt { showsRunSummary = false }\n        runReport = report\n    }"))
         let doors = executableSource(try source("Sources/MacUpdater/ScanStore+RunReport.swift"))
         let close = try #require(doors.range(of: "func closeRunReport() {"))
         let next = try #require(doors.range(of: "func ", range: close.upperBound..<doors.endIndex))

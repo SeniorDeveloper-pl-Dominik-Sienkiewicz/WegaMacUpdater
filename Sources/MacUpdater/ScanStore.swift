@@ -42,6 +42,9 @@ final class ScanStore: ObservableObject {
     @Published var installationChecks: [InstallationCheck] = []
     @Published var lastCheck:         Date?
     @Published private(set) var banners = BannerQueue<BannerData>()
+    @Published private(set) var startupRecoveryPending: Bool
+    private var startupRecoveryBanner: BannerData?
+    private var launchRefreshRequestedDuringRecovery = false
     @Published var cleanupSpaceReview: CleanupSpaceReview?
     @Published var restartCandidates: [RestartInfo]       = []
     var restartDiagnosticOperationIDs: [String: UUID] = [:]
@@ -90,7 +93,7 @@ final class ScanStore: ObservableObject {
     /// Whether a new check may start now: none running, none refreshing underneath a result,
     /// and no update or undo in flight. An undo ends in a check of its own, which would hide a
     /// scan started while it restores the app — and that scan would close the summary.
-    var canStartCheck: Bool { status != .checking && !isRefreshing && !updating && undoBusy == nil }
+    var canStartCheck: Bool { !startupRecoveryPending && status != .checking && !isRefreshing && !updating && undoBusy == nil }
     /// Whether ⌘. and the toolbar's „Anuluj” may cancel a scan now: one holds the window or
     /// refreshes under the list, and neither an update nor an undo runs. The run's and the
     /// undo's checks run outside `scanTask`, so `cancelScan()` could not stop them; the run's
@@ -116,6 +119,8 @@ final class ScanStore: ObservableObject {
     /// C2 stage 3 — what the running update knows about each planned row and each batch.
     /// Written only at a row's or a batch's boundary, never per output chunk, and only when
     /// it changes.
+    @Published var showsRunSummary = false
+    @Published private(set) var waitingForAuthorization = false
     @Published private(set) var runBoard = UpdateRunBoard.idle
     /// C2 stage 4 — the last window run's result, open as the after-update summary until
     /// `closeRunReport()`. Written only through `setRunReport(_:)`.
@@ -202,8 +207,10 @@ final class ScanStore: ObservableObject {
         resultStore: ScanResultStore = ScanResultStore(),
         runningApplicationInspector: any RunningApplicationInspecting = WorkspaceRunningApplicationInspector(),
         dependencies: ScanStoreDependencies = .live,
-        announcer: any AccessibilityAnnouncing = LiveAccessibilityAnnouncer()
+        announcer: any AccessibilityAnnouncing = LiveAccessibilityAnnouncer(),
+        startupRecoveryPending: Bool = false
     ) {
+        self.startupRecoveryPending = startupRecoveryPending
         self.announcer = announcer
         self.resultStore = resultStore
         self.runningApplicationInspector = runningApplicationInspector
@@ -382,6 +389,10 @@ final class ScanStore: ObservableObject {
         guard !Self.layoutRegressionScenarioRequested else { return }
 #endif
         guard !startedLaunchRefresh, !updating, status != .checking else { return }
+        if startupRecoveryPending {
+            launchRefreshRequestedDuringRecovery = true
+            return
+        }
         startedLaunchRefresh = true
         startCheck(refreshesCatalog: BrewCatalogFreshness.refreshesAtLaunch(
             lastRefreshedAt: dependencies.catalogStamp.load(), now: dependencies.now()
@@ -439,7 +450,7 @@ final class ScanStore: ObservableObject {
     /// C2 stage 3 — opens the run's board: every planned cask and npm row, and each batch the
     /// plan has, starts out waiting.
     func beginRunBoard(planned: [OutdatedItem]) {
-        var board = UpdateRunBoard(startedAt: dependencies.now(), planned: Set(planned.map(\.key)))
+        var board = UpdateRunBoard(startedAt: dependencies.now(), planned: Set(planned.map(\.key)), items: planned)
         for item in planned where item.kind == .cask || item.kind == .npm {
             board.rows[item.key] = .waiting
         }
@@ -474,6 +485,15 @@ final class ScanStore: ObservableObject {
         runBoard = board
     }
 
+    func setRunRollback(key: String, active: Bool) {
+        guard runBoard.planned.contains(key), runBoard.rollingBack.contains(key) != active else { return }
+        if active { runBoard.rollingBack.insert(key) } else { runBoard.rollingBack.remove(key) }
+    }
+
+    func setAuthorizationWaiting(_ waiting: Bool) {
+        waitingForAuthorization = waiting
+    }
+
     func endRunBoard() {
         guard runBoard != .idle else { return }
         runBoard = .idle
@@ -482,6 +502,7 @@ final class ScanStore: ObservableObject {
     /// The one setter of `runReport`: `report(run:planned:…)` opens it, and the doors in
     /// `ScanStore+RunReport` close it (`closeRunReport()`) or mark an undo or a trusted publisher.
     func setRunReport(_ report: UpdateRunReport?) {
+        if runReport?.finishedAt != report?.finishedAt { showsRunSummary = false }
         runReport = report
     }
 
@@ -794,6 +815,25 @@ final class ScanStore: ObservableObject {
     /// The banner currently on screen, if any.
     var banner: BannerData? { banners.current }
 
+    var hasStartupRecoveryNotice: Bool {
+        startupRecoveryPending || (startupRecoveryBanner != nil && banner == startupRecoveryBanner)
+    }
+
+    func finishStartupRecovery(_ report: UpdateOperationRecovery.Report) {
+        guard startupRecoveryPending else { return }
+        startupRecoveryPending = false
+        if let message = report.noticeMessage {
+            startupRecoveryBanner = showStickyBanner(BannerData(
+                variant: .danger, title: tr("Wynik odzyskiwania aktualizacji"),
+                message: message, action: .openLogs, autoDismiss: false
+            ))
+        }
+        if launchRefreshRequestedDuringRecovery {
+            launchRefreshRequestedDuringRecovery = false
+            startLaunchRefresh()
+        }
+    }
+
     /// Ordinary notices — a scan result, a failed run's fix. The newest one wins.
     func showBanner(_ banner: BannerData) {
         banners.enqueue(banner, sticky: false)
@@ -802,11 +842,14 @@ final class ScanStore: ObservableObject {
     /// Notices the user must not miss: today, a cask whose publisher Team ID changed.
     /// These queue ahead of anything transient and survive until dismissed by hand —
     /// before M5 the upgrade summary overwrote the publisher alert on its way out.
-    func showStickyBanner(_ banner: BannerData) {
+    @discardableResult
+    func showStickyBanner(_ banner: BannerData) -> BannerData {
         banners.enqueue(banner, sticky: true)
+        return banner
     }
 
     func dismissBanner() {
+        if banner == startupRecoveryBanner { startupRecoveryBanner = nil }
         banners.dismissCurrent()
     }
 

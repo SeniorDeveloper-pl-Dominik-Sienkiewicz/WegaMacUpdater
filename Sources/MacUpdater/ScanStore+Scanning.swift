@@ -21,7 +21,7 @@ extension ScanStore {
     /// `refreshesCatalog: false` is the launch scan that found the Homebrew catalog young enough
     /// to keep (UXP-14); every other caller, "Check now" included, refreshes it.
     func startCheck(quiet: Bool? = nil, refreshesCatalog: Bool = true) {
-        guard scanTask == nil else { return }
+        guard !startupRecoveryPending, scanTask == nil else { return }
         closeRunReport()
         let inPlace = quiet ?? scansInPlace
         scanTask = Task { @MainActor [weak self] in

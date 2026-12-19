@@ -42,6 +42,21 @@ final class UpdateOperationRecovery {
             abortedTokens.isEmpty && committedTokens.isEmpty
                 && rolledBackTokens.isEmpty && unrecoverableTokens.isEmpty
         }
+
+        var noticeMessage: String? {
+            guard !isEmpty else { return nil }
+            let groups = [
+                (unrecoverableTokens, tr("Wymaga naprawy")),
+                (rolledBackTokens, tr("Przywrócono z kopii")),
+                (abortedTokens, tr("Przerwano bez zmiany aplikacji")),
+                (committedTokens, tr("Potwierdzono aktualizację")),
+            ]
+            let details = groups.compactMap { tokens, label -> String? in
+                guard !tokens.isEmpty else { return nil }
+                return "\(label): \(tokens.joined(separator: ", "))"
+            }
+            return details.joined(separator: "\n")
+        }
     }
 
     struct Dependencies: Sendable {

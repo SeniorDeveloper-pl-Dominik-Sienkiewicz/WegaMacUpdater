@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 import MacUpdaterCore
 
 // The entry point is `WegaMain` (ResourceSelfCheck.swift), which forwards here after handling
@@ -16,7 +17,7 @@ struct WegaMacUpdaterApp: App {
     @StateObject private var commandCenter = WegaCommandCenter()
     /// Held here, above `.id(localization.language)`, so a language switch re-keys the
     /// view tree without discarding scan results or a running upgrade.
-    @StateObject private var scan = ScanStore()
+    @StateObject private var scan = ScanStore(startupRecoveryPending: true)
     /// The inventory read, held above the language re-key like `scan`: leaving the screen and
     /// coming back shows the result again instead of reading every folder anew (UXP-30).
     @StateObject private var inventory = InventoryStore()
@@ -49,6 +50,10 @@ struct WegaMacUpdaterApp: App {
                 // Re-key the whole tree on language change so every tr(...) re-evaluates.
                 .id(localization.language)
                 .tint(Color.wegaHoneyFill)
+                .onReceive(appDelegate.$startupRecoveryReport.compactMap { $0 }) { report in
+                    scan.finishStartupRecovery(report)
+                    scan.refreshUndoableUpdates()
+                }
                 .task {
 #if DEBUG
                     if await scan.runLayoutRegressionScenarioIfRequested() { return }
@@ -99,6 +104,8 @@ struct WegaMacUpdaterApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
+    @Published private(set) var startupRecoveryReport: UpdateOperationRecovery.Report?
+
     /// The two AppKit touch-points of the REL-06 quit path, held as properties so a test can
     /// stand in for them: an alert needs a running event loop, and
     /// `reply(toApplicationShouldTerminate:)` only means anything inside AppKit's own
@@ -122,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The agent's start is deferred until recovery is done; a typical launch has
         // nothing to settle and pays nothing.
         Task { @MainActor in
-            await UpdateOperationRecovery.shared.recoverInterruptedOperations()
+            startupRecoveryReport = await UpdateOperationRecovery.shared.recoverInterruptedOperations()
             MenuBarAgent.shared.start()
         }
         // Z14: a helper registration left from a copy Wega may not use is removed at launch.

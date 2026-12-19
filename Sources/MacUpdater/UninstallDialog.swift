@@ -239,13 +239,19 @@ struct UninstallDialog: View {
                         .font(.wega(.footnote))
                         .foregroundStyle(Color.wegaDanger)
                 }
+                if let group = leftoverGroups.first(where: { $0.id == app.id }), !group.items.isEmpty {
+                    let scope = UninstallFileScope(items: group.items, selection: selectedLeftovers,
+                                                   targets: Set(targets.map(\.id)))
+                    Text(scope.summary)
+                        .font(.wega(.footnote))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let size = sizes[app.id] {
-                Text(size)
-                    .font(.wega(.footnote, monospaced: true))
-                    .foregroundStyle(.secondary)
-            }
+            Text(sizes[app.id] ?? tr("rozmiar nieznany"))
+                .font(.wega(.footnote, monospaced: true))
+                .foregroundStyle(.secondary)
             if let onRemove {
                 Button { onRemove(app.id) } label: {
                     Image(systemName: "xmark.circle.fill")

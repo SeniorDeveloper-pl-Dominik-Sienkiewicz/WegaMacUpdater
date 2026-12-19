@@ -353,6 +353,9 @@ struct UninstallView: View {
                 value: sizeText(app),
                 appIcon: protection == nil ? app.path : nil
             )
+            UninstallDetailsButton(app: app, size: sizeText(app), protection: reason) {
+                operations.runningStates(for: [app])[app.id]
+            }
         }
         .padding(.leading, 6)
         .queueRowSelection(isSelected)

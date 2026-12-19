@@ -273,7 +273,7 @@ struct UpdateBandSummaryTests {
     /// review C4: a confirmed changed publisher finishes the run, its banner waits for the close).
     @Test func anUnsuccessfulSummaryHoldsWegasBall() throws {
         let view = try source("Sources/MacUpdater/UpdateView.swift")
-        let held = ".wegaAttention(showUpdateConfirmation || scan.pendingForceRestart != nil)"
+        let held = ".wegaAttention(scan.showPlanPreview || scan.pendingForceRestart != nil)"
         let original = try #require(view.range(of: held), "the original hold stays")
         let summaryHold = try #require(view.range(of: ".wegaAttention(scan.runReport?.holdsAttention ?? false)"))
         let between = view[original.upperBound..<summaryHold.lowerBound]

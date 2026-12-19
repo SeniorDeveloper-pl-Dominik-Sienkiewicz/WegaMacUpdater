@@ -67,7 +67,11 @@ final class ScanStore: ObservableObject {
     /// carries no size and a CDN may omit `Content-Length`.
     @Published var caskSizes:         [String: DownloadSizeProbeResult] = [:]
     @Published var probingSizes       = false
-    @Published var showPlanPreview    = false
+    @Published var pendingReview: UpdateReview?
+    @Published var reservedReviewID: UUID?
+    @Published var showPlanPreview = false {
+        didSet { if !showPlanPreview { pendingReview = nil } }
+    }
     /// M2(c) — where the scan actually is. `nil` before the first one ever runs.
     @Published var progress: ScanProgress?
     /// True while a scan is running *underneath* a result that stays on screen.

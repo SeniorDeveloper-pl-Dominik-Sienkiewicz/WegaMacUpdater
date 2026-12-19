@@ -21,14 +21,19 @@ extension ScanStore {
     /// and a CDN may withhold `Content-Length`, so "unknown" is a legitimate answer that the
     /// panel shows verbatim rather than guessing a number.
     func probeDownloadSizes(targetKeys: Set<String>) async {
-        guard !probingSizes else { return }
+        guard !Task.isCancelled, !probingSizes else { return }
+        let checkedAt = lastCheck
+        let downloads = caskDownloads
         probingSizes = true
         defer { probingSizes = false }
 
         let probe = DownloadSizeProbe()
         for token in plannedCaskTokens(targetKeys: targetKeys) where caskSizes[token] == nil {
-            guard let url = caskDownloads[token]?.url else { continue }
-            caskSizes[token] = await probe.probe(urlString: url)
+            guard !Task.isCancelled, lastCheck == checkedAt else { return }
+            guard let url = downloads[token]?.url else { continue }
+            let size = await probe.probe(urlString: url)
+            guard !Task.isCancelled, lastCheck == checkedAt, downloads[token] == caskDownloads[token] else { return }
+            caskSizes[token] = size
         }
     }
 

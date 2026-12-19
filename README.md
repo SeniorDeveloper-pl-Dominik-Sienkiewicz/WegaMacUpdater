@@ -301,9 +301,11 @@ finish. The release steps and secrets are in [Distribution](docs/distribution.md
 
 Homebrew casks, Mac App Store apps, JetBrains IDEs, GitHub Releases, Sparkle apps and
 Microsoft AutoUpdate share one list, with npm globals as a third package manager.
-Package-manager actions expose their commands in a dry-run panel; supported cask replacements
-can restore the previous bundle when replacement fails. You can add eligible Homebrew repairs
-and app takeovers individually to the same queue and review them before starting the run.
+Open the queue in the inspector or review it before installation. The confirmation sheet lists
+versions, download sizes, backup coverage, vendor steps and expandable commands. Remove an item to
+recalculate the plan. A change to the selected installations or their sources requires a fresh review.
+Homebrew repairs and takeovers require individual selection. Supported cask replacements can
+restore the previous bundle when replacement fails.
 When a Homebrew update needs more disk space, Wega shows the shortfall and opens Cleanup
 on request. **Check space again** compares the newly available space with that
 update's requirement. **Back to Updates** returns to the previous list so you can retry the queue.

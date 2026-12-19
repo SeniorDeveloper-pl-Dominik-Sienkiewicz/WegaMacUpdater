@@ -54,7 +54,8 @@ struct SelectionRequiredBeforeUpdateTests {
                 "the batch-update button must be disabled by the shared gate, not by its own rule")
         #expect(unspaced.contains("hasTargets: !updateTargets.isEmpty"),
                 "an empty selection must be one of the reasons that gate refuses")
-        #expect(view.contains("Zaktualizuj wybrane (%@)"),
+        let review = try source("Sources/MacUpdater/UpdateReviewSheet.swift")
+        #expect(review.contains("Zaktualizuj wybrane (%@)") && review.contains("review.targets.count"),
                 "and the label must count the same targets the gate is asked about")
         #expect(!view.contains("Zaktualizuj wszystkie"),
                 "no label may promise an upgrade the user did not select")

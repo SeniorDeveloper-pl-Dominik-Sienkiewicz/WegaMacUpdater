@@ -57,7 +57,12 @@ struct CaskReleaseNotesView: View {
                     Text(tr("Pobieram notatki wydania…"))
                 }
             case .loaded(let notes):
-                ReleaseNotesDisclosure(notes: notes, expanded: true)
+                let link = InspectorCardFacts.publisherLink(notes.link)
+                let safeNotes = ReleaseNotes(history: notes.history, link: link)
+                ReleaseNotesDisclosure(notes: safeNotes, expanded: true)
+                if let link {
+                    Link(tr("Zobacz pełne notatki"), destination: link)
+                }
             case .unavailable:
                 Text(tr("Brak jednoznacznych notatek dla tej wersji"))
             case .failed:

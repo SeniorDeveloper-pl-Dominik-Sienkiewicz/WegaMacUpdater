@@ -413,15 +413,21 @@ Until your first update finishes with everything installed, a card above the lis
   opens the menu without queueing anything. VoiceOver reads a row as one sentence — the app,
   the versions, the source, whether an automatic undo is possible and whether it is queued —
   and offers **Show details**, **Don't update** and **Skip this version** as actions on it.
-- **Show exactly what I will do**, below the list, previews the exact commands. Then choose
-  **Update** to run them. The button takes only what you queued; with nothing queued it
-  reads **Nothing selected**.
-- **Show exactly what I will do** opens the **dry-run panel**:
-  the literal commands Wega will run (`brew upgrade --cask …`, `npm install -g x@latest`,
-  …) — read from the *same* code that performs the upgrade, so the preview can't drift from
-  reality. Per cask it also shows the download host, whether Homebrew will verify the
-  checksum, whether rollback protection covers it, whether it **may** ask for an admin
-  password, and the download size (shown as **"size unknown"** when the server won't say).
+- Click the queue count to inspect selected items. **Back to details** returns to the
+  app you were inspecting. Closing the inspector leaves your selection alone.
+- **Update**, **⌘Return** and **Show exactly what I will do** open the same review.
+  Compare the installed and offered versions, installation paths, possible restarts and
+  authorization prompts. Vendor actions appear separately. They do not run in this batch.
+- The download total covers known sizes. The count beside it tells you how many sizes
+  are missing. Planned backups and earlier copies are counted separately. A Docker
+  Desktop app backup covers the app bundle only. It cannot restore containers or volumes.
+- Expand **Technical commands** to check the package-manager arguments. For Homebrew
+  takeovers Wega chooses installation or reinstallation after checking the Homebrew record.
+  Each cask shows its download host and the available signature and checksum evidence.
+- **Remove from plan** updates the queue and totals. Removing the last item disables
+  installation. **Cancel** closes the sheet without installing anything. If the selection,
+  source, version or protection changes, refresh the plan and review it again. Choose
+  **Update selected** in the sheet to start the reviewed batch.
 
 ### Watching an update run
 

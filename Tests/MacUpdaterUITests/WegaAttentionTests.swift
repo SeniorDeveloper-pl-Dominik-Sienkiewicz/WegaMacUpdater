@@ -38,7 +38,7 @@ struct WegaAttentionTests {
 
     /// Each screen reports its own dialogs and errors, not a constant.
     static let screens: [(file: String, held: String)] = [
-        ("UpdateView", ".wegaAttention(showUpdateConfirmation || scan.pendingForceRestart != nil)"),
+        ("UpdateView", ".wegaAttention(scan.showPlanPreview || scan.pendingForceRestart != nil)"),
         ("DockerDesktopUpdateActions", ".wegaAttention(confirmHomebrew)"),
         ("RollbackView", ".wegaAttention(showUndoConfirmation)"),
         // C2 stage 4 — the summary asks the same undo question as the undo screen.

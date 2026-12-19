@@ -96,6 +96,7 @@ struct WegaBadge: View {
     var variant: WegaBadgeVariant = .brew
     var role: WegaBadgeRole = .status
     private var explicitColor: Color?
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     init(label: String, variant: WegaBadgeVariant = .brew, role: WegaBadgeRole = .status) {
@@ -115,13 +116,14 @@ struct WegaBadge: View {
         self.role = role
     }
 
+    private var sourceText: Color { scheme == .dark ? .white.opacity(0.78) : .secondary }
     private var fg: Color { explicitColor ?? variant.fg }
     private var bg: Color { explicitColor?.opacity(0.12) ?? variant.bg }
 
     var body: some View {
         Text(label)
             .font(.wega(.subheadline, weight: .medium))
-            .foregroundStyle(role == .source ? Color.secondary : fg)
+            .foregroundStyle(role == .source ? sourceText : fg)
             .padding(.horizontal, WegaLayout.badgeHorizontalPadding)
             .padding(.vertical, WegaLayout.badgeVerticalPadding)
             .background(role == .source ? Color.wegaRecessedSurface : bg, in: Capsule())
@@ -432,7 +434,11 @@ struct VersionArrow: View {
         HStack(spacing: 5) {
             Text(from).foregroundStyle(.secondary)
             Image(systemName: "arrow.right").foregroundStyle(.tertiary).font(.wega(.caption2))
-            Text(to).foregroundStyle(emphasis.versionColor).fontWeight(.medium)
+            if style == .full && emphasis == .normal {
+                Text(to).fontWeight(.medium)
+            } else {
+                Text(to).foregroundStyle(emphasis.versionColor).fontWeight(.medium)
+            }
         }
         .font(.wega(.callout, monospaced: true))
     }

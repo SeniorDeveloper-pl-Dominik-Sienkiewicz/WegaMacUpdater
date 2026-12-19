@@ -8,6 +8,16 @@ import MacUpdaterCore
 // around it is `ScanStore+Rollback`; deciding *what* to run is `ScanStore+UpdatePlan`.
 extension ScanStore {
     func runUpdate(targetKeys: Set<String>, approvedReplacements: [QueuedCaskReplacement] = []) async {
+        await startUpdate(targetKeys: targetKeys, approvedReplacements: approvedReplacements, review: nil)
+    }
+
+    func runUpdate(approvedPlan: UpdateReview) async {
+        guard reservedReviewID == approvedPlan.id else { return }
+        defer { if reservedReviewID == approvedPlan.id { reservedReviewID = nil } }
+        await startUpdate(targetKeys: approvedPlan.keys, approvedReplacements: approvedPlan.replacements, review: approvedPlan)
+    }
+
+    private func startUpdate(targetKeys: Set<String>, approvedReplacements: [QueuedCaskReplacement], review: UpdateReview?) async {
         let targetKeys = ServiceVendorUpdatePolicy.eligibleKeys(DockerDesktopUpdatePolicy.eligibleKeys(targetKeys))
         let replacements = approvedReplacements.filter { targetKeys.contains($0.key) }
         guard !targetKeys.isEmpty else { return }
@@ -15,14 +25,14 @@ extension ScanStore {
         let trace = inherited ?? DiagnosticRun(trigger: "foreground", subjects: targetKeys.sorted())
         defer { if inherited == nil { trace.finish() } }
         await UpdateDiagnostics.$current.withValue(trace) {
-            await runUpdateTraced(targetKeys: targetKeys, replacements: replacements)
+            await runUpdateTraced(targetKeys: targetKeys, replacements: replacements, review: review)
         }
     }
 
-    private func runUpdateTraced(targetKeys: Set<String>, replacements: [QueuedCaskReplacement]) async {
+    private func runUpdateTraced(targetKeys: Set<String>, replacements: [QueuedCaskReplacement], review: UpdateReview?) async {
         do {
             try await dependencies.upgrades.performWriteLease(.foregroundUpgrade) { lease in
-                await self.runUpdateCoordinated(targetKeys: targetKeys, replacements: replacements, operationLease: lease)
+                await self.runUpdateCoordinated(targetKeys: targetKeys, replacements: replacements, review: review, operationLease: lease)
             }
         } catch is CancellationError {
             UpdateDiagnostics.record("update.cancelled", fields: ["stage": "writeLease"])
@@ -32,12 +42,26 @@ extension ScanStore {
         }
     }
 
+    private func acceptReservedReview(_ review: UpdateReview?, keys: Set<String>, replacements: [QueuedCaskReplacement]) -> Bool {
+        guard let review else { return true }
+        guard canExecuteReview(review), review.keys == keys, review.replacements == replacements else {
+            UpdateDiagnostics.record("update.skipped", fields: ["reason": "reviewChanged"])
+            showBanner(BannerData(variant: .danger, title: tr("Plan wymaga odświeżenia"),
+                                  message: tr("Dane zmieniły się. Przejrzyj plan ponownie."), action: .openLogs))
+            return false
+        }
+        reservedReviewID = nil
+        return true
+    }
+
     private func runUpdateCoordinated(
         targetKeys: Set<String>,
         replacements: [QueuedCaskReplacement],
+        review: UpdateReview?,
         operationLease: OperationCoordinator.Lease
     ) async {
-        let packageItems = allItems.filter { targetKeys.contains($0.key) }
+        guard acceptReservedReview(review, keys: targetKeys, replacements: replacements) else { return }
+        let packageItems = review?.packageItems ?? allItems.filter { targetKeys.contains($0.key) }
         let plannedItems = packageItems + replacements.map(\.item)
         guard model != nil, !plannedItems.isEmpty else {
             UpdateDiagnostics.record("update.skipped", fields: ["reason": model == nil ? "modelUnavailable" : "emptySelection"])

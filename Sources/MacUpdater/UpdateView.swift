@@ -47,6 +47,7 @@ struct UpdateView: View {
     var onOpenInventoryMatch: ((String) -> Void)?
     /// Wega's current line — a quip or her state's line — which the band above the list
     /// speaks.
+    var onShowQueue: (() -> Void)?
     let wegaLine: String
 
     @EnvironmentObject private var model: AppViewModel
@@ -66,12 +67,6 @@ struct UpdateView: View {
     /// Purely transient: a modal that no background task writes to, so it may die
     /// with the view tree.
     @State private var pinTarget: PinRequest? = nil
-    /// UX-01: the exact visible batch the user is being asked to approve. Keeping the
-    /// rows, rather than recomputing after the dialog opens, makes confirmation and
-    /// execution one immutable decision.
-    @State private var pendingUpdateTargets: [OutdatedItem] = []
-    @State private var pendingCaskReplacements: [QueuedCaskReplacement] = []
-    @State private var showUpdateConfirmation = false
     /// UXP-11 — the sheet behind "Ukryte przez Twoje reguły".
     @State private var showsHiddenRules = false
     @State private var showsRunSummary = false
@@ -85,14 +80,13 @@ struct UpdateView: View {
     var visibleItems: [OutdatedItem] { scan.visibleItems(for: updateFilter) }
     var visibleManual: [ManualOutdatedApp] { scan.visibleManual }
     private var updateTargets: [OutdatedItem] { scan.updateTargets(for: updateFilter) }
-    private var updateTargetKeys: Set<String> { Set(updateTargets.map(\.key)) }
     private var selectedVisibleCount: Int {
         scan.selected.intersection(expandedBatch.map(\.key)).count
     }
     /// One answer for the button and for ⌘⏎. They used to carry the condition separately and
     /// had already drifted; both now miss the same way when a scan is running.
     private var allowsUpdateRun: Bool {
-        ScanSelectionGate.allowsUpdateRun(
+        scan.reservedReviewID == nil && scan.manualBusy == nil && scan.undoBusy == nil && ScanSelectionGate.allowsUpdateRun(
             isRefreshing: scan.isRefreshing,
             isUpdating:   scan.updating,
             hasTargets:   !updateTargets.isEmpty
@@ -119,33 +113,14 @@ struct UpdateView: View {
             .sheet(isPresented: $showsHiddenRules) {
                 PolicyRulesSheet(entries: scan.rulesHidingResults, onRestore: { policies.remove(key: $0.key) })
             }
-            .confirmationDialog(
-                trp("Zaktualizować %@ pozycji?", pendingUpdateTargets.count),
-                isPresented: $showUpdateConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button(trf("Zaktualizuj wybrane (%@)", "\(pendingUpdateTargets.count)")) {
-                    let targetKeys = Set(pendingUpdateTargets.map(\.key))
-                    let replacements = pendingCaskReplacements
-                    clearPendingUpdate()
-                    Task { await scan.runUpdate(targetKeys: targetKeys, approvedReplacements: replacements) }
-                }
-                Button(tr("Anuluj"), role: .cancel, action: clearPendingUpdate)
-            } message: {
-                Text(updateTargetLines(pendingUpdateTargets, replacements: pendingCaskReplacements))
-            }
-            .onChange(of: showUpdateConfirmation) { _, isPresented in
-                if !isPresented { clearPendingUpdate() }
-            }
-            .wegaAttention(showUpdateConfirmation || scan.pendingForceRestart != nil)
+            .wegaAttention(scan.showPlanPreview || scan.pendingForceRestart != nil)
             .wegaAttention(scan.runReport?.holdsAttention ?? false)
             // Switching the sidebar category re-filters the list but not the inspector's
             // resolver, so a selection made in one category would otherwise keep showing in
             // the pane after switching away from it. Clear it so the detail pane never
             // describes an item that's no longer in the visible list.
             .onChange(of: updateFilter) { _, filter in
-                showUpdateConfirmation = false
-                clearPendingUpdate()
+                scan.reservedReviewID = nil
                 scan.showPlanPreview = false
                 UpdateFilterInteraction.apply(filter, to: scan)
             }
@@ -349,8 +324,8 @@ struct UpdateView: View {
             presentation: bandPresentation,
             allowsRun: allowsUpdateRun && displayedReport == nil,
             allowsPlan: ScanSelectionGate.allowsScreenInteraction(isUpdating: scan.updating)
-                && !scan.isRefreshing && displayedReport == nil,
-            help: updateButtonHelp, onShowPlan: { scan.showPlanPreview = true }, onRun: requestUpdate
+                && !scan.isRefreshing && displayedReport == nil && allowsUpdateRun,
+            help: updateButtonHelp, onShowPlan: requestUpdate, onRun: requestUpdate, onShowQueue: onShowQueue
         )
     }
 
@@ -653,66 +628,17 @@ struct UpdateView: View {
         }
     }
 
-    /// F2 — "show me exactly what you will do", before anything is done.
-    ///
-    /// The commands are read from `UpdatePlanner.commands(for:)`, the same call the upgrade
-    /// executes, so the preview cannot drift from reality. Per cask it reports the download
-    /// host and whether Homebrew will verify its checksum, whether the rollback net covers
-    /// it, whether the cask *may* ask for an admin password, and how big the download is —
-    /// with **unknown** shown as itself, never as a guess.
-    ///
-    /// UX-14 — opened from the band as a sheet, so reading the plan no longer pushes
-    /// the list down; it probes download sizes each time it opens, as the disclosure did.
+    /// F2 — "show me exactly what you will do" and approve that same snapshot.
+    @ViewBuilder
     private var planSheet: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(tr("Plan aktualizacji"))
-                .font(.wega(.title3, weight: .semibold))
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(scan.plannedCommands(targetKeys: updateTargetKeys).enumerated()), id: \.offset) { _, command in
-                        Text("$ \(command.executable) \(command.arguments.joined(separator: " "))")
-                            .font(.wega(.subheadline, monospaced: true))
-                            .textSelection(.enabled)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    let replacements = scan.queueableCaskReplacements(for: updateFilter).filter { updateTargetKeys.contains($0.key) }
-                    if !replacements.isEmpty {
-                        Text(tr("Wega dobierze instalację lub przeinstalowanie po sprawdzeniu wpisu Homebrew."))
-                            .font(.wega(.subheadline))
-                        ForEach(replacements, id: \.key) { replacement in
-                            Text(caskReplacementDescription(replacement)).foregroundStyle(.secondary)
-                        }
-                    }
-                    if !scan.plannedCaskTokens(targetKeys: updateTargetKeys).isEmpty {
-                        Divider().opacity(0.4)
-                        ForEach(scan.plannedCaskTokens(targetKeys: updateTargetKeys), id: \.self) { token in
-                            PlanPreviewCaskRow(
-                                token: token,
-                                download: scan.caskDownloads[token],
-                                protection: scan.caskProtection[token],
-                                mayNeedPassword: scan.caskProfiles[token]?.mayRequireAdminPassword ?? false,
-                                size: scan.caskSizes[token]
-                            )
-                        }
-                        if scan.probingSizes {
-                            HStack(spacing: 6) {
-                                ProgressView().controlSize(.small)
-                                Text(tr("Sprawdzam rozmiary pobrań…")).font(.wega(.subheadline)).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-            HStack {
-                Spacer()
-                Button(tr("Zamknij")) { scan.showPlanPreview = false }
-                    .keyboardShortcut(.cancelAction)
-            }
+        if let review = scan.pendingReview {
+            UpdateReviewSheet(scan: scan, review: review, filter: updateFilter,
+                              onConfirm: {
+                                  guard scan.reserveReview(review, filter: updateFilter) else { return }
+                                  scan.showPlanPreview = false
+                                  Task { await scan.runUpdate(approvedPlan: review) }
+                              }, onCancel: { scan.showPlanPreview = false })
         }
-        .padding(20)
-        .frame(minWidth: 520, idealWidth: 620, minHeight: 320, idealHeight: 460)
-        .task { await scan.probeDownloadSizes(targetKeys: updateTargetKeys) }
     }
 
     /// M3(b) — offers the cleanup that "check for updates" used to perform behind the
@@ -751,48 +677,9 @@ struct UpdateView: View {
     }
 
     private func requestUpdate() {
-        let targets = updateTargets
-        guard !targets.isEmpty else { return }
-        pendingUpdateTargets = targets
-        let targetKeys = Set(targets.map(\.key))
-        pendingCaskReplacements = scan.queueableCaskReplacements(for: updateFilter).filter { targetKeys.contains($0.key) }
-        showUpdateConfirmation = true
-    }
-
-    private func clearPendingUpdate() {
-        pendingUpdateTargets = []
-        pendingCaskReplacements = []
-    }
-
-}
-
-extension UpdateView {
-    private func caskReplacementDescription(_ replacement: QueuedCaskReplacement) -> String {
-        let destination = (replacement.app.path.path as NSString).abbreviatingWithTildeInPath
-        return replacement.ownsInstallation
-            ? trf("Zaktualizuj %@ przez Homebrew (%@)", replacement.app.name, destination)
-            : trf("Zaktualizuj %@ i przekaż ją do Homebrew (%@)", replacement.app.name, destination)
-    }
-
-    private func updateTargetLines(_ items: [OutdatedItem], replacements: [QueuedCaskReplacement]) -> String {
-        let casks = items.filter { $0.kind == .cask }
-        let labels = Dictionary(
-            zip(casks.map(\.name), CaskDisplayName.labels(for: casks.map { ($0.name, scan.caskIconPaths[$0.name]) })),
-            uniquingKeysWith: { first, _ in first })
-        let replacementsByKey = Dictionary(uniqueKeysWithValues: replacements.map { ($0.key, $0) })
-        return items.map { item in
-            if let replacement = replacementsByKey[item.key] { return caskReplacementDescription(replacement) }
-            return updateTargetDescription(item, caskLabel: labels[item.name])
-        }.joined(separator: "\n")
-    }
-
-    private func updateTargetDescription(_ item: OutdatedItem, caskLabel: String?) -> String {
-        switch item.kind {
-        case .formula:  return "\(tr("Narzędzia Homebrew")): \(item.name)"
-        case .cask:     return "\(tr("Aplikacje Homebrew")): \(caskLabel ?? item.name)"
-        case .appStore: return "\(tr("Mac App Store")): \(item.name)"
-        case .npm:      return "npm: \(item.name)"
-        }
+        guard onScreen, allowsUpdateRun, !scan.showPlanPreview, displayedReport == nil,
+              let review = scan.makeReview(for: updateFilter), !review.targets.isEmpty else { return }
+        scan.showPlanPreview = true
     }
 
 }

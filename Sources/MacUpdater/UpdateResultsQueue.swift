@@ -7,12 +7,22 @@ struct UpdateResultsQueue: View {
     let help: String
     let onShowPlan: () -> Void
     let onRun: () -> Void
+    var onShowQueue: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(presentation.queueSummary)
-                    .font(.wega(.body, weight: .semibold))
+                if let onShowQueue {
+                    Button(action: onShowQueue) {
+                        Label(presentation.queueSummary, systemImage: "list.bullet.rectangle")
+                            .font(.wega(.body, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .help(tr("Pokaż kolejkę w inspektorze"))
+                    .accessibilityHint(tr("Pokaż kolejkę w inspektorze"))
+                } else {
+                    Text(presentation.queueSummary).font(.wega(.body, weight: .semibold))
+                }
                 if let protection = presentation.protectionText {
                     Label(protection, systemImage: "shield.lefthalf.filled")
                         .font(.wega(.caption))

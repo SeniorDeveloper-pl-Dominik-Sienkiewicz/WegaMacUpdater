@@ -88,6 +88,7 @@ struct SidebarList: View {
         .onChange(of: selection, initial: true) { _, destination in groups.reveal(destination) }
         .tint(Color.wegaLavender)
         .listStyle(.sidebar)
+        .wegaPanelText()
         // On this SDK the sidebar `List` renders with almost no leading inset, so its rows'
         // icons touch the window's left edge. Keep this padding fixed: making it depend on scan
         // activity changes NSSplitView geometry during a safe-area update and can create an

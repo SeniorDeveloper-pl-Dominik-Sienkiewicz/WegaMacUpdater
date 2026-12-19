@@ -27,14 +27,37 @@ struct InventoryFootprintCell: View {
                         Text(tr("Do tej instalacji można przypisać tylko pakiet aplikacji."))
                             .font(.wega(.footnote))
                     }
-                    if showingGrowth && change?.totalBytes == nil {
-                        Text(tr("Brak porównywalnego pomiaru łącznego rozmiaru.")).font(.wega(.footnote))
+                    if showingGrowth {
+                        Text(largestGrowthDescription).font(.wega(.footnote))
                     }
                 }
                 .padding()
             }
         } else {
             Text("—").foregroundStyle(.quaternary)
+        }
+    }
+
+    private var largestGrowthDescription: String {
+        switch change?.largestGrowth ?? .unavailable {
+        case .unavailable:
+            tr("Brak porównywalnego pomiaru łącznego rozmiaru.")
+        case .noGrowth:
+            tr("Żaden zmierzony składnik nie urósł.")
+        case .growth(let components, let bytes):
+            if components.count == 1 {
+                trf("Największy przyrost: %@ (%@)", components.map(componentName).joined(separator: ", "), delta(bytes))
+            } else {
+                trf("Największy przyrost (po %@): %@", delta(bytes), components.map(componentName).joined(separator: ", "))
+            }
+        }
+    }
+
+    private func componentName(_ component: InventoryFootprintChange.LargestGrowth.Component) -> String {
+        switch component {
+        case .bundle: tr("Pakiet aplikacji")
+        case .cache: tr("Pamięć podręczna")
+        case .data: tr("Dane użytkownika")
         }
     }
 

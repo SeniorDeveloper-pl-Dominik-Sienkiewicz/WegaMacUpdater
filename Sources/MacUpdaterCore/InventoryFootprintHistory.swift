@@ -6,6 +6,25 @@ public struct InventoryFootprintChange: Equatable, Sendable {
     public let dataBytes: Int64?
     public let totalBytes: Int64?
 
+    package enum LargestGrowth: Equatable, Sendable {
+        package enum Component: Equatable, Sendable {
+            case bundle, cache, data
+        }
+
+        case unavailable
+        case noGrowth
+        case growth(components: [Component], bytes: Int64)
+    }
+
+    package var largestGrowth: LargestGrowth {
+        guard totalBytes != nil else { return .unavailable }
+        let components: [(component: LargestGrowth.Component, bytes: Int64?)] = [
+            (.bundle, bundleBytes), (.cache, cacheBytes), (.data, dataBytes)
+        ]
+        guard let largest = components.compactMap({ $0.bytes }).max(), largest > 0 else { return .noGrowth }
+        return .growth(components: components.filter { $0.bytes == largest }.map { $0.component }, bytes: largest)
+    }
+
     fileprivate init(from previous: InventoryFootprint, to current: InventoryFootprint) {
         func difference(_ before: Int64?, _ after: Int64?) -> Int64? {
             guard let before, let after, before >= 0, after >= 0 else { return nil }

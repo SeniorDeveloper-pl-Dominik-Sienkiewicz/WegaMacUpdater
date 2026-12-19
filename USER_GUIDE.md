@@ -213,7 +213,10 @@ sizes appear at the end in both directions.
 After choosing **Size**, choose **Change** from the same **Sort** menu to see which apps
 grew most. The first measurement establishes a baseline. Click **Refresh Inventory**
 while viewing sizes to take a fresh measurement. Click a change to see how much the
-bundle, caches and application support each grew or shrank. A dash indicates that
+bundle, caches and application support each grew or shrank. The breakdown identifies
+the largest increase (all tied components if equal), or reports when no measured
+component grew. This comparison requires a complete measurement with the same scope
+both times. A dash indicates that
 the two measurements could not be compared. This happens for a newly seen copy, an
 unreadable folder, or a total whose treatment of shared data changed. Wega keeps
 the last measurement locally between launches.

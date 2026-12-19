@@ -369,8 +369,9 @@ general filter if it cannot identify the exact operation and package.
 
 In Inventory, choose **Size** from the **Sort** menu to measure installations and list the largest first.
 Click a result for the bundle, cache and application support breakdown. **Change** in the same
-menu ranks their growth since the previous local measurement. Refresh
-Inventory while viewing sizes to take another measurement.
+menu ranks their growth since the previous local measurement. Change details identify the
+largest growing measured component, including ties, when the measurements are comparable.
+Refresh Inventory while viewing sizes to take another measurement.
 The **Large and last opened 90+ days ago** filter combines sizes with Spotlight's
 last-opened date and offers an uninstall review for the selected copy.
 

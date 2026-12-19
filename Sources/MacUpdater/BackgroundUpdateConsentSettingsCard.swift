@@ -9,13 +9,17 @@ struct BackgroundUpdateConsentSettingsCard: View {
   @Environment(\.scenePhase) private var scenePhase
   @Environment(LocalizationManager.self) private var localization
   @EnvironmentObject private var policies: UpdatePolicyStore
-  @ObservedObject private var store = BackgroundUpdateOptInStore.shared
+  @ObservedObject private var store: BackgroundUpdateOptInStore
   @State private var qualifications: [String: BackgroundUpdateConsentQualification] = [:]
   @State private var refreshGeneration = 0
 
   private let metadataReader: BackgroundUpdateConsentMetadataReader
 
-  init(metadataReader: BackgroundUpdateConsentMetadataReader = .init()) {
+  init(
+    store: BackgroundUpdateOptInStore = .shared,
+    metadataReader: BackgroundUpdateConsentMetadataReader = .init()
+  ) {
+    self.store = store
     self.metadataReader = metadataReader
   }
 
@@ -41,6 +45,12 @@ struct BackgroundUpdateConsentSettingsCard: View {
         if store.consents.isEmpty {
           emptyState
         } else {
+          Text(tr("Zgoda dotyczy tylko instalacji z Homebrew. Zmiana reguły widoczności nie udziela zgody."))
+            .font(.wega(.callout))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
           ForEach(store.consents) { consent in
             consentRow(consent)
             if consent.id != store.consents.last?.id {
@@ -52,6 +62,8 @@ struct BackgroundUpdateConsentSettingsCard: View {
       }
     }
     .task(id: refreshTaskID) {
+      qualifications = [:]
+      guard !store.consents.isEmpty else { return }
       await runQualificationRefreshLoop()
     }
     .onReceive(
@@ -98,7 +110,7 @@ struct BackgroundUpdateConsentSettingsCard: View {
         .frame(width: 18)
         .padding(.top, 2)
       VStack(alignment: .leading, spacing: 3) {
-        HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 5) {
           Text(consent.token)
             .font(.wega(.body, weight: .medium, monospaced: true))
           WegaBadge(
@@ -106,7 +118,7 @@ struct BackgroundUpdateConsentSettingsCard: View {
             variant: qualificationVariant(qualifications[consent.token])
           )
         }
-        Text(trf("Zgoda udzielona: %@", formatted(consent.grantedAt)))
+        Text("Homebrew · " + trf("Zgoda udzielona: %@", formatted(consent.grantedAt)))
           .font(.wega(.subheadline))
           .foregroundStyle(.tertiary)
         Text(qualificationMessage(qualifications[consent.token]))
@@ -118,12 +130,11 @@ struct BackgroundUpdateConsentSettingsCard: View {
       Button(role: .destructive) {
         store.setOptedIn(false, token: consent.token)
       } label: {
-        Label(tr("Cofnij zgodę"), systemImage: "trash")
-          .labelStyle(.iconOnly)
+        Text(tr("Cofnij zgodę"))
       }
-      .buttonStyle(.plain)
-      .foregroundStyle(.secondary)
-      .help(tr("Cofnij zgodę"))
+      .buttonStyle(WegaSecondaryButtonStyle())
+      .controlSize(.small)
+      .accessibilityLabel(trf("Cofnij zgodę dla %@", consent.token))
     }
     .padding(.horizontal, 14)
     .padding(.vertical, 9)
@@ -327,7 +338,7 @@ struct BackgroundUpdateConsentSettingsCard: View {
         })
       WegaLog.warning(
         .homebrew,
-        "Zgody aktualizacji w tle — nie udało się odczytać metadanych: \(error.localizedDescription)"
+        "Zgody aktualizacji w tle — nie udało się odczytać metadanych (kod \((error as NSError).code))."
       )
     }
   }

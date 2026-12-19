@@ -245,16 +245,16 @@ final class BackgroundUpdater {
                 return []
             }
 
+            // Resource preflight suspends. A consent can be revoked while the write lease is held.
+            let authorized = stillAuthorized(eligibleLockedTokens, appPaths: appPaths)
+            guard !authorized.isEmpty else { return [] }
             func livePublisherVetoes() -> [String: TeamIDAudit] {
-                let publisherVetoes = CaskRollbackGuard.publisherVetoes(
-                    tokens: eligibleLockedTokens,
-                    appPaths: appPaths
-                )
+                let publisherVetoes = CaskRollbackGuard.publisherVetoes(tokens: authorized, appPaths: appPaths)
                 return publisherVetoes
             }
-            let publisherVetoes = dependencies?.publisherVetoes(eligibleLockedTokens, appPaths)
+            let publisherVetoes = dependencies?.publisherVetoes(authorized, appPaths)
                 ?? livePublisherVetoes()
-            let lockedTokens = eligibleLockedTokens.filter { publisherVetoes[$0] == nil }
+            let lockedTokens = authorized.filter { publisherVetoes[$0] == nil }
             // LT-01 — the unattended round journals exactly like the windowed one: its
             // snapshots live in this operation's directory, and a crash mid-round is
             // recognizable (and recoverable) at the next launch.
@@ -285,7 +285,7 @@ final class BackgroundUpdater {
             }
             let tokens = BackgroundUpdateSafety.snapshotBackedTokens(lockedTokens, snapshots: snapshots)
             var run = UpdateRunOutcome()
-            run.recordPublisherVetoes(eligibleLockedTokens.map(Self.caskItem), audits: publisherVetoes)
+            run.recordPublisherVetoes(authorized.map(Self.caskItem), audits: publisherVetoes)
             for token in lockedTokens where snapshots[token] == nil {
                 WegaLog.error(
                     .homebrew,
@@ -323,6 +323,13 @@ final class BackgroundUpdater {
             )
     }
 
+    private func stillAuthorized(_ tokens: [String], appPaths: [String: URL]) -> [String] {
+        let grants = dependencies?.optedInTokens() ?? BackgroundUpdateOptInStore.shared.tokens
+        let policies = dependencies?.policies() ?? UpdatePolicyStore.shared.policiesMap
+        let running = dependencies?.runningTokens(appPaths) ?? runningTokens(appPaths: appPaths)
+        return tokens.filter { grants.contains($0) && policies["c:\($0)"] == nil && !running.contains($0) }
+    }
+
     private func dockerShutdownConfirmed(tokens: [String], appPaths: [String: URL]) async -> Bool {
         let stop: @Sendable (URL) async -> DockerDesktopStopResult
         if let override = dependencies?.stopDocker {
@@ -348,6 +355,7 @@ final class BackgroundUpdater {
         let retryTokens = outcome.tokensRetryableWithForce
         guard !retryTokens.isEmpty else { return outcome }
         guard await dockerShutdownConfirmed(tokens: retryTokens, appPaths: appPaths) else { return outcome }
+        guard stillAuthorized(retryTokens, appPaths: appPaths) == retryTokens else { return outcome }
         UpdateDiagnostics.record("upgrade.retry", fields: [
             "tokens": retryTokens.joined(separator: ","), "attempt": "2", "reason": "interruptedCaskReplacement", "force": "true"
         ])
@@ -377,6 +385,10 @@ final class BackgroundUpdater {
                 return []
             }
 
+            guard stillAuthorized(tokens, appPaths: appPaths) == tokens else {
+                operation.abortUnfinished()
+                return []
+            }
             let command = UpdatePlanner.commands(for: UpdatePlanner.plan(
                 selectedKeys: Set(tokens.map { "c:\($0)" })
             ))

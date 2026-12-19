@@ -15,20 +15,68 @@ struct UpdateTableGeometry: Layout {
         UpdateColumnLayout().widths(for: width)
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 600
-        let widths = columns.widths(for: width)
-        let heights = measuredHeights(subviews, widths: widths)
-        let compact = columns.showSource && width < Self.compactThreshold
-        let mainHeight = heights.enumerated().filter { !compact || $0.offset != 4 }.map(\.element).max() ?? 0
-        return CGSize(width: width, height: mainHeight + (compact ? heights[4] + Self.spacing : 0))
+    struct Measurement {
+        let width: CGFloat
+        let columns: UpdateColumnLayout
+        let spansVersions: Bool
+        let widths: [CGFloat]
+        let height: CGFloat
+        let sourceInset: CGFloat
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let widths = columns.widths(for: bounds.width)
-        let compact = columns.showSource && bounds.width < Self.compactThreshold
-        let sourceHeight = compact ? subviews[4].sizeThatFits(.init(width: widths[1], height: nil)).height : 0
-        let mainHeight = bounds.height - (compact ? sourceHeight + Self.spacing : 0)
+    struct Cache {
+        var last: Measurement?
+    }
+
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache.last = nil
+    }
+
+    func measure(width: CGFloat, cache: inout Cache, cellHeight: (Int, CGFloat) -> CGFloat) -> Measurement {
+        if let last = cache.last, last.width == width, last.columns == columns, last.spansVersions == spansVersions {
+            return last
+        }
+        let widths = columns.widths(for: width)
+        var mainHeight: CGFloat = 0
+        var sourceInset: CGFloat = 0
+        for index in widths.indices {
+            if index == 4 {
+                guard columns.showSource else { continue }
+                if width < Self.compactThreshold {
+                    sourceInset = cellHeight(index, widths[1]) + Self.spacing
+                    continue
+                }
+            }
+            if index == 2 && !columns.showInstalled && !spansVersions { continue }
+            let cellWidth = index == 2 && spansVersions
+                ? widths[3] + (columns.showInstalled ? widths[2] + Self.spacing : 0)
+                : widths[index]
+            mainHeight = max(mainHeight, cellHeight(index, cellWidth))
+        }
+        let result = Measurement(width: width, columns: columns, spansVersions: spansVersions, widths: widths,
+                                 height: mainHeight + sourceInset, sourceInset: sourceInset)
+        cache.last = result
+        return result
+    }
+
+    private func measurement(_ width: CGFloat, _ subviews: Subviews, _ cache: inout Cache) -> Measurement {
+        measure(width: width, cache: &cache) { index, proposed in
+            subviews[index].sizeThatFits(.init(width: proposed, height: nil)).height
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let result = measurement(proposal.width ?? 600, subviews, &cache)
+        return CGSize(width: result.width, height: result.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        let result = measurement(bounds.width, subviews, &cache)
+        let widths = result.widths
+        let compact = result.sourceInset > 0
+        let mainHeight = bounds.height - result.sourceInset
         var x = bounds.minX
         for index in subviews.indices {
             if index == 2 && !columns.showInstalled {
@@ -38,6 +86,10 @@ struct UpdateTableGeometry: Layout {
                 }
             } else if index == 4 && !columns.showSource {
                 continue
+            } else if index == 5 || index == 6 {
+                subviews[index].place(at: CGPoint(x: x + widths[index] / 2, y: bounds.minY + mainHeight / 2),
+                                      anchor: .center, proposal: .init(width: widths[index], height: nil))
+                x += widths[index] + Self.spacing
             } else if compact, index == 4 {
                 let nameX = bounds.minX + widths[0] + Self.spacing
                 subviews[index].place(at: CGPoint(x: nameX, y: bounds.minY + mainHeight + Self.spacing),
@@ -49,20 +101,6 @@ struct UpdateTableGeometry: Layout {
             }
         }
     }
-
-    private func measuredHeights(_ subviews: Subviews, widths: [CGFloat]) -> [CGFloat] {
-        subviews.indices.map { index in
-            if index == 4 && !columns.showSource { return 0 }
-            if index == 2 && !columns.showInstalled && !spansVersions { return 0 }
-            if index == 2 && spansVersions {
-                let width = widths[3] + (columns.showInstalled ? widths[2] + Self.spacing : 0)
-                return subviews[index].sizeThatFits(.init(width: width, height: nil)).height
-            }
-            let width = index == 4 && widths[4] == 0 ? widths[1] : widths[index]
-            return subviews[index].sizeThatFits(.init(width: width, height: nil)).height
-        }
-    }
-
 }
 
 struct UpdateTableColumns<Queue: View, Identity: View, Installed: View, Available: View,
@@ -84,8 +122,8 @@ struct UpdateTableColumns<Queue: View, Identity: View, Installed: View, Availabl
             VStack(alignment: .leading) { if columns.showInstalled || spansVersions { installed() } }
             VStack(alignment: .leading) { available() }
             VStack(alignment: .leading) { if columns.showSource { source() } }
-            VStack { rollback() }.frame(maxWidth: .infinity)
-            VStack { menu() }.frame(maxWidth: .infinity)
+            VStack { rollback() }
+            VStack { menu() }
         }
     }
 }

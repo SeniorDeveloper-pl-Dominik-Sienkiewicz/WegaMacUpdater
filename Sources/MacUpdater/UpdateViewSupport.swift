@@ -242,7 +242,7 @@ struct UpdateSection: View {
     }
 
     var body: some View {
-        WegaCard {
+        WegaCard(clipsContent: false) {
             UpdateGroupHeader(title: title, tint: tint, ordinal: ordinal, count: items.count,
                               note: subtitle, runNote: run?.laneNote(for: Set(items.map(\.kind))), caption: rollbackCaption,
                               selectedCount: items.filter { selected.contains($0.key) }.count,
@@ -441,7 +441,7 @@ struct ManualUpdateSection: View {
     }
 
     var body: some View {
-        WegaCard {
+        WegaCard(clipsContent: false) {
             let keys = items.map(QueuedCaskReplacement.key(for:))
             let queueableKeys = Set(scan.queueableCaskReplacements(for: .all).map(\.key))
             UpdateGroupHeader(title: title, tint: tint, ordinal: ordinal, count: items.count,

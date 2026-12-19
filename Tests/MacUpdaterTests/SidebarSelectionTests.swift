@@ -20,6 +20,13 @@ final class SidebarSelectionTests: XCTestCase {
         }
     }
 
+    func testHistoryRestoresIndependentlyOfUndo() {
+        XCTAssertEqual(SidebarSelection(rawValue: "history"), .history)
+        XCTAssertEqual(SidebarSelection(rawValue: "rollback"), .rollback)
+        XCTAssertNil(SidebarSelection.history.filter)
+        XCTAssertTrue(everyCase.contains(.history))
+    }
+
     func testAttentionCanBeRestored() {
         XCTAssertEqual(SidebarSelection(rawValue: "updates.attention"), .updates(.attention))
         XCTAssertEqual(SidebarSelection.updates(.attention).rawValue, "updates.attention")

@@ -9,6 +9,7 @@ public enum SidebarSelection: Hashable, Sendable {
     case updates(UpdateFilter)
     case migration
     case inventory
+    case history
     case rollback
     case uninstall
     case cleanup
@@ -31,6 +32,7 @@ extension SidebarSelection: CaseIterable {
         .updates(.security),
         .updates(.attention),
         .inventory,
+        .history,
         .rollback,
         .migration,
         .uninstall,
@@ -49,6 +51,7 @@ extension SidebarSelection: RawRepresentable {
         case "updates.attention": self = .updates(.attention)
         case "migration":        self = .migration
         case "inventory":        self = .inventory
+        case "history":          self = .history
         case "rollback":         self = .rollback
         case "uninstall":        self = .uninstall
         case "cleanup":          self = .cleanup
@@ -66,6 +69,7 @@ extension SidebarSelection: RawRepresentable {
         case .updates(.attention): return "updates.attention"
         case .migration:          return "migration"
         case .inventory:          return "inventory"
+        case .history:            return "history"
         case .rollback:           return "rollback"
         case .uninstall:          return "uninstall"
         case .cleanup:            return "cleanup"

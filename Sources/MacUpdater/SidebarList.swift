@@ -55,6 +55,7 @@ struct SidebarList: View {
                 row(.updates(.all), badge: appsBadge + cliBadge, isDanger: securityBadge > 0, spins: true)
                     .accessibilityLabel(SidebarBadgeCopy.updatesLabel(count: appsBadge + cliBadge, security: securityBadge))
                 row(.inventory)
+                row(.history)
             } header: { header(tr("Biblioteka")) }
             Section(isExpanded: $groups[expanded: .management]) {
                 row(.rollback, badge: rollbackBadge)

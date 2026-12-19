@@ -11,6 +11,7 @@ extension SidebarSelection {
         case .updates:   return .update
         case .migration: return .migration
         case .inventory: return .inventory
+        case .history:   return .history
         case .rollback:  return .rollback
         case .uninstall: return .uninstall
         case .cleanup:   return .cleanup
@@ -24,6 +25,7 @@ extension SidebarSelection {
         case .updates:            return tr("Aktualizacje")
         case .migration:          return tr("Do Homebrew")
         case .inventory:          return tr("Spis aplikacji")
+        case .history:            return tr("Historia")
         case .rollback:           return tr("Cofnij aktualizacje")
         case .uninstall:          return tr("Odinstaluj aplikacje")
         case .cleanup:            return tr("Porządki")
@@ -43,6 +45,7 @@ extension SidebarSelection {
         case .updates(.attention): return "exclamationmark.triangle"
         case .migration:          return "arrow.right.doc.on.clipboard"
         case .inventory:          return "tablecells"
+        case .history:            return "clock.arrow.circlepath"
         case .rollback:           return "arrow.uturn.backward.circle"
         case .uninstall:          return "trash"
         case .cleanup:            return "sparkles"
@@ -54,6 +57,7 @@ extension SidebarSelection {
     static func forTab(_ tab: SidebarTab) -> SidebarSelection {
         switch tab {
         case .update:    return .updates(.all)
+        case .history:   return .history
         case .rollback:  return .rollback
         case .uninstall: return .uninstall
         case .cleanup:   return .cleanup

@@ -22,7 +22,7 @@ struct SidebarGroups {
 extension SidebarSelection {
     var sidebarGroup: SidebarGroups.Group {
         switch self {
-        case .updates, .inventory: .library
+        case .updates, .inventory, .history: .library
         case .rollback, .migration, .uninstall, .cleanup: .management
         case .logs: .diagnostics
         }

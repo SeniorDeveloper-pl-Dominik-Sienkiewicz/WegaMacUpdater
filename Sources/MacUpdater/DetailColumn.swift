@@ -248,6 +248,8 @@ struct DetailColumn: View {
                         duplicateReviewBundleIdentifier = nil
                         onNavigate(.uninstall)
                     }, initialSearch: inventorySearch)
+                case .history:
+                    UpdateHistoryView(onNavigate: navigate(fromBanner:))
                 case .rollback:
                     RollbackView(onNavigate: navigate(fromBanner:))
                 case .logs:

@@ -9,6 +9,7 @@ import MacUpdaterCore
 /// `SidebarSelection.hint`.
 enum SidebarTab: String, Identifiable {
     case update    = "update"
+    case history   = "history"
     case rollback  = "rollback"
     case uninstall = "uninstall"
     case cleanup   = "cleanup"
@@ -24,13 +25,14 @@ enum SidebarTab: String, Identifiable {
     var hasSearchField: Bool {
         switch self {
         case .update, .logs, .uninstall, .inventory, .cleanup: return true
-        case .rollback, .migration: return false
+        case .history, .rollback, .migration: return false
         }
     }
 
     var hint: String {
         switch self {
         case .update:    return tr("Co do odświeżenia")
+        case .history:   return tr("Ostatnie zmiany aplikacji")
         case .rollback:  return tr("Co da się cofnąć")
         case .uninstall: return tr("Usuń aplikacje")
         case .cleanup:   return tr("Duplikaty i pozostałości")

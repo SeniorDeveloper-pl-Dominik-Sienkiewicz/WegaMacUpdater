@@ -145,6 +145,11 @@ extension ScanStore {
             caskPreparation = nil
         } else {
             switch await prepareForegroundCasks(runnableCaskNames, targetKeys: targetKeys.subtracting(heldForPasswordKeys)) {
+            case .stopped:
+                _ = shouldStopUpdate(before: plannedKeys)
+                updating = false
+                report(run: UpdateRunOutcome(), planned: plannedItems)
+                return
             case .ready(let prepared):
                 caskPreparation = prepared
                 UpdateStageDiagnostics.recordOperation(prepared.operation)
@@ -168,12 +173,6 @@ extension ScanStore {
         // applications, so it covers the whole catalog, not 16 hardcoded tokens. The restart
         // map is passed only as an override for casks whose process name is atypical.
         let runningApplications = runningApplicationInspector.runningApplications()
-        let candidates = RunningCaskDetector.runningApps(
-            tokens: runnableCaskNames,
-            appPaths: caskPreparation?.appPaths ?? [:],
-            running: runningApplications,
-            overrides: MacUpdaterConstants.restartMap
-        )
 
         // REL-02 — one outcome per item and source, filled in phase by phase (execution →
         // validation → rollback → rescan). Nothing announces success before every phase
@@ -251,13 +250,17 @@ extension ScanStore {
         // whole set of commands this method may execute. It is also the worst possible
         // moment for it — clearing Homebrew's cache of previous versions removes what a
         // recovery from a bad upgrade would reinstall from.
-        restartCandidates = candidates
+        let attemptedCaskTokens = laneRows.filter { $0.item.kind == .cask && $0.outcome != nil }.map { $0.item.name }
+        restartCandidates = RunningCaskDetector.runningApps(
+            tokens: attemptedCaskTokens, appPaths: caskPreparation?.appPaths ?? [:],
+            running: runningApplications, overrides: MacUpdaterConstants.restartMap
+        )
         restartDockerBundleURLs = dockerRestartBundles(
-            tokens: runnableCaskNames, appPaths: caskPreparation?.appPaths ?? [:], running: runningApplications
+            tokens: attemptedCaskTokens, appPaths: caskPreparation?.appPaths ?? [:], running: runningApplications
         )
         restartDiagnosticOperationIDs.removeAll()
         if let operationID = caskPreparation?.operation.operation.id {
-            for candidate in candidates { restartDiagnosticOperationIDs[candidate.processName] = operationID }
+            for candidate in restartCandidates { restartDiagnosticOperationIDs[candidate.processName] = operationID }
         }
 
         // Re-query brew/mas so the list reflects reality, not optimistic clearing.
@@ -370,7 +373,7 @@ extension ScanStore {
         // REL-12 — a run the user stopped is never announced as a finished one.
         let interrupted = updateInterruption.didSkipWork
         if interrupted {
-            reportInterruptedRun(upgraded: summary.upgraded.count)
+            reportInterruptedRun(upgraded: report.updatedCount)
             announcer.announce(AnnouncementCopy.runStopped(updated: report.updatedCount, total: report.plannedCount))
         } else {
             announcer.announce(AnnouncementCopy.runFinished(
@@ -390,7 +393,12 @@ extension ScanStore {
             WegaLog.info(.homebrew, "Zaktualizowano \(count) pakietów")
             return
         }
-        // A stop that left only untouched rows behind is a stop, and `reportInterruptedRun` said so.
+        if report.publisherReviewOnly {
+            emitActivitySignal(.idle)
+            emitWegaState(WegaState(pose: .alert, line: tr("Zmienił się podpis producenta")))
+            WegaLog.warning(.homebrew, "Zmienił się podpis producenta")
+            return
+        }
         if interrupted && summary.allItemsUpgraded { return }
 
         let failedNames = summary.notUpgraded.map(\.name)

@@ -209,7 +209,8 @@ enum CaskRollbackGuard {
         tokens: [String],
         appPaths: [String: URL],
         snapshots: [String: URL],
-        operation: UpdateOperationSession
+        operation: UpdateOperationSession,
+        onRollback: ((String, Bool) -> Void)? = nil
     ) async -> [String: Outcome] {
         var outcomes: [String: Outcome] = [:]
 
@@ -220,7 +221,8 @@ enum CaskRollbackGuard {
                 snapshotURL: snapshots[token],
                 validationURL: appURL,
                 publisherBaseline: .ledger,
-                bundleIdentityBaseline: .unchecked
+                bundleIdentityBaseline: .unchecked,
+                onRollback: onRollback
             )
             // REL-07 — the decision matrix that produced this verdict also drives the durable
             // rolled-back mark: a restored build is remembered so `ManualUpdateScanner` can
@@ -287,7 +289,8 @@ enum CaskRollbackGuard {
         snapshotURL: URL,
         validationURL: URL,
         expecting: Expectation,
-        operation: UpdateOperationSession? = nil
+        operation: UpdateOperationSession? = nil,
+        onRollback: ((String, Bool) -> Void)? = nil
     ) async -> Outcome {
         let outcome = await verify(
             token: token,
@@ -295,7 +298,8 @@ enum CaskRollbackGuard {
             validationURL: validationURL,
             publisherBaseline: .expected(expecting.teamID),
             bundleIdentityBaseline: .expected(expecting.bundleIdentifier),
-            arrivalEvidence: .forcedReinstall(expectedVersion: expecting.version)
+            arrivalEvidence: .forcedReinstall(expectedVersion: expecting.version),
+            onRollback: onRollback
         )
         // REL-07 — the conscious "Aktualizuj przez Brew" retry lands here: a healthy result
         // clears the mark (the force-reinstall repaired the Caskroom metadata in the same pass),
@@ -312,7 +316,8 @@ enum CaskRollbackGuard {
         validationURL: URL,
         expecting: Expectation,
         operation: UpdateOperationSession? = nil,
-        dependencies: Dependencies = .live
+        dependencies: Dependencies = .live,
+        onRollback: ((String, Bool) -> Void)? = nil
     ) async -> Outcome {
         let outcome = await verify(
             token: token,
@@ -321,7 +326,8 @@ enum CaskRollbackGuard {
             publisherBaseline: .expected(expecting.teamID),
             bundleIdentityBaseline: .expected(expecting.bundleIdentifier),
             arrivalEvidence: .forcedReinstall(expectedVersion: expecting.version),
-            dependencies: dependencies
+            dependencies: dependencies,
+            onRollback: onRollback
         )
         dependencies.applyRollbackLedger(token, outcome)
         operation?.recordVerdict(token: token, verdict: outcome)
@@ -336,7 +342,8 @@ enum CaskRollbackGuard {
         publisherBaseline: PublisherBaseline,
         bundleIdentityBaseline: BundleIdentityBaseline,
         arrivalEvidence: CaskArrivalEvidence = .versionChange,
-        dependencies: Dependencies? = nil
+        dependencies: Dependencies? = nil,
+        onRollback: ((String, Bool) -> Void)? = nil
     ) async -> Outcome {
         UpdateDiagnostics.record("validation.started", fields: [
             "token": token, "appPath": validationURL.path, "snapshotAvailable": String(snapshotURL != nil),
@@ -347,7 +354,9 @@ enum CaskRollbackGuard {
             to appURL: URL,
             preservingSnapshot: Bool = false
         ) async -> Bool {
-            await Self.restoreSnapshot(
+            onRollback?(token, true)
+            defer { onRollback?(token, false) }
+            return await Self.restoreSnapshot(
                 snapshot,
                 to: appURL,
                 preservingSnapshot: preservingSnapshot,

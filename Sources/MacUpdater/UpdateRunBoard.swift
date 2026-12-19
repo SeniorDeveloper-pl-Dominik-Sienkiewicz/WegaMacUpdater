@@ -50,15 +50,8 @@ enum UpdateRunLane: Hashable, Sendable, CaseIterable {
         }
     }
 
-    /// Whether the lane asks the stop switch before it starts. The App Store batch does; the
-    /// formula batch starts with the run and has no gate of its own, so a stop request never
-    /// makes it read „nie zacznę”.
-    var stopsBeforeStarting: Bool {
-        switch self {
-        case .formulae: return false
-        case .appStore: return true
-        }
-    }
+    /// Both batch calls check the cooperative stop request before starting.
+    var stopsBeforeStarting: Bool { true }
 }
 
 extension CaskValidationVerdict {
@@ -86,6 +79,8 @@ struct UpdateRunBoard: Equatable, Sendable {
     /// Only `.cask` and `.npm` keys: the two sources whose lanes answer per row.
     var rows: [String: UpdateRunRowStatus] = [:]
     var lanes: [UpdateRunLane: UpdateRunRowStatus] = [:]
+    var items: [OutdatedItem] = []
+    var rollingBack: Set<String> = []
 
     static let idle = UpdateRunBoard()
 }

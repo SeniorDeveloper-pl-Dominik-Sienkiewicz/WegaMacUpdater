@@ -482,7 +482,9 @@ missing versions for candidates that still require a cask check.
 Unit-test settings fixtures keep values in memory and clear them during teardown, avoiding
 `wega.tests.*.plist` files in the user's preferences directory. They cover settings logic,
 not persistence between processes; see [isolated defaults](CONTRIBUTING.md#isolated-userdefaults).
-Commands and quality gates are documented in
+The operation coordinator tests synchronize against actual queued operations and reader
+release events. [Dependency update proposals](CONTRIBUTING.md#dependency-update-proposals)
+cover pinned GitHub Actions and SwiftLint. Commands and quality gates are documented in
 [Building and testing](docs/building.md#build-and-test).
 
 ## License

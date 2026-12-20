@@ -20,7 +20,7 @@ If you are a **user** looking for how to install and use the app, see the
   ```bash
   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
   ```
-- **[SwiftLint](https://github.com/realm/SwiftLint)** — `brew install swiftlint` locally. CI pins **0.65.0** (`SWIFTLINT_VERSION` in `.github/workflows/build.yml`); if `--strict` disagrees between your machine and CI, match that version.
+- **[SwiftLint](https://github.com/realm/SwiftLint)** — `brew install swiftlint` locally. CI pins the version in `SWIFTLINT_VERSION` (`.github/workflows/build.yml`); if `--strict` disagrees between your machine and CI, match that version.
 - **Homebrew** and **`mas`** are optional at build time but useful for exercising the app.
 
 ## Build and test
@@ -157,16 +157,26 @@ callback) sees the process-wide language instead. `LanguageScopeTests` fails if 
 
 ## Continuous integration
 
-Every pull request to `main` runs the jobs defined in the **reusable workflow** [`.github/workflows/build.yml`](.github/workflows/build.yml), invoked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The release pipeline (`release.yml`) `uses:` the same reusable workflow, on the same `xcode-27` runner and pinned Xcode 27.2 / SwiftLint 0.65.0 toolchain, so CI and release can never drift:
+Every pull request to `main` runs the jobs defined in the **reusable workflow** [`.github/workflows/build.yml`](.github/workflows/build.yml), invoked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The release pipeline (`release.yml`) `uses:` the same reusable workflow, on the same `xcode-27` runner and pinned Xcode 27.2 and SwiftLint toolchain, so CI and release can never drift:
 
 | Job | What it checks |
 | --- | --- |
 | **Build & Test** | `swift build --build-tests` + `swift test`, with coverage: the wall-clock suites serially first, then the rest; both runs feed the coverage report |
-| **SwiftLint** | `swiftlint lint --strict` (warnings fail), pinned SwiftLint 0.65.0 |
+| **SwiftLint** | `swiftlint lint --strict` (warnings fail), the exact `SWIFTLINT_VERSION` pin |
 | **Package** | `scripts/build-pkg.sh` builds a universal `.pkg`, then `scripts/verify-bundle.sh` gates bundle layout, helper signature and required resources (notarization/stapling on signed release builds) |
 | **Catalog signature** | verifies the catalog's Ed25519 signature, in whichever shape it ships — see below |
 | **SonarCloud** | static analysis + coverage gate (skipped until `SONAR_TOKEN` is set); defined in `ci.yml` |
 | **Weakened tests** | a warning, never a failure, about tests the pull request removes, changes or disables; defined in `test-weakening.yml` |
+
+### Dependency update proposals
+
+[Renovate configuration](.github/renovate.json) prepares weekly reviewed pull requests
+for SHA-pinned GitHub Actions and the exact SwiftLint version in the reusable workflow,
+with at most three concurrent PRs, no automerge and no independent vulnerability-fix
+queue. GitHub's existing security alerts remain available for manual review. Xcode,
+the runner image and the organization-owned Platform workflow stay manually managed.
+The repository owner activates the Renovate GitHub App separately if desired; the
+configuration does not grant permissions or run the bot by itself.
 
 ## The catalog signature gate
 

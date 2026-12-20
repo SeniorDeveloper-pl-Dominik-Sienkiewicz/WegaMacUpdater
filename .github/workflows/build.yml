@@ -9,7 +9,7 @@ name: Build
 # Pinned toolchain — single source of truth, bump here:
 #   Xcode 27.2 / Swift 6.0 on the `xcode-27` runner image (GitHub public preview; the
 #   `macos-26` image carries Xcode 26 only) → CONTRIBUTING.md, docs/building.md, RELEASING.md
-#   SwiftLint 0.65.0      → .swiftlint.yml
+#   SwiftLint              → SWIFTLINT_VERSION below (Renovate proposes reviewed changes)
 # `latest-stable` / bare `brew install swiftlint` are deliberately avoided: with a `--strict`
 # lint gate, a new SwiftLint release promoting a new rule to an error would break the build the
 # day it ships, on a toolchain no commit ever chose.

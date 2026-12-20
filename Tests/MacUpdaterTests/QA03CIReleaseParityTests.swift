@@ -1,4 +1,5 @@
 import Foundation
+import MacUpdaterCore
 import Testing
 
 /// QA-03 — CI/release rozjechane: `macos-15` vs `macos-26`, brak lint w release, zero wydań.
@@ -55,10 +56,14 @@ struct QA03CIReleaseParityTests {
         #expect(release.contains("xcode-version: '27.2'"))
 
         // A floating SwiftLint under `--strict` fails the day it ships a new rule. Pin the version
-        // (.swiftlint.yml already references 0.65.0) and install it from a fixed release asset
-        // instead of whatever `brew install swiftlint` has today.
-        #expect(reusable.contains("0.65.0"))
-        #expect(reusable.contains("releases/download/"))
+        // Keep one explicit release pin no older than the 0.65.0 baseline used by
+        // .swiftlint.yml, and ensure the download uses that pin instead of a floating release.
+        let pins = try captures(of: #"(?m)^  SWIFTLINT_VERSION: '([0-9]+\.[0-9]+\.[0-9]+)'$"#, in: reusable)
+        #expect(pins.count == 1)
+        let pin = try #require(pins.first)
+        #expect(compareVersions(pin, "0.65.0", scheme: .semver) == .orderedSame ||
+                compareVersions(pin, "0.65.0", scheme: .semver) == .orderedDescending)
+        #expect(reusable.contains("releases/download/${SWIFTLINT_VERSION}/portable_swiftlint.zip"))
     }
 
     // MARK: - Release cannot outrun the quality gates

@@ -28,12 +28,10 @@ public extension UpdatePlanner {
 
 extension UpdatePlanner {
     static func vendorVersionOrder(_ vendor: ManualOutdatedApp, caskVersion: String?) -> VersionOrder {
-        switch vendor.source {
-        case .cask, .mas, .obsidian: return .unknown
-        default: break
-        }
-        guard vendor.completionRequirement?.field != .sharedPackage,
-              let vendorVersion = vendor.availableVersion, let caskVersion else { return .unknown }
+        guard comparableFeed(vendor), let vendorVersion = vendor.availableVersion, let caskVersion else { return .unknown }
+        // A bare build counter is not a release. Sparkle can supply both as "release (build)".
+        if let target = vendor.completionRequirement, target.field == .buildVersion,
+           vendor.explicitRelease != vendorVersion, !vendorVersion.hasSuffix(" (\(target.version))") { return .unknown }
         // The shared tolerant parser can ignore opaque components. Only complete numeric
         // release/build encodings justify hiding another source's offer.
         let numericVersion = #"^\d+(?:\.\d+)*(?:[,+]\d+(?:\.\d+)*|-\d+| \(\d+\))?$"#
@@ -50,19 +48,47 @@ extension UpdatePlanner {
         version.contains(where: { ",+- (".contains($0) }) || version.split(separator: ".").count > 3
     }
 
-    static func preferredUpdate(_ candidate: ManualOutdatedApp, over existing: ManualOutdatedApp) -> Bool {
-        let order: VersionOrder
-        if case .cask = candidate.source {
-            if candidate.rolledBack { return true }
-            order = vendorVersionOrder(existing, caskVersion: candidate.availableVersion)
-            if order == .orderedAscending { return true }
-            if order == .orderedDescending { return false }
-        } else if case .cask = existing.source {
-            if existing.rolledBack { return false }
-            order = vendorVersionOrder(candidate, caskVersion: existing.availableVersion)
-            if order == .orderedDescending { return true }
-            if order == .orderedAscending { return false }
+    /// Scan results arrive in arbitrary order. A stable starting order keeps an
+    /// incomparable third offer from changing the winner between identical scans.
+    static func preferredOffer(in offers: [ManualOutdatedApp]) -> ManualOutdatedApp? {
+        let ranked = offers.sorted {
+            let lhs = ($0.source.priority, $0.source.badgeLabel, $0.availableVersion ?? "")
+            let rhs = ($1.source.priority, $1.source.badgeLabel, $1.availableVersion ?? "")
+            return lhs < rhs
         }
-        return candidate.source.priority > existing.source.priority
+        if let retry = ranked.first(where: { $0.rolledBack }) { return retry }
+        return ranked.reduce(nil as ManualOutdatedApp?) { winner, candidate in
+            guard let winner else { return candidate }
+            if case .cask = winner.source {
+                return vendorVersionOrder(candidate, caskVersion: winner.availableVersion) == .orderedAscending
+                    ? winner : candidate
+            }
+            if case .cask = candidate.source {
+                return vendorVersionOrder(winner, caskVersion: candidate.availableVersion) == .orderedDescending
+                    ? winner : candidate
+            }
+            return feedOrder(winner, candidate) == .orderedDescending ? winner : candidate
+        }
+    }
+
+    private static func feedOrder(_ first: ManualOutdatedApp, _ second: ManualOutdatedApp) -> VersionOrder {
+        guard comparableFeed(first), comparableFeed(second) else { return .unknown }
+        let left = first.completionRequirement
+        let right = second.completionRequirement
+        let scheme = left?.scheme ?? .buildNumbered
+        guard (left?.field ?? .shortVersion) == (right?.field ?? .shortVersion),
+              scheme == (right?.scheme ?? .buildNumbered) else { return .unknown }
+        if let left, let right, scheme != .buildNumbered || left.field == .buildVersion {
+            return compareVersions(left.version, right.version, scheme: scheme)
+        }
+        return vendorVersionOrder(first, caskVersion: second.availableVersion)
+    }
+
+    private static func comparableFeed(_ item: ManualOutdatedApp) -> Bool {
+        guard item.completionRequirement?.field != .sharedPackage else { return false }
+        switch item.source {
+        case .wega, .mas, .obsidian, .cask: return false
+        default: return true
+        }
     }
 }

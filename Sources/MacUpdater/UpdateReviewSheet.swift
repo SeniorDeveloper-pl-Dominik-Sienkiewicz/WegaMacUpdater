@@ -32,6 +32,10 @@ struct UpdateReviewSheet: View {
                             UpdateReviewSummaryView(scan: scan, targets: review.targets,
                                                     replacements: review.replacements, filter: filter)
                         }
+                        if current && casks.count + review.replacements.count > 1 {
+                            Text(tr("Po próbie cofnięcia lub zmianie wydawcy wstrzymam kolejne aplikacje Homebrew. Rozpoczęte operacje dokończę."))
+                                .font(.wega(.subheadline))
+                        }
                         ForEach(review.targets) { item in
                             target(item, label: names[item.key], current: current)
                             Divider()
@@ -87,6 +91,10 @@ struct UpdateReviewSheet: View {
                 }
                 .disabled(!current)
             }
+            if current {
+                Text(UpdateHealthCopy.impact(item.kind, protection: scan.caskProtection[item.name]))
+                    .font(.wega(.footnote)).foregroundStyle(.secondary)
+            }
             if item.kind == .cask {
                 if let path, replacement == nil {
                     Text((path.path as NSString).abbreviatingWithTildeInPath)
@@ -98,7 +106,7 @@ struct UpdateReviewSheet: View {
                                        mayNeedPassword: review.profiles[item.name]?.mayRequireAdminPassword ?? false,
                                        size: scan.caskSizes[item.name])
                     TrustPanel(path: path, caskChecksum: caskChecksumSignal(token: item.name, downloads: review.downloads),
-                               caskToken: item.name, probeKey: item.key)
+                               caskToken: item.name, probeKey: item.key, rollback: scan.caskProtection[item.name])
                         .id(review.id.uuidString + item.key)
                 }
             }

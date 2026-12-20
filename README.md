@@ -366,7 +366,8 @@ default. The file report shows what reached the Trash, what was already absent a
 what stayed on disk.
 
 Select an Inventory row to inspect that installation, open its update or rule,
-or review uninstallation. History links failures to Logs, where Wega labels the
+or review uninstallation. The inspector explains missing updates and shows the versions
+reported by each source, including releases hidden by a rule. History links failures to Logs, where Wega labels the
 general filter if it cannot identify the exact operation and package.
 
 In Inventory, choose **Size** from the **Sort** menu to measure installations and list the largest first.
@@ -374,6 +375,9 @@ Click a result for the bundle, cache and application support breakdown. **Change
 menu ranks their growth since the previous local measurement. Change details identify the
 largest growing measured component, including ties, when the measurements are comparable.
 Refresh Inventory while viewing sizes to take another measurement.
+**App disk usage** in Inventory and **Cleanup → Tools** shows the measured total,
+cache and user data subtotals, and how many results were incomplete or bundle-only.
+The summary uses the whole inventory and provides no removal controls.
 The **Large and last opened 90+ days ago** filter combines sizes with Spotlight's
 last-opened date and offers an uninstall review for the selected copy.
 
@@ -392,8 +396,10 @@ can confirm a current or outdated copy; missing identities and duplicate copies 
 Vendor feeds run even when Homebrew tracks an app. Comparable offers for the same verified
 installation appear once, using the newer version and its update action. Raw source evidence
 is retained; incomparable versions and Obsidian's separate package updates remain distinct.
-A vendor build of the release a cask names counts as that release, while a cask build the
-vendor does not state stays incomparable. The same reconciliation controls background update candidates.
+When Sparkle and a vendor feed report different targets, Wega compares compatible version
+fields and schemes, then uses source priority for ties or incomparable offers. A bare build
+number cannot replace a cask release. A vendor build of the release a cask names counts as
+that release. A cask build the vendor does not state stays incomparable. The same reconciliation controls background update candidates.
 Apps already listed by `brew outdated` skip the redundant cask-version lookup while keeping
 their independent vendor checks. Missing versions for other cask candidates remain visible
 as incomplete checks.

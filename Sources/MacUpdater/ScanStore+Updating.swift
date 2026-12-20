@@ -331,7 +331,7 @@ extension ScanStore {
         let report = UpdateRunReport.make(
             planned: planned, summary: summary,
             skippedKeys: updateInterruption.skippedKeys, heldForPasswordKeys: heldForPasswordKeys,
-            wasStopped: updateInterruption.didSkipWork,
+            heldForSafetyKeys: heldForSafetyKeys, wasStopped: updateInterruption.didSkipWork,
             startedAt: runBoard.startedAt, finishedAt: dependencies.now(),
             caskOperationID: caskOperationID, caskAppPaths: caskAppPaths,
             replacementOperations: replacementOperations, stillOutdatedKeys: stillOutdatedKeys,

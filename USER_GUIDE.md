@@ -191,6 +191,10 @@ them.
 
 ### Checking status in Inventory
 
+Open **Inventory health** beside **Refresh Inventory** for counts across all
+installations. Wega separates missing check dates from checks at least 30 days old.
+Run an update scan to refresh these results.
+
 Click an app name to inspect that installed copy. Wega keeps the search, filters,
 sort order and scroll position while you visit another section of the window.
 A new search from Updates starts a fresh query. The inspector links to the matching
@@ -219,7 +223,9 @@ component grew. This comparison requires a complete measurement with the same sc
 both times. A dash indicates that
 the two measurements could not be compared. This happens for a newly seen copy, an
 unreadable folder, or a total whose treatment of shared data changed. Wega keeps
-the last measurement locally between launches.
+the latest size breakdown and up to twelve comparable totals locally between
+launches. Select the app and expand **Size history** after two complete measurements.
+Changing the measured scope, path or bundle identifier starts a new series.
 
 Use **Large and last opened 90+ days ago** in the Inventory filters to find apps
 larger than 1 GB that were last opened at least 90 days ago. Each copy uses its own

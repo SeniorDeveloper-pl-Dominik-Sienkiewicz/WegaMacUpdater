@@ -159,6 +159,7 @@ extension ScanStore {
         )
         if verdicts[token]?.failsTheRunRow == true { markRunRow(item.key, .failed) }
         if outcome.isSuccessful { creditUnit() }
+        caskBatchGate.observe(verdicts[token])
         return LaneItemResult(item: item, outcome: outcome, validation: verdicts[token])
     }
 
@@ -317,6 +318,14 @@ extension ScanStore {
         return inPlanOrder(results, plan: items)
     }
 
+    func holdForSafety(_ key: String) -> Bool {
+        guard caskBatchGate.isClosed else { return false }
+        heldForSafetyKeys.insert(key)
+        markRunRow(key, .notStarted)
+        UpdateDiagnostics.record("upgrade.skipped", fields: ["reason": "previousCaskValidation"])
+        return true
+    }
+
     /// REL-12 — the stop switch moved from "before a phase" to "before a row is let out of
     /// the queue". A row already running finishes: killing `brew` mid-install leaves a
     /// half-replaced bundle in /Applications, which is the very state the `--force` retry
@@ -331,6 +340,7 @@ extension ScanStore {
             markRunRow(item.key, .notStarted)
             return LaneItemResult(item: item, outcome: nil)
         }
+        if holdForSafety(item.key) { return LaneItemResult(item: item, outcome: nil) }
         if mayAskForPassword, holdsPasswordPrompt(for: item) {
             return LaneItemResult(item: item, outcome: nil)
         }

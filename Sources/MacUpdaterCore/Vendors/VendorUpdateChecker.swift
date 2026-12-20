@@ -135,7 +135,8 @@ public extension VendorUpdateChecker {
             ])
             return recordVendorResult(result, app: app, reason: "vendor_decision")
         case .candidate(let candidate):
-            let upgrade = isUpgrade(installed: candidate.installed, latest: candidate.latest, scheme: candidate.scheme)
+            let order = compareVersions(candidate.installed, candidate.latest, scheme: candidate.scheme)
+            let upgrade = order == .orderedAscending
             UpdateDiagnostics.record("vendor.parse", fields: [
                 "checker": String(describing: Self.self),
                 "bundleIdentifier": app.bundleIdentifier ?? "unknown",
@@ -143,6 +144,7 @@ public extension VendorUpdateChecker {
                 "source": candidate.source.badgeLabel, "scheme": String(describing: candidate.scheme),
                 "versionField": String(describing: candidate.installedVersionField), "isUpgrade": String(upgrade),
             ])
+            guard order != .unknown else { return recordVendorResult(.failed, app: app, reason: "incomparable_versions") }
             guard upgrade else { return recordVendorResult(.upToDate, app: app, reason: "version_comparison") }
             let result = ManualCheckResult.outdated(ManualOutdatedApp(
                 name: app.name,

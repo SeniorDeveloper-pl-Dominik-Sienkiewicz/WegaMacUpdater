@@ -3,15 +3,21 @@ import Foundation
 public struct SparkleUpdateChecker: VendorUpdateChecker {
     public let client: HTTPClient
     private let feedOverrides: [String: String]
+    private let vlcArchitecture: @Sendable (URL) -> MacVendorArchitecture?
 
-    public init(client: HTTPClient = .shared, feedOverrides: [String: String] = SparkleFeedOverrides.defaults) {
+    public init(client: HTTPClient = .shared, feedOverrides: [String: String] = SparkleFeedOverrides.defaults,
+                vlcArchitecture: @escaping @Sendable (URL) -> MacVendorArchitecture? = MacVendorArchitecture.installed) {
         self.client = client
         self.feedOverrides = feedOverrides
+        self.vlcArchitecture = vlcArchitecture
     }
 
     /// Returns the plan for an app that exposes an HTTPS Sparkle feed, or nil when no feed
     /// resolves (or it isn't HTTPS) — in which case the checker makes no request.
     public func plan(for app: ApplicationInfo) -> VendorCheckPlan? {
+        if app.bundleIdentifier == "org.videolan.vlc" {
+            return vlcPlan(for: app)
+        }
         guard let feedURL = resolveFeedURL(for: app) else { return nil }
 
         // SEC-09: a version check over plain HTTP is MITM-able (spoofed "outdated"
@@ -21,6 +27,27 @@ public struct SparkleUpdateChecker: VendorUpdateChecker {
         return VendorCheckPlan(request: HTTPRequest(url: feedURL, enableETag: true)) { data in
             Self.evaluate(data: data, app: app, source: .sparkle)
         }
+    }
+
+    /// VLC publishes the release version as `sparkle:version`; compare it with the
+    /// installed short version rather than assuming its build field has the same semantics.
+    private func vlcPlan(for app: ApplicationInfo) -> VendorCheckPlan? {
+        guard let installed = app.version, Self.isVLCRelease(installed),
+              let platform = vlcArchitecture(app.path)?.vlcPlatform,
+              let url = AppEndpoints.shared.vlcAppcastURL(platform: platform) else { return nil }
+        return VendorCheckPlan(request: HTTPRequest(url: url, enableETag: true)) { data in
+            guard let candidates = AppcastParser.parsedCandidates(data: data), !candidates.isEmpty,
+                  candidates.allSatisfy({ Self.isVLCRelease($0.buildVersion ?? "") }),
+                  let result = AppcastParser.parseResult(data: data, installedVersion: installed, installedBuildVersion: installed),
+                  let latest = result.latest.buildVersion else { return .decided(.failed) }
+            return .candidate(VendorCandidate(latest: latest, installed: installed, source: .sparkle,
+                releaseNotes: ReleaseNotes(history: result.history, link: result.latest.releaseNotesLink), scheme: .numericBuild))
+        }
+    }
+
+    private static func isVLCRelease(_ version: String) -> Bool {
+        let count = version.split(separator: ".", omittingEmptySubsequences: false).count
+        return (3...4).contains(count) && compareVersions(version, version, scheme: .numericBuild) == .orderedSame
     }
 
     static func evaluate(data: Data, app: ApplicationInfo, source: ManualOutdatedApp.UpdateSource) -> VendorEvaluation {

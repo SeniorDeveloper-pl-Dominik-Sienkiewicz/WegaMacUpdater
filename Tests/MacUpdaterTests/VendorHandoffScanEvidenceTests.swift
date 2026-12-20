@@ -77,6 +77,22 @@ struct VendorHandoffScanEvidenceTests {
         #expect(closed.isEmpty)
     }
 
+    @Test func staleCurrentAnswerCannotOverrideAnUnreachedDiskTarget() {
+        var scan = logiCheck(version: "2.9.994631")
+        scan.sources = [.init(source: "logi-options+", outcome: .current)]
+        #expect(VendorHandoffScanEvidence.confirmedCurrent(
+            [logiHandoff()], installationChecks: [scan], stillOutdated: []
+        ).isEmpty)
+    }
+
+    @Test func conflictingOutdatedSourceKeepsTheHandoffDespiteDiskTarget() {
+        var scan = logiCheck(version: "2.9.1013853")
+        scan.sources = [.init(source: "logi-options+", outcome: .current), .init(source: "Sparkle", outcome: .outdated)]
+        #expect(VendorHandoffScanEvidence.confirmedCurrent(
+            [logiHandoff()], installationChecks: [scan], stillOutdated: []
+        ).isEmpty)
+    }
+
     @Test func aReachedVersionOfAnotherBundleKeepsTheHandoff() {
         var foreign = logiCheck(version: "2.9.1013853")
         foreign = InstallationCheck(

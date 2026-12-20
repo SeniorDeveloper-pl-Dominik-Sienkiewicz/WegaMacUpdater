@@ -38,6 +38,8 @@ public struct AppEndpoints: Decodable, Sendable, Equatable {
     public let discordUpdate: String
     public let signalUpdate: String
     public let chromeVersions: String
+    public let braveVersions: String
+    public let vlcAppcast: String
     public let edgeProducts: String
     public let edgeDownload: String
     public let firefoxVersions: String
@@ -113,6 +115,14 @@ public struct AppEndpoints: Decodable, Sendable, Equatable {
 
     public func discordUpdateURL(channel: String, version: String) -> URL? {
         URL(string: Self.fill(discordUpdate, ["channel": channel, "version": version]))
+    }
+
+    public func braveVersionsURL(platform: String) -> URL? {
+        URL(string: Self.fill(braveVersions, ["platform": platform]))
+    }
+
+    public func vlcAppcastURL(platform: String) -> URL? {
+        URL(string: Self.fill(vlcAppcast, ["platform": platform]))
     }
 
     public func chromeVersionsURL(channel: String) -> URL? {
@@ -417,6 +427,8 @@ extension AppEndpoints {
             discordUpdate: templateURL(other.discordUpdate, discordUpdate),
             signalUpdate: validURL(other.signalUpdate, signalUpdate),
             chromeVersions: templateURL(other.chromeVersions, chromeVersions),
+            braveVersions: braveVersions,
+            vlcAppcast: vlcAppcast,
             edgeProducts: sameHTTPSOrigin(other.edgeProducts, edgeProducts),
             edgeDownload: sameHTTPSOrigin(other.edgeDownload, edgeDownload),
             firefoxVersions: validURL(other.firefoxVersions, firefoxVersions),

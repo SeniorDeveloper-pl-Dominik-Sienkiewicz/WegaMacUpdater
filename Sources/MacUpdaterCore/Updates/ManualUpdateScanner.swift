@@ -403,6 +403,7 @@ public struct ManualUpdateScanner: Sendable {
             work.append(Self.observed("Discord", app, checker: discordChecker))
             work.append(Self.observed("Signal", app, checker: signalChecker))
             work.append(Self.observed("Chrome", app, checker: chromeChecker))
+            work.append(Self.observed("Brave", app, checker: BraveUpdateChecker(client: vendorClient)))
             if let check = edgeObservation(for: app) { work.append(check) }
             work.append(contentsOf: mozillaChecks(for: app))
             // Obsidian self-updates its ASAR package independently of its installer.

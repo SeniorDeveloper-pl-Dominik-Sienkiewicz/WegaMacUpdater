@@ -145,7 +145,8 @@ matching app is installed. The logos only identify the services.
 | <img src="https://cdn.simpleicons.org/npm" alt="npm" height="16"> npm | Outdated global packages and their upgrade | `npm` CLI: `outdated -g --json`, `install -g <pkg>@latest` | When `npm` is found through Homebrew, Volta, fnm, nvm or the login shell |
 | <img src="https://cdn.simpleicons.org/github/181717/ffffff" alt="GitHub" height="16"> GitHub | Releases of catalog-mapped apps such as Bruno and UTM; Wega's own releases and release notes; the signed app catalog | REST `api.github.com/repos/{repo}/releases`; `app-catalog.json` from `raw.githubusercontent.com`, checked against its Ed25519 signature | On; the catalog refresh runs at every launch; a GitHub token in the Keychain is optional |
 | <img src="https://cdn.simpleicons.org/jetbrains/000000/ffffff" alt="JetBrains" height="16"> JetBrains | Latest release of each installed JetBrains IDE; the update opens Toolbox | REST `data.services.jetbrains.com/products/releases` | For installed JetBrains IDEs |
-| Sparkle appcasts | Newest version of any app that publishes a feed | HTTPS appcast from the app's `SUFeedURL` or the catalog | For apps with an https feed |
+| Sparkle appcasts | Newest version of any app that publishes a feed, including VLC | HTTPS appcast from the app's `SUFeedURL`, catalog or architecture-specific VideoLAN feeds | For apps with a usable HTTPS feed |
+| <img src="https://cdn.simpleicons.org/brave" alt="Brave" height="16"> Brave Browser | Stable desktop releases, matched to the installed executable architecture | HTTPS `versions.brave.com` public release version endpoint | For supported stable Brave installations |
 | <img src="https://cdn.simpleicons.org/googlechrome" alt="Google Chrome" height="16"> Google Chrome | Stable, Beta, Dev and Canary versions | REST `versionhistory.googleapis.com` | When Chrome is installed |
 | <img src="https://cdn.simpleicons.org/googledrive" alt="Google Drive" height="16"> Google Drive | Drive for desktop version | Omaha v3 XML `POST tools.google.com/service/update2` | When Drive is installed |
 | Antigravity | Version of Google's Antigravity IDE | REST update endpoint on `run.app` | When installed |
@@ -329,7 +330,7 @@ restore the previous bundle when replacement fails.
 When a Homebrew update needs more disk space, Wega shows the shortfall and opens Cleanup
 on request. **Check space again** compares the newly available space with that
 update's requirement. **Back to Updates** returns to the previous list so you can retry the queue.
-Vendor handoffs open the owning updater. Details in
+Vendor handoffs open the owning updater. For a known bundle target, scan completion requires the on-disk version to reach that target. An outdated answer from any source keeps the handoff open. Details in
 [Features](docs/features.md).
 
 ## Installation evidence and repair

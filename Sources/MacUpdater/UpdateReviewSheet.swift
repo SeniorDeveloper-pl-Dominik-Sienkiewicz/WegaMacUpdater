@@ -7,6 +7,7 @@ struct UpdateReviewSheet: View {
     let filter: UpdateFilter
     let onConfirm: () -> Void
     let onCancel: () -> Void
+    @State private var assessments = [String: UpdateRisk]()
     @State private var showsCommands = false
 
     var body: some View {
@@ -29,6 +30,10 @@ struct UpdateReviewSheet: View {
                         Text(tr("Nic nie zaznaczono"))
                     } else {
                         if current {
+                            UpdateSimulationView(simulation: UpdateSimulation(
+                                targets: review.targets, protection: review.protection,
+                                downloads: review.downloads, risks: assessments
+                            ))
                             UpdatePreflightPanel(review: review, sizes: scan.caskSizes)
                                 .id(review.id)
                             UpdateReviewSummaryView(scan: scan, targets: review.targets,
@@ -72,6 +77,7 @@ struct UpdateReviewSheet: View {
         }
         .padding(20)
         .frame(minWidth: 520, idealWidth: 660, minHeight: 360, idealHeight: 560)
+        .onChange(of: review.id) { assessments.removeAll() }
         .task(id: current ? review.id : nil) {
             guard current else { return }
             await scan.probeDownloadSizes(targetKeys: review.keys)
@@ -94,6 +100,7 @@ struct UpdateReviewSheet: View {
                 .disabled(!current)
             }
             if current {
+                Text(UpdateSimulationView.versionEvidence(item)).font(.wega(.footnote))
                 Text(UpdateHealthCopy.impact(item.kind, protection: scan.caskProtection[item.name]))
                     .font(.wega(.footnote)).foregroundStyle(.secondary)
             }
@@ -108,7 +115,8 @@ struct UpdateReviewSheet: View {
                                        mayNeedPassword: review.profiles[item.name]?.mayRequireAdminPassword ?? false,
                                        size: scan.caskSizes[item.name])
                     TrustPanel(path: path, caskChecksum: caskChecksumSignal(token: item.name, downloads: review.downloads),
-                               caskToken: item.name, probeKey: item.key, rollback: scan.caskProtection[item.name])
+                               caskToken: item.name, probeKey: item.key, rollback: scan.caskProtection[item.name],
+                               onAssessment: { assessments[item.key] = $0 })
                         .id(review.id.uuidString + item.key)
                 }
             }

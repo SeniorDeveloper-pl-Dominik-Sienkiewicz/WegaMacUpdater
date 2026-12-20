@@ -16,6 +16,10 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
+- **Update simulation.** Review suggested groups by risk and backup coverage, preview their commands and check version sources without changing the queue.
+- **Update diagnostics center.** Find recurring issues in History and save an anonymous report containing only counts.
+- **Bundle size comparison.** See the change in app size when Inventory observes a newer numeric version between measurements.
+
 - **Update preflight.** Review Homebrew app disk estimates and simultaneous resource restrictions. Compare source disagreements and match confidence in Inventory, see unavailable sources in Source Status and review failures by app and source in History.
 
 - **Update planning and recovery.** Review trust signals and likely effects, see recovery suggestions in the report and hold queued foreground casks after a rollback, failed restore or post-install publisher change. A scan reuses Homebrew metadata across checks.

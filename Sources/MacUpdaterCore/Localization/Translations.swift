@@ -12,6 +12,7 @@ public enum Translations {
     /// Canonical ordered list of all translation sections (`type_body_length`); keys never overlap.
     static let sections: [(name: String, entries: [String: String])] = [
         ("base", base),
+        ("updateInsights", updateInsights),
         ("updateHealth", updateHealth),
         ("updatePreflight", updatePreflight),
         ("sidebar", sidebar),

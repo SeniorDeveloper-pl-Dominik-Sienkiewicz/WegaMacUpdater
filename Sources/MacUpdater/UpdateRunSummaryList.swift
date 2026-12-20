@@ -232,6 +232,11 @@ struct UpdateRunResultRow: View {
                     .font(.wega(.subheadline))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if entry.undoneTo == nil, !entry.publisherSettled, !entry.wasHeldForPassword,
+                   let verdict = entry.verdict, let hint = UpdateGuidance.forVerdict(verdict) {
+                    Text(UpdateHealthCopy.advice(hint))
+                        .font(.wega(.footnote)).fixedSize(horizontal: false, vertical: true)
+                }
                 if let undo {
                     RollbackScopeNotice(scope: undo.rollbackScope, compact: true)
                 }

@@ -44,9 +44,14 @@ public struct InventoryFootprintMeasurement: Sendable {
     public let sizes: [InstallationIdentity: InventoryFootprint]
     public let changes: [InstallationIdentity: InventoryFootprintChange]
     public let saved: Bool
+    package struct Sample: Codable, Sendable {
+        package let date: Date
+        package let bytes: Int64
+    }
+    package var history: [InstallationIdentity: [Sample]] = [:]
 }
 
-/// Remembers one completed inventory measurement locally. Revisiting a read reuses its
+/// Retains up to twelve comparable local samples per installation. Revisiting a read reuses its
 /// comparison, so opening the size column twice cannot replace a useful delta with zero.
 public actor InventoryFootprintHistory {
     public static let shared = InventoryFootprintHistory(fileURL: FileScanSnapshotIO.defaultFileURL
@@ -55,6 +60,7 @@ public actor InventoryFootprintHistory {
     private struct Entry: Codable {
         let bundleID: String?
         let size: InventoryFootprint
+        let history: [InventoryFootprintMeasurement.Sample]?
     }
 
     private struct Snapshot: Codable {
@@ -80,7 +86,9 @@ public actor InventoryFootprintHistory {
             let key = app.installation
             guard let size = sizes[key] else { continue }
             let identifier = app.bundleIdentifier?.lowercased()
-            entries[key.rawValue] = Entry(bundleID: identifier, size: size)
+            let samples = Self.samples(for: identifier, size: size, date: measuredAt,
+                                       old: previous?.entries[key.rawValue], oldDate: previous?.measuredAt)
+            entries[key.rawValue] = Entry(bundleID: identifier, size: size, history: samples)
             if let identifier, !identifier.isEmpty, let old = previous?.entries[key.rawValue], identifier == old.bundleID {
                 changes[key] = InventoryFootprintChange(from: old.size, to: size)
             }
@@ -90,10 +98,26 @@ public actor InventoryFootprintHistory {
         var saved = true
         do { try file.write(JSONEncoder().encode(snapshot)) } catch { saved = false }
         lastSnapshot = snapshot
-        let report = InventoryFootprintMeasurement(readAt: readAt, previousDate: previous?.measuredAt,
+        var report = InventoryFootprintMeasurement(readAt: readAt, previousDate: previous?.measuredAt,
                                                    sizes: sizes, changes: changes, saved: saved)
+        for key in sizes.keys { report.history[key] = entries[key.rawValue]?.history }
         lastReport = report
         return report
+    }
+
+    private static func samples(for id: String?, size: InventoryFootprint, date: Date,
+                                old: Entry?, oldDate: Date?) -> [InventoryFootprintMeasurement.Sample] {
+        guard let id, !id.isEmpty else { return [] }
+        var result: [InventoryFootprintMeasurement.Sample] = []
+        if let old, old.bundleID == id, old.size.includesLibrary == size.includesLibrary, let oldDate {
+            if let history = old.history {
+                result = history.filter { $0.bytes >= 0 && $0.date < date && $0.date <= oldDate }
+            } else if let bytes = old.size.totalBytes, oldDate < date {
+                result = [.init(date: oldDate, bytes: bytes)]
+            }
+        }
+        if let bytes = size.totalBytes { result.append(.init(date: date, bytes: bytes)) }
+        return Array(result.suffix(12))
     }
 
     private func load() -> Snapshot? {

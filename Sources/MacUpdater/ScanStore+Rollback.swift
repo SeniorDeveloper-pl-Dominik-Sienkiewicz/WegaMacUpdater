@@ -189,7 +189,7 @@ extension ScanStore {
     /// skipped it — silently, with no log line and no hint in the UI. The hole cannot be
     /// closed (there is nothing to clone), only disclosed: the row gets an honest "no
     /// protection" badge, and the log says so before the upgrade runs, not after.
-    func resolveRollbackProtection() async {
+    func resolveRollbackProtection(scanInfo: BrewCaskInfo? = nil) async {
         let regularTokens = brewOutdated?.casks.map(\.name) ?? []
         let replacementTokens = manualOutdated.compactMap { app -> String? in
             guard case .cask(let token) = app.source,
@@ -203,7 +203,11 @@ extension ScanStore {
             caskProtectionResolved = []
             return
         }
-        let profiles = (try? await model.brewService.caskArtifactProfiles(tokens: tokens.sorted())) ?? []
+        let reuse = ScanProfileReuse(tokens: tokens, info: scanInfo)
+        var profiles = reuse.known
+        if !reuse.missing.isEmpty {
+            profiles += (try? await model.brewService.caskArtifactProfiles(tokens: reuse.missing)) ?? []
+        }
         var verdicts: [String: RollbackProtection.Verdict] = [:]
         for profile in profiles {
             let verdict = RollbackProtection.evaluate(profile: profile)

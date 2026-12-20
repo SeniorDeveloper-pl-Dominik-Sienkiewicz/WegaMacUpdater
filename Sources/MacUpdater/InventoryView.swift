@@ -174,7 +174,9 @@ struct InventoryView: View {
                     .padding(.bottom, 8)
             }
 
-            readLine
+            readLine(report: InventoryHealth(rows: presentations.values.map {
+                ($0.status, CheckAge(lastSuccess: $0.check?.lastSuccessfulCheck, now: now))
+            }))
 
             if let err = errorMessage {
                 ErrorBanner(message: err).padding(.horizontal, 16).padding(.bottom, 8)
@@ -240,7 +242,7 @@ struct InventoryView: View {
 
     /// The read time and "Odśwież spis" get a line of their own: beside the filters they would
     /// not fit the 740 pt detail column at the window's minimum width.
-    private var readLine: some View {
+    private func readLine(report: InventoryHealth) -> some View {
         HStack(spacing: 10) {
             if let read = inventory.lastReadAt {
                 let when = CheckedAtCopy.day(read, now: clock.now)
@@ -251,6 +253,7 @@ struct InventoryView: View {
                     .truncationMode(.tail)
             }
             Spacer(minLength: 8)
+            InventoryHealthButton(report: report)
             Button { Task { await scan() } } label: {
                 Label(tr("Odśwież spis"), systemImage: "arrow.clockwise")
             }

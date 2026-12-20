@@ -140,6 +140,8 @@ final class ScanStore: ObservableObject {
     var passwordHold: SudoPolicyDistrust?
     /// Planned keys this run held for that reason; the report names them.
     var heldForPasswordKeys: Set<String> = []
+    var caskBatchGate = CaskBatchGate()
+    var heldForSafetyKeys: Set<String> = []
     /// F4 — tools the user has not installed. An invitation to install them, not an error.
     @Published var unavailableSources = 0
     /// REL-09 — what each source of the result currently on screen answered. Survives a
@@ -457,6 +459,8 @@ final class ScanStore: ObservableObject {
     /// C2 stage 3 — opens the run's board: every planned cask and npm row, and each batch the
     /// plan has, starts out waiting.
     func beginRunBoard(planned: [OutdatedItem]) {
+        caskBatchGate = CaskBatchGate()
+        heldForSafetyKeys = []
         var board = UpdateRunBoard(startedAt: dependencies.now(), planned: Set(planned.map(\.key)), items: planned)
         for item in planned where item.kind == .cask || item.kind == .npm {
             board.rows[item.key] = .waiting

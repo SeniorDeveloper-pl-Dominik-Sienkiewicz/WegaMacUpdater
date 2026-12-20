@@ -2,6 +2,7 @@ import SwiftUI
 import MacUpdaterCore
 
 struct InventoryInspector: View {
+    @State private var showsHistory = false
     @EnvironmentObject private var inventory: InventoryStore
     @EnvironmentObject private var scan: ScanStore
     @EnvironmentObject private var policies: UpdatePolicyStore
@@ -29,9 +30,20 @@ struct InventoryInspector: View {
                                                           background: menuBar.lastResult)
             InventoryInspectorSummary(app: app, check: checks[app.installation], policies: policies.policiesMap,
                                       activity: inventory.activity[app.installation])
-            if let measurement = inventory.footprintMeasurement, measurement.readAt == inventory.lastReadAt {
+            if !inventory.isScanning, let measurement = inventory.footprintMeasurement, measurement.readAt == inventory.lastReadAt {
                 InventoryFootprintCell(footprint: measurement.sizes[app.installation],
                                        change: measurement.changes[app.installation], showingGrowth: true)
+                if let samples = measurement.history[app.installation], samples.count > 1 {
+                    WegaDisclosure(isExpanded: $showsHistory) {
+                        ForEach(Array(samples.reversed()), id: \.date) { sample in
+                            LabeledContent(sample.date.formatted(date: .abbreviated, time: .shortened),
+                                           value: ByteCountFormatter.string(fromByteCount: sample.bytes, countStyle: .file))
+                        }
+                    } label: {
+                        Text(tr("Historia rozmiaru"))
+                    }
+                    .font(.wega(.footnote))
+                }
             }
             Divider()
             if let key = InventoryDestination.key(for: app, scan: scan) {
@@ -67,6 +79,9 @@ struct InventoryInspectorSummary: View {
             LabeledContent(tr("Źródło"), value: app.isManagedByBrew ? "Homebrew" : app.isManagedByMas ? "App Store" : tr("Ręcznie"))
             Divider()
             Text(state.title).font(.wega(.headline))
+            if CheckAge(lastSuccess: state.check?.lastSuccessfulCheck, now: .now) == .overdue {
+                Label(tr("Ostatnia pełna kontrola co najmniej 30 dni temu. Ponów skan."), systemImage: "clock")
+            }
             if let explanation = state.explanation { Text(explanation) }
             ForEach(Array((state.check?.sources ?? []).enumerated()), id: \.offset) { _, source in
                 Text(state.sourceDetail(source)).font(.wega(.caption))

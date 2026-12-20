@@ -5,7 +5,11 @@ extension ScanStore {
     func runQueuedCaskReplacements(_ replacements: [QueuedCaskReplacement]) async -> [LaneItemResult] {
         var results: [LaneItemResult] = []
         for replacement in replacements {
-            if let result = await replaceQueuedCask(replacement) { results.append(result) }
+            guard !holdForSafety(replacement.item.key) else { continue }
+            if let result = await replaceQueuedCask(replacement) {
+                caskBatchGate.observe(result.validation)
+                results.append(result)
+            }
         }
         return results
     }

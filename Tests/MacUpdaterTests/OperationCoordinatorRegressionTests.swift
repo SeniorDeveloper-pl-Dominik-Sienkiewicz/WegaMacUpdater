@@ -105,7 +105,7 @@ struct OperationCoordinatorRegressionTests {
     }
 }
 
-private actor AsyncLatch {
+actor AsyncLatch {
     private var isOpen = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
 

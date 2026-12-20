@@ -29,6 +29,8 @@ struct UpdateReviewSheet: View {
                         Text(tr("Nic nie zaznaczono"))
                     } else {
                         if current {
+                            UpdatePreflightPanel(review: review, sizes: scan.caskSizes)
+                                .id(review.id)
                             UpdateReviewSummaryView(scan: scan, targets: review.targets,
                                                     replacements: review.replacements, filter: filter)
                         }

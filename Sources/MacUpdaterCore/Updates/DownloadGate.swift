@@ -173,22 +173,10 @@ public enum DownloadGate {
         power: PowerCondition,
         configuration: Configuration
     ) -> Decision {
-        let required = resources.requiredDiskBytes(configuration: configuration)
-        guard let availableDiskBytes else {
-            return .postpone(reason: .diskSpaceUnknown)
-        }
-        guard availableDiskBytes >= required else {
-            return .postpone(reason: .insufficientDisk(required: required, available: availableDiskBytes))
-        }
-        if network.isExpensive { return .postpone(reason: .meteredNetwork) }
-        if network.isConstrained { return .postpone(reason: .lowDataMode) }
-        if power.thermalSerious { return .postpone(reason: .thermal) }
-        if power.onBattery,
-           let fraction = power.batteryFraction,
-           fraction < configuration.lowBatteryThreshold {
-            return .postpone(reason: .lowBattery)
-        }
-        return .allow
+        obstacles(
+            required: resources.requiredDiskBytes(configuration: configuration), available: availableDiskBytes,
+            network: network, power: power, configuration: configuration
+        ).first.map(Decision.postpone) ?? .allow
     }
 
     /// Convenience live read of the thermal signal (cheap, public API). Battery and

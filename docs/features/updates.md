@@ -165,6 +165,15 @@ Per cask it also shows:
   The same measured sizes feed `DownloadGate` instead of the hard-coded 200 MB it used to
   assume.
 
+**Homebrew app download conditions** uses the configured large-download threshold for
+each unknown size when budgeting. The estimate adds download bytes, unpacking space
+(rounded up using the configured multiplier), allocated bytes for each distinct known
+backup path and one safety margin. Missing paths can leave the estimate incomplete.
+The review lists all simultaneous restrictions in order of enforcement, including unknown
+disk capacity, insufficient space, metered or constrained connections, heat and low battery.
+Execution still probes live conditions and acts on the first blocking reason. A takeover
+gets its own check during replacement.
+
 #### One count, everywhere
 
 The window header, the sidebar badge, the menu-bar badge and the background notification all

@@ -225,6 +225,11 @@ the two measurements could not be compared. This happens for a newly seen copy, 
 unreadable folder, or a total whose treatment of shared data changed. Wega keeps
 the latest size breakdown and up to twelve comparable totals locally between
 launches. Select the app and expand **Size history** after two complete measurements.
+When the numeric version increases between two measurements of the same path and
+bundle ID, the inspector also compares the two app bundle sizes and their difference.
+The local baseline stores an optional dotted numeric version. Missing, older or
+incomparable versions do not establish an update. Changes between measurements
+may have other causes.
 Changing the measured scope, path or bundle identifier starts a new series.
 
 Use **Large and last opened 90+ days ago** in the Inventory filters to find apps
@@ -497,6 +502,10 @@ Until your first update finishes with everything installed, a card above the lis
   together. The space forecast includes downloads, unpacking, recognized backup paths
   and your safety margin. Unknown downloads use your large-download threshold for
   budgeting. Use **Check again** after a change. Wega rechecks before downloading.
+- Expand **Simulate without installing** to compare separate batches, starting with
+  lower-risk apps with planned backups. As signature checks finish, the suggested
+  groups can change. Review the source of each version below the simulation.
+  Close the plan with **Cancel** to leave the queue untouched.
 - **Remove from plan** updates the queue and totals. Removing the last item disables
   installation. **Cancel** closes the sheet without installing anything. If the selection,
   source, version or protection changes, refresh the plan and review it again. Choose
@@ -603,6 +612,11 @@ launch test** if one of your apps takes badly to being started and closed unatte
 ### Undo update
 
 Open **Library → History** to review the last 40 update runs, newest first by local day.
+Expand **Update diagnostics center** to see how many runs reported each problem.
+Two or more runs with the same issue trigger a recurring issue label. **Save
+anonymous report…** writes only counts to a text file you choose. This export
+is separate from the full diagnostic ZIP.
+
 Expand **App and source reliability** to see failed items by source and package name
 and their last failure time. Automatic rollbacks and still-outdated versions count
 as failures. Unconfirmed results and publisher alerts without rollback appear separately.

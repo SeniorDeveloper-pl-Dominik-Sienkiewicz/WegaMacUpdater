@@ -1,0 +1,67 @@
+openapi: 3.1.0
+info:
+  title: Microsoft Edge enterprise package metadata consumed by Wega
+  version: 1.0.0
+  description: >-
+    Read-only subset of the public enterprise release feed. Wega checks the installed
+    Stable, Beta or Dev bundle against published MacOS Universal pkg releases. Published
+    packages do not establish client-specific rollout eligibility. No returned artifact URL
+    is opened, downloaded or installed by Wega. This is a consumer contract, not an upstream
+    compatibility guarantee.
+  x-upstream-source: https://learn.microsoft.com/en-us/intune/configmgr/apps/deploy-use/deploy-edge
+servers:
+  - url: https://edgeupdates.microsoft.com
+paths:
+  /api/products:
+    get:
+      operationId: publishedEdgePackages
+      parameters:
+        - name: view
+          in: query
+          required: true
+          schema:
+            type: string
+            const: enterprise
+      responses:
+        '200':
+          description: Products and releases; the consumer filters by channel, platform, architecture, valid version and artifact.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [Product, Releases]
+                  properties:
+                    Product:
+                      type: string
+                      description: Stable, Beta and Dev are supported; other values are ignored.
+                    Releases:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          Platform:
+                            type: string
+                            description: MacOS, matched case-insensitively.
+                          Architecture:
+                            type: string
+                            description: universal, matched case-insensitively.
+                          ProductVersion:
+                            type: string
+                            pattern: '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'
+                            description: Each numeric component must fit a signed Swift Int.
+                          Artifacts:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                ArtifactName:
+                                  type: string
+                                  description: pkg, matched case-insensitively.
+                                Location:
+                                  type: string
+                                  format: uri
+                                  description: Must be absolute HTTPS with a nonempty host and a .pkg path.
+        default:
+          description: Incomplete or unavailable evidence, never certification that the installation is current.

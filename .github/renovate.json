@@ -1,0 +1,35 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["helpers:pinGitHubActionDigests"],
+  "enabledManagers": ["github-actions", "custom.regex"],
+  "timezone": "Europe/Warsaw",
+  "schedule": ["* * * * 1"],
+  "updateNotScheduled": false,
+  "prConcurrentLimit": 3,
+  "automerge": false,
+  "vulnerabilityAlerts": {"enabled": false},
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/build\\.yml$/"],
+      "matchStrings": ["(?:^|\\n)  SWIFTLINT_VERSION: '(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)'"],
+      "depNameTemplate": "realm/SwiftLint",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "The owner reviews Platform workflow version changes independently",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["/^SeniorDeveloper-pl-Dominik-Sienkiewicz\\/Platform(?:\\/|$)/i"],
+      "enabled": false
+    },
+    {
+      "description": "Only stable SwiftLint releases can change the pinned build tool",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["realm/SwiftLint"],
+      "allowedVersions": "/^[0-9]+\\.[0-9]+\\.[0-9]+$/"
+    }
+  ]
+}

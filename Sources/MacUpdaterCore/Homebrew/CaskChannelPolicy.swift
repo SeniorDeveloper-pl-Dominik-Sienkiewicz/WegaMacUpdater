@@ -3,7 +3,8 @@ import Foundation
 /// A cask may only own an installation when its update channel is compatible.
 enum CaskChannelPolicy {
     static func permits(_ token: String, for app: ApplicationInfo) -> Bool {
-        FirefoxUpdateChecker.allowsCask(token, for: app)
+        MicrosoftEdgeUpdateChecker.allowsCask(token, for: app)
+            && FirefoxUpdateChecker.allowsCask(token, for: app)
             && ThunderbirdInstallationChannel.permitsCask(token, for: app)
             && ZedUpdateChecker.isCompatibleCask(token, bundleIdentifier: app.bundleIdentifier)
     }

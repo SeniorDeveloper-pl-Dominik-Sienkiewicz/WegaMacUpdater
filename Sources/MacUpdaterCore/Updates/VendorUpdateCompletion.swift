@@ -62,6 +62,10 @@ public enum VendorHandoffScanEvidence {
                   let check = installationChecks.last(where: { InstallationIdentity(path: $0.path) == installation })
             else { return false }
             guard check.bundleIdentifier == bundleIdentifier else { return false }
+            if case .edge(let channel) = item.source {
+                guard MicrosoftEdgeReleaseChannel(bundleIdentifier: check.bundleIdentifier) == channel,
+                      let version = check.version, MicrosoftEdgeUpdateChecker.isValidVersion(version) else { return false }
+            }
             let sourceSaysCurrent = check.sources.contains {
                 $0.source == item.source.completionSourceLabel && $0.outcome == .current
             }
@@ -186,6 +190,9 @@ enum VendorUpdateSourceCheck {
         case .discord: return await DiscordUpdateChecker().check(app: app)
         case .signal: return await SignalUpdateChecker().check(app: app)
         case .chrome: return await ChromeUpdateChecker().check(app: app)
+        case .edge(let channel):
+            guard MicrosoftEdgeReleaseChannel(bundleIdentifier: app.bundleIdentifier) == channel else { return .notApplicable }
+            return await MicrosoftEdgeUpdateChecker().check(app: app)
         case .firefox, .thunderbird: return await checkMozilla(app: app, source: source)
         case .obsidian: return await ObsidianUpdateChecker().check(app: app)
         case .zed(let channel):

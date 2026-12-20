@@ -286,7 +286,7 @@ product and threat-signature freshness. Those freshness values remain unconfirme
 antivirus, a recent file date or a signature refresh does not prove that the product is current.
 Bitdefender Agent, VPN and App Store scanners are not treated as the antivirus product.
 
-### Firefox, Thunderbird, Bruno, UTM and Zed
+### Firefox, Thunderbird, Bruno, UTM, Zed and Microsoft Edge
 
 These applications can be checked when installed directly, without Homebrew:
 
@@ -297,13 +297,16 @@ These applications can be checked when installed directly, without Homebrew:
 | Bruno | Official stable GitHub releases | Open Bruno, with the release page as a fallback |
 | UTM | Official stable GitHub releases containing `UTM.dmg` | Open the official releases list |
 | Zed | Official Stable or Preview update feed | Open Zed, with its channel release page as a fallback |
+| Microsoft Edge | Published macOS Universal packages for the installed Stable, Beta or Dev channel | Open Microsoft’s download page and choose the matching channel |
 
 Wega reads Mozilla channel metadata from the particular installed bundle. Missing or
 ambiguous channel metadata leaves the check unconfirmed; Wega does not assume Stable.
 A Beta copy exposing only a base version such as `146.0`, without `b9`, stays unconfirmed.
 An ESR installation is compared with its supported ESR branch rather than the latest
 regular release. Homebrew offers and migration candidates for a different channel are excluded. Zed development
-and custom builds do not inherit Stable offers.
+and custom builds do not inherit Stable offers. Microsoft Edge Canary is outside the
+dedicated feed check. A published Edge package can be available before the browser’s
+individual rollout reaches it. Choose the matching channel on Microsoft’s download page.
 
 UTM installed through the App Store keeps its App Store update route. An installation
 advertising its own Sparkle feed retains that native update channel. Wega checks versions

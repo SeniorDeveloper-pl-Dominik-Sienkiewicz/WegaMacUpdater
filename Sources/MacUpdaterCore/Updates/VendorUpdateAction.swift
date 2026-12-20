@@ -81,6 +81,7 @@ public extension ManualOutdatedApp.UpdateSource {
         case .discord:              return "Discord"
         case .signal:               return "Signal"
         case .chrome:               return "Chrome"
+        case .edge(let channel):    return channel.sourceLabel
         case .thunderbird(let channel): return "Thunderbird \(channel.label)"
         case .firefox(let channel): return channel.sourceLabel
         case .obsidian:             return "Obsidian"
@@ -110,6 +111,8 @@ public extension ManualOutdatedApp.UpdateSource {
             return .jetBrainsToolbox
         case .synology(let downloadPage):
             return .openURL(URL(string: downloadPage), style: .synologyDownload)
+        case .edge:
+            return .openURL(AppEndpoints.shared.edgeDownloadURL, style: .vendorDownload)
         case .googleDrive:
             return .openURL(AppEndpoints.shared.googleDriveDownloadURL, style: .vendorDownload)
         case .zed(let channel):

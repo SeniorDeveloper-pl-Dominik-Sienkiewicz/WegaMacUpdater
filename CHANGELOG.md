@@ -16,6 +16,8 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
+- **Microsoft Edge.** Check published macOS Universal packages for Stable, Beta and Dev from Microsoft’s enterprise release feed. Updates open the official download page for manual action.
+
 - **Inventory size changes.** Compare the largest growing measured component since the previous measurement, including ties and explicit feedback when growth cannot be determined.
 
 - **Command palette and personalization.** Find commands in English or Polish with ⌘K, customize the Updates and Inventory tables independently and switch between System, Light and Dark appearances.

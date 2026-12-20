@@ -38,6 +38,8 @@ public struct AppEndpoints: Decodable, Sendable, Equatable {
     public let discordUpdate: String
     public let signalUpdate: String
     public let chromeVersions: String
+    public let edgeProducts: String
+    public let edgeDownload: String
     public let firefoxVersions: String
     public let thunderbirdVersions: String
     public let obsidianDesktopReleases: String
@@ -132,6 +134,8 @@ public struct AppEndpoints: Decodable, Sendable, Equatable {
     // MARK: Fixed endpoints (force-unwrapped: the bundled config is validated at launch)
 
     public var chatgptAppcastURL: URL { URL(string: chatgptAppcast)! }
+    public var edgeProductsURL: URL { URL(string: edgeProducts)! }
+    public var edgeDownloadURL: URL { URL(string: edgeDownload)! }
     public var firefoxVersionsURL: URL { URL(string: firefoxVersions)! }
     public var signalUpdateURL: URL { URL(string: signalUpdate)! }
     public var thunderbirdVersionsURL: URL { URL(string: thunderbirdVersions)! }
@@ -388,6 +392,15 @@ extension AppEndpoints {
             return override
         }
 
+        // This provider's package evidence and download destination must stay on their original HTTPS origins.
+        func sameHTTPSOrigin(_ override: String?, _ base: String) -> String {
+            guard let override, let candidate = URLComponents(string: override),
+                  let baseline = URLComponents(string: base), candidate.scheme?.lowercased() == "https",
+                  candidate.host?.lowercased() == baseline.host?.lowercased(), candidate.user == nil,
+                  candidate.password == nil, candidate.port == nil || candidate.port == 443 else { return base }
+            return override
+        }
+
         return AppEndpoints(
             jetbrainsReleases: templateURL(other.jetbrainsReleases, jetbrainsReleases),
             chatgptAppcast: validURL(other.chatgptAppcast, chatgptAppcast),
@@ -404,6 +417,8 @@ extension AppEndpoints {
             discordUpdate: templateURL(other.discordUpdate, discordUpdate),
             signalUpdate: validURL(other.signalUpdate, signalUpdate),
             chromeVersions: templateURL(other.chromeVersions, chromeVersions),
+            edgeProducts: sameHTTPSOrigin(other.edgeProducts, edgeProducts),
+            edgeDownload: sameHTTPSOrigin(other.edgeDownload, edgeDownload),
             firefoxVersions: validURL(other.firefoxVersions, firefoxVersions),
             thunderbirdVersions: validURL(other.thunderbirdVersions, thunderbirdVersions),
             obsidianDesktopReleases: validURL(other.obsidianDesktopReleases, obsidianDesktopReleases),
@@ -466,6 +481,8 @@ public struct AppEndpointsOverlay: Decodable, Sendable, Equatable {
     public let discordUpdate: String?
     public let signalUpdate: String?
     public let chromeVersions: String?
+    public var edgeProducts: String? = nil
+    public var edgeDownload: String? = nil
     public var firefoxVersions: String? = nil
     public var thunderbirdVersions: String? = nil
     public var obsidianDesktopReleases: String? = nil

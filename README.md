@@ -150,6 +150,7 @@ matching app is installed. The logos only identify the services.
 | <img src="https://cdn.simpleicons.org/googledrive" alt="Google Drive" height="16"> Google Drive | Drive for desktop version | Omaha v3 XML `POST tools.google.com/service/update2` | When Drive is installed |
 | Antigravity | Version of Google's Antigravity IDE | REST update endpoint on `run.app` | When installed |
 | <img src="https://cdn.simpleicons.org/mozilla/161616/ffffff" alt="Mozilla" height="16"> Mozilla | Firefox and Thunderbird versions per channel | REST `product-details.mozilla.org/1.0/*_versions.json` | When installed |
+| Microsoft Edge | Published Stable, Beta and Dev macOS Universal packages, with manual vendor handoff | REST `edgeupdates.microsoft.com/api/products?view=enterprise` | For matching installed Edge channels |
 | Microsoft AutoUpdate | Offers for Word, Excel, PowerPoint, Outlook and OneNote; the update hands off to MAU | `msupdate --list --format plist`, read-only | When MAU is installed |
 | Adobe Creative Cloud | Versions of Creative Cloud apps | REST product catalog on `oobesaas.adobe.com`, once per scan | Only when Creative Cloud lists installed products |
 | OpenAI ChatGPT and Codex | Desktop app versions | Sparkle appcasts on `persistent.oaistatic.com` and `updates.oaistatic.com`, the latter with a placeholder installation ID | When installed |
@@ -411,7 +412,9 @@ Manually installed Firefox and Thunderbird use Mozilla's channel-specific releas
 reads each bundle's channel metadata and keeps Release, ESR and Beta separate, including
 overlapping ESR branches. Unknown channels do not inherit a stable-release result. Beta
 copies exposing only a base version without the `bN` sequence remain unconfirmed.
-Firefox and Thunderbird update actions open the installed app's own updater.
+Firefox and Thunderbird update actions open the installed app's own updater. Edge compares
+published macOS Universal packages for Stable, Beta and Dev, opening Microsoft’s package
+page for a manual update. Its release feed does not indicate individual rollout eligibility.
 Bruno and UTM use their official GitHub releases without requiring a Homebrew installation.
 Bruno opens its own updater with a release-page fallback; UTM requires a macOS release
 asset and opens the official releases list, while App Store copies retain the App Store route. Zed checks Stable and Preview
@@ -482,7 +485,9 @@ missing versions for candidates that still require a cask check.
 Unit-test settings fixtures keep values in memory and clear them during teardown, avoiding
 `wega.tests.*.plist` files in the user's preferences directory. They cover settings logic,
 not persistence between processes; see [isolated defaults](CONTRIBUTING.md#isolated-userdefaults).
-Commands and quality gates are documented in
+The operation coordinator tests synchronize against actual queued operations and reader
+release events. [Dependency update proposals](CONTRIBUTING.md#dependency-update-proposals)
+cover pinned GitHub Actions and SwiftLint. Commands and quality gates are documented in
 [Building and testing](docs/building.md#build-and-test).
 
 ## License

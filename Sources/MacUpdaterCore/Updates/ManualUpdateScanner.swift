@@ -205,6 +205,11 @@ public struct ManualUpdateScanner: Sendable {
         )
     }
 
+    private func edgeObservation(for app: ApplicationInfo) -> (@Sendable () async -> ManualCheckObservation)? {
+        guard let channel = MicrosoftEdgeReleaseChannel(bundleIdentifier: app.bundleIdentifier) else { return nil }
+        return Self.observed(channel.sourceLabel, app, checker: MicrosoftEdgeUpdateChecker(client: vendorClient))
+    }
+
     private func mozillaChecks(for app: ApplicationInfo) -> [@Sendable () async -> ManualCheckObservation] {
         if app.bundleIdentifier == FirefoxUpdateChecker.bundleIdentifier {
             return [Self.observed(FirefoxUpdateChecker.sourceLabel(for: app), app, checker: FirefoxUpdateChecker(client: vendorClient))]
@@ -398,6 +403,7 @@ public struct ManualUpdateScanner: Sendable {
             work.append(Self.observed("Discord", app, checker: discordChecker))
             work.append(Self.observed("Signal", app, checker: signalChecker))
             work.append(Self.observed("Chrome", app, checker: chromeChecker))
+            if let check = edgeObservation(for: app) { work.append(check) }
             work.append(contentsOf: mozillaChecks(for: app))
             // Obsidian self-updates its ASAR package independently of its installer.
             // Run this even when Homebrew owns the current cask: brew may correctly report

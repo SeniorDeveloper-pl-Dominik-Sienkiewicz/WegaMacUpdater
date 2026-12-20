@@ -6,11 +6,12 @@ struct OperationCoordinatorTests {
     @Test func collidingWritesRunOneAtATimeInArrivalOrder() async {
         let coordinator = OperationCoordinator()
         let probe = OperationProbe()
+        let releaseFirst = AsyncLatch()
 
         let first = Task {
             await coordinator.withWrite(label: "first") {
                 await probe.begin("first")
-                try? await Task.sleep(for: .milliseconds(40))
+                await releaseFirst.wait()
                 await probe.end("first")
             }
         }
@@ -23,6 +24,10 @@ struct OperationCoordinatorTests {
             }
         }
 
+        let waiting = await waitForArrival("second", in: coordinator, probe: probe, access: .write)
+        #expect(waiting.activeWrite == "first")
+        #expect(waiting.queuedWrites == 1)
+        await releaseFirst.open()
         await first.value
         await second.value
 
@@ -33,11 +38,13 @@ struct OperationCoordinatorTests {
     @Test func readsMayOverlapButAQueuedWriteWaitsForEveryReader() async {
         let coordinator = OperationCoordinator()
         let probe = OperationProbe()
+        let releaseFirst = AsyncLatch()
+        let releaseSecond = AsyncLatch()
 
         let firstRead = Task {
             await coordinator.withRead(label: "read-1") {
                 await probe.begin("read-1")
-                try? await Task.sleep(for: .milliseconds(40))
+                await releaseFirst.wait()
                 await probe.end("read-1")
             }
         }
@@ -46,11 +53,13 @@ struct OperationCoordinatorTests {
         let secondRead = Task {
             await coordinator.withRead(label: "read-2") {
                 await probe.begin("read-2")
-                try? await Task.sleep(for: .milliseconds(40))
+                await releaseSecond.wait()
                 await probe.end("read-2")
             }
         }
-        await probe.waitUntilStarted("read-2")
+        let reading = await waitForArrival("read-2", in: coordinator, probe: probe, access: .read)
+        #expect(reading.activeReads == 2)
+        #expect(reading.queuedReads == 0)
 
         let write = Task {
             await coordinator.withWrite(label: "write") {
@@ -59,7 +68,17 @@ struct OperationCoordinatorTests {
             }
         }
 
+        let waiting = await waitForArrival("write", in: coordinator, probe: probe, access: .write)
+        #expect(waiting.activeWrite == nil)
+        #expect(waiting.queuedWrites == 1)
+        await releaseFirst.open()
         await firstRead.value
+        await probe.waitUntilStarted("read-2")
+        let stillWaiting = await coordinator.snapshot()
+        #expect(stillWaiting.activeReads == 1)
+        #expect(stillWaiting.activeWrite == nil)
+        #expect(stillWaiting.queuedWrites == 1)
+        await releaseSecond.open()
         await secondRead.value
         await write.value
 
@@ -71,6 +90,17 @@ struct OperationCoordinatorTests {
         #expect(lastReadEnd != nil)
         if let writeStart, let lastReadEnd {
             #expect(lastReadEnd < writeStart)
+        }
+    }
+
+    private func waitForArrival(_ label: String, in coordinator: OperationCoordinator, probe: OperationProbe,
+                                access: OperationCoordinator.Access) async -> OperationCoordinator.Snapshot {
+        while true {
+            let started = await probe.hasStarted(label)
+            let snapshot = await coordinator.snapshot()
+            let queued = access == .read ? snapshot.queuedReads : snapshot.queuedWrites
+            if started || queued > 0 { return snapshot }
+            await Task.yield()
         }
     }
 }
@@ -91,8 +121,12 @@ private actor OperationProbe {
         activeCount -= 1
     }
 
+    func hasStarted(_ label: String) -> Bool {
+        events.contains("begin:\(label)")
+    }
+
     func waitUntilStarted(_ label: String) async {
-        while !events.contains("begin:\(label)") {
+        while !hasStarted(label) {
             await Task.yield()
         }
     }

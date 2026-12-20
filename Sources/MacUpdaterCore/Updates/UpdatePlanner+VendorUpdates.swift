@@ -31,7 +31,7 @@ extension UpdatePlanner {
         guard comparableFeed(vendor), let vendorVersion = vendor.availableVersion, let caskVersion else { return .unknown }
         // A bare build counter is not a release. Sparkle can supply both as "release (build)".
         if let target = vendor.completionRequirement, target.field == .buildVersion,
-           !vendorVersion.hasSuffix(" (\(target.version))") { return .unknown }
+           vendor.explicitRelease != vendorVersion, !vendorVersion.hasSuffix(" (\(target.version))") { return .unknown }
         // The shared tolerant parser can ignore opaque components. Only complete numeric
         // release/build encodings justify hiding another source's offer.
         let numericVersion = #"^\d+(?:\.\d+)*(?:[,+]\d+(?:\.\d+)*|-\d+| \(\d+\))?$"#

@@ -329,6 +329,8 @@ public struct ManualOutdatedApp: Codable, Equatable, Sendable {
     /// Machine-readable target for verifying an update performed by the vendor.
     /// Absent in snapshots saved before vendor completion was introduced.
     public var completionRequirement: VendorUpdateRequirement?
+    /// A vendor may publish a release equal to its build, so the display label alone loses evidence.
+    var explicitRelease: String?
     /// Assigned only when Brew's resolved installation path identifies this copy.
     public var caskPolicyToken: String?
 

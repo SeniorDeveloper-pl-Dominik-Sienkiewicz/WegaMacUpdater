@@ -4,6 +4,7 @@ import MacUpdaterCore
 struct InventoryCheckPresentation {
     let app: ApplicationInfo
     let status: InstallationCheckStatus
+    let evidence: InstallationEvidence
     private let policies: [String: UpdatePolicy]
     let check: InstallationCheck?
     var serviceVendor: ServiceVendorUpdateProfile? { ServiceVendorUpdateProfile.profile(for: app) }
@@ -15,6 +16,7 @@ struct InventoryCheckPresentation {
         let matches = check.map { InstallationIdentity(path: $0.path) == app.installation && $0.bundleIdentifier == app.bundleIdentifier } ?? false
         self.check = matches ? check : nil
         status = self.check?.status(for: app, policies: policies, now: now) ?? .notChecked
+        evidence = InstallationEvidence(app: app, check: self.check, status: status)
     }
 
     var title: String {
@@ -81,7 +83,7 @@ struct InventoryCheckPresentation {
     }
 
     var needsAttention: Bool {
-        status.needsAttention || check?.sources.contains(where: { $0.outcome == .failed || $0.outcome == .notChecked }) == true
+        evidence.conflict != nil || status.needsAttention || check?.sources.contains(where: { $0.outcome == .failed || $0.outcome == .notChecked }) == true
     }
 }
 
@@ -125,6 +127,8 @@ struct InventoryCheckCell: View {
         .popover(isPresented: $showsDetails) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(presentation.title).font(.wega(.headline))
+                Text(presentation.evidenceSummary)
+                if let note = presentation.conflictNote { Label(note, systemImage: "exclamationmark.triangle") }
                 if let explanation = presentation.explanation { Text(explanation) }
                 if let check = presentation.check {
                     Text(trf("Ostatnia próba: %@", check.checkedAt.formatted(date: .abbreviated, time: .shortened)))

@@ -19,35 +19,35 @@ enum DownloadResourcePreflight {
         return results
     }
 
+    struct Measurement: Sendable {
+        let snapshotBytes: Int64
+        let availableBytes: Int64?
+        let network: NetworkCondition
+        let power: PowerCondition
+        let configuration: DownloadGate.Configuration
+
+        func forecast(tokens: [String], sizes: [String: DownloadSizeProbeResult]) -> DownloadGate.Preflight {
+            DownloadGate.Preflight(
+                sizes: tokens.map { sizes[$0] ?? .unknown }, snapshotBytes: snapshotBytes, availableBytes: availableBytes,
+                network: network, power: power, configuration: configuration
+            )
+        }
+    }
+
+    static func measure(appURLs: [URL]) async -> Measurement {
+        let configuration = DownloadGate.Configuration.load()
+        let bytes = DiskResourceProbe.snapshotBytes(appURLs: appURLs)
+        let conditions = await LiveConditions.snapshot()
+        return Measurement(snapshotBytes: bytes, availableBytes: DiskResourceProbe.availableBytes(),
+                           network: conditions.network, power: conditions.power, configuration: configuration)
+    }
+
     static func decision(
         tokens: [String],
         downloadSizes: [String: DownloadSizeProbeResult],
         appPaths: [String: URL]
     ) async -> DownloadGate.Decision {
-        let configuration = DownloadGate.Configuration.load()
-        let downloadBytes = tokens.reduce(Int64(0)) { total, token in
-            let bytes: Int64
-            if case .known(let known) = downloadSizes[token] {
-                bytes = known
-            } else {
-                bytes = configuration.largeDownloadThresholdBytes
-            }
-            let (sum, overflow) = total.addingReportingOverflow(bytes)
-            return overflow ? Int64.max : sum
-        }
-        let resources = DownloadGate.Resources(
-            downloadBytes: downloadBytes,
-            snapshotBytes: DiskResourceProbe.snapshotBytes(
-                appURLs: tokens.compactMap { appPaths[$0] }
-            )
-        )
-        let conditions = await LiveConditions.snapshot()
-        return DownloadGate.decide(
-            resources: resources,
-            availableDiskBytes: DiskResourceProbe.availableBytes(),
-            network: conditions.network,
-            power: conditions.power,
-            configuration: configuration
-        )
+        let measurement = await measure(appURLs: tokens.compactMap { appPaths[$0] })
+        return measurement.forecast(tokens: tokens, sizes: downloadSizes).decision
     }
 }

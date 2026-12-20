@@ -9,18 +9,6 @@ import MacUpdaterCore
 ///
 /// The card's regression: *with npm active, the readiness screen and the stamp name it.*
 final class SourceCommunicationTests: XCTestCase {
-    private func packageRoot(file: String = #filePath) -> URL {
-        // <root>/Tests/MacUpdaterUITests/<thisFile>.swift → up 3 = <root>
-        URL(fileURLWithPath: file)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-    }
-
-    private func source(_ relativePath: String) throws -> String {
-        try String(contentsOf: packageRoot().appendingPathComponent(relativePath), encoding: .utf8)
-    }
-
     // MARK: Readiness screen
 
     func testReadyMessageNamesEverySourceWegaChecksIncludingNpmAndManual() {
@@ -63,10 +51,9 @@ final class SourceCommunicationTests: XCTestCase {
         XCTAssertFalse(stamp.contains("mas"), "an uninstalled Mac App Store must not be stamped: \(stamp)")
     }
 
-    /// The frozen "brew + mas" literal the card calls out must be gone from the view.
-    func testTheHardcodedBrewPlusMasStampIsGone() throws {
-        let updateView = try source("Sources/MacUpdater/UpdateView.swift")
-        XCTAssertFalse(updateView.contains("\"brew + mas\""),
-                       "UX-06: the results stamp must be generated from active sources")
+    func testResultsReflectTheSourcesThatParticipatedEvenWhenOnlyNpmIsAvailable() {
+        let missing = ScanSourceReport(outcome: .notInstalled)
+        let reports = ScanSourceReports(brew: missing, mas: missing, npm: ScanSourceReport(outcome: .succeeded))
+        XCTAssertEqual(UpdateBandPresentation.SourceChip.chips(from: reports), [.init(token: "npm", isVerified: true)])
     }
 }

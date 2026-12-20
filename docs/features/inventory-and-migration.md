@@ -47,6 +47,11 @@ update-check evidence: current, update available, incomplete, no recognized sour
 policy-hidden, unconfirmed or stale. Details include sources, attempt time and the last
 complete check. The inspector and status popover use the newer scan from the window or
 menu bar. They show reported versions and identify a matching ignore, skip or pin rule.
+**Needs checking** also includes disagreements between distinct sources for the same
+installation. Two different release labels are flagged unless their complete numeric
+versions compare equal. This does not select a winner. Incomplete answers, conflicts,
+an unverified Homebrew link or a display-name match limit confidence. A missing or
+stale check cannot establish a match.
 A stale result prompts a fresh check and does not attribute a current rule to an old offer.
 This is separate from install origin and the file's modification time.
 Missing per-path evidence (including App Store) stays unconfirmed. See the

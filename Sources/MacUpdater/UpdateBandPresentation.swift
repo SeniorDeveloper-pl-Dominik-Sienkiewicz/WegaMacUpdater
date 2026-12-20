@@ -101,7 +101,7 @@ struct UpdateBandPresentation: Equatable {
         /// none is verified.
         static func chips(from reports: ScanSourceReports) -> [SourceChip] {
             let active = ScanSource.active(in: reports)
-            guard !active.isEmpty else {
+            guard !reports.all.isEmpty else {
                 return ScanSource.allCases.map { SourceChip(token: SourceCommunication.stampToken($0), isVerified: false) }
             }
             return active.map { source in

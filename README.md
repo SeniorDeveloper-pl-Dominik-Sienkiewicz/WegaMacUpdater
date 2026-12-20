@@ -327,6 +327,9 @@ versions, download sizes, backup coverage, vendor steps and expandable commands.
 recalculate the plan. A change to the selected installations or their sources requires a fresh review.
 Homebrew repairs and takeovers require individual selection. Supported cask replacements can
 restore the previous bundle when replacement fails.
+For Homebrew apps the plan estimates space for downloads, unpacking, backups and the
+configured margin. It marks estimated sizes and lists simultaneous disk, network,
+thermal and battery restrictions. Wega checks live conditions again at execution.
 When a Homebrew update needs more disk space, Wega shows the shortfall and opens Cleanup
 on request. **Check space again** compares the newly available space with that
 update's requirement. **Back to Updates** returns to the previous list so you can retry the queue.
@@ -367,7 +370,11 @@ what stayed on disk.
 
 Select an Inventory row to inspect that installation, open its update or rule,
 or review uninstallation. The inspector explains missing updates and shows the versions
-reported by each source, including releases hidden by a rule. History links failures to Logs, where Wega labels the
+reported by each source, including releases hidden by a rule. It flags conflicting
+reports and explains match confidence for that copy. Source Status separates failed
+checks, missing tools and absent reports. History summarizes recorded failures by
+source and package name, keeping unconfirmed results and publisher alerts separate.
+History links failures to Logs, where Wega labels the
 general filter if it cannot identify the exact operation and package.
 
 In Inventory, choose **Size** from the **Sort** menu to measure installations and list the largest first.

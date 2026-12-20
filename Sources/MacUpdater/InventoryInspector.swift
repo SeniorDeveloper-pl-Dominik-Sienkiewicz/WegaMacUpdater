@@ -82,6 +82,8 @@ struct InventoryInspectorSummary: View {
             if CheckAge(lastSuccess: state.check?.lastSuccessfulCheck, now: .now) == .overdue {
                 Label(tr("Ostatnia pełna kontrola co najmniej 30 dni temu. Ponów skan."), systemImage: "clock")
             }
+            Text(state.evidenceSummary)
+            if let note = state.conflictNote { Label(note, systemImage: "exclamationmark.triangle") }
             if let explanation = state.explanation { Text(explanation) }
             ForEach(Array((state.check?.sources ?? []).enumerated()), id: \.offset) { _, source in
                 Text(state.sourceDetail(source)).font(.wega(.caption))

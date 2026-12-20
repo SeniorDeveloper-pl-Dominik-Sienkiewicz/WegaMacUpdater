@@ -8,6 +8,7 @@ struct UpdateHistoryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var days: [UpdateHistoryTimeline.Day] = []
     @State private var runCount = 0
+    @State private var diagnostics = RunDiagnostics(runs: [])
     @State private var reliability = UpdateReliability(runs: [])
     @State private var unreadable = false
     @State private var loading = true
@@ -68,6 +69,7 @@ struct UpdateHistoryView: View {
         }
         unreadable = result.0 == .unreadable
         runCount = runs.count
+        diagnostics = RunDiagnostics(runs: runs)
         reliability = UpdateReliability(runs: runs)
         days = UpdateHistoryTimeline.days(runs: runs, operations: result.1, calendar: calendar)
         scan.refreshUndoableUpdates()
@@ -83,6 +85,9 @@ struct UpdateHistoryView: View {
                         Spacer()
                         Button(tr("Odśwież")) { revision += 1 }
                     }
+                }
+                if !unreadable {
+                    RunDiagnosticsView(report: diagnostics)
                 }
                 if !reliability.sources.isEmpty {
                     UpdateReliabilityView(history: reliability)

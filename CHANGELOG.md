@@ -16,6 +16,9 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
+- **Update planning and recovery.** Review trust signals and likely effects, see recovery suggestions in the report and hold queued foreground casks after a rollback, failed restore or post-install publisher change. A scan reuses Homebrew metadata across checks.
+- **Inventory health.** Review check status across all installations, spot checks at least 30 days old and inspect up to twelve comparable local size measurements per installation.
+
 - **Microsoft Edge.** Check published macOS Universal packages for Stable, Beta and Dev from Microsoft’s enterprise release feed. Updates open the official download page for manual action.
 
 - **Inventory size changes.** Compare the largest growing measured component since the previous measurement, including ties and explicit feedback when growth cannot be determined.

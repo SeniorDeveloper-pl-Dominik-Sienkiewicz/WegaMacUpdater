@@ -11,6 +11,17 @@ Docker migration uses the controlled Desktop shutdown gate instead of generic fo
 termination, including when a stale confirmation requests force termination.
 
 ### Inventory
+
+**Inventory health** counts every listed installation, including filtered rows. The last confirmed
+check is a separate dimension. A check at least 30 days old gets a reminder in the inspector.
+Missing dates and future timestamps count as unknown. Scan for updates to refresh the checks.
+
+**Size history** appears in the inspector after two complete measurements. The existing local
+`inventory-footprints.json` retains at most twelve complete totals per installation. A change of
+path, bundle identifier or measured scope starts a new series. An old single measurement can
+seed the series. A new measurement drops absent installations. Opening the inspector does
+not measure disk usage.
+
 **Size** measures allocated disk space in the background when you sort by it: choose **Size** from the **Sort** menu.
 The first choice orders installations from largest to smallest; choosing it again reverses the order. Click a value to see
 the bundle, cache and application support measurements. **Change** (in the same **Sort** menu)

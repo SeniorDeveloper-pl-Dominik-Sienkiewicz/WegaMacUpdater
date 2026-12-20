@@ -33,6 +33,7 @@ struct TrustPanel: View {
     /// reconcile the watchdog's `"cask:<token>"` publisher history with the real bundle id (I-4).
     let caskToken: String?
     let probeKey: String
+    var rollback: RollbackProtection.Verdict?
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var state: TrustProbeState = .loading
@@ -105,6 +106,9 @@ struct TrustPanel: View {
     private func loadedContent(_ result: TrustProbeResult) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             verdictRow(result.verdict)
+            Text(UpdateHealthCopy.risk(UpdateRisk.assess(result.audit, result.signatureValid, result.checksum, rollback)))
+                .font(.wega(.footnote))
+                .fixedSize(horizontal: false, vertical: true)
             if let audit = result.audit {
                 teamIDRows(teamID: result.teamID, audit: audit)
             }

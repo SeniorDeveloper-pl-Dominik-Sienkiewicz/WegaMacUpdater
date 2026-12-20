@@ -181,6 +181,7 @@ extension ScanStore {
             if metadata.didFail { outcomes.append(.failed("brew update")) }
         }
 
+        var scanInfo: BrewCaskInfo?
         if !lightweight {
             // M3(b) — detect stale casks; never uninstall them here. "Check for updates" is a
             // read-only operation, and `brew uninstall --force` behind that button was the
@@ -191,8 +192,8 @@ extension ScanStore {
             if installedTokens.isEmpty {
                 staleCasks = []
             } else {
-                let installInfo = (try? await model.brewService.caskInstallationInfo(tokens: Array(installedTokens))) ?? []
-                staleCasks = StaleCaskDetector().staleCasks(from: installInfo)
+                scanInfo = await metadataForScan(tokens: installedTokens.sorted(), model: model)
+                staleCasks = StaleCaskDetector().staleCasks(from: scanInfo?.installations ?? [])
             }
         }
 
@@ -282,7 +283,15 @@ extension ScanStore {
         // bundle version already matches `current_version` (self-updating apps
         // like Chrome bump their bundle behind brew's back).
         if let casks = brew?.casks, !casks.isEmpty {
-            let infos = (try? await model.brewService.caskInstallationInfo(tokens: casks.map(\.name))) ?? []
+            let tokens = Set(casks.map(\.name))
+            let missing = tokens.subtracting(scanInfo?.installations.map(\.token) ?? []).sorted()
+            if !missing.isEmpty {
+                let extra = await metadataForScan(tokens: missing, model: model)
+                scanInfo = BrewCaskInfo(profiles: (scanInfo?.profiles ?? []) + extra.profiles,
+                                        downloads: (scanInfo?.downloads ?? []) + extra.downloads,
+                                        installations: (scanInfo?.installations ?? []) + extra.installations)
+            }
+            let infos = scanInfo?.installations.filter { tokens.contains($0.token) } ?? []
 
             let drifted = BrewCaskDriftFilter().driftedTokens(
                 outdated: casks, installationInfo: infos, attributedInstallations: scan.installations
@@ -313,13 +322,14 @@ extension ScanStore {
 
         // FEAT-03: transparentność pobrania (host + checksum) dla outdated casków.
         if let casks = brewOutdated?.casks, !casks.isEmpty {
-            let infos = (try? await model.brewService.caskDownloadInfo(tokens: casks.map(\.name))) ?? []
+            let retained = Set(casks.map(\.name))
+            let infos = scanInfo?.downloads.filter { retained.contains($0.token) } ?? []
             caskDownloads = Dictionary(infos.map { ($0.token, $0) }, uniquingKeysWith: { first, _ in first })
         } else {
             caskDownloads = [:]
         }
 
-        await resolveRollbackProtection()
+        await resolveRollbackProtection(scanInfo: scanInfo)
 
         if await bailIfCancelled(at: .manual, emitActivity: emitActivity) { return }
         installationChecks = InstallationCheck.retainingLastSuccess(
@@ -341,6 +351,17 @@ extension ScanStore {
 
         finishScan(scannedAt: scannedAt, emitActivity: emitActivity, silentSources: silentSources, failedSources: failed,
                    manualFailureMessage: manualFailureMessage)
+    }
+
+    private func metadataForScan(tokens: [String], model: AppViewModel) async -> BrewCaskInfo {
+        do {
+            return try await model.brewService.caskInfo(tokens: tokens)
+        } catch {
+            WegaLog.error(.scanner, "Nie udało się odczytać wspólnych danych casków. Sprawdzam osobno.")
+            let installations = (try? await model.brewService.caskInstallationInfo(tokens: tokens)) ?? []
+            let downloads = (try? await model.brewService.caskDownloadInfo(tokens: tokens)) ?? []
+            return BrewCaskInfo(downloads: downloads, installations: installations)
+        }
     }
 
     private func announceScan(_ state: ScanState) {

@@ -2,6 +2,20 @@
 
 ← [All features](../features.md) · [How it works](../how-it-works.md)
 
+## Reviewing and recovering a batch
+
+Review shows likely consequences per tool. The trust panel combines the installed signature,
+publisher baseline, checksum availability and rollback eligibility. Lower risk still requires
+normal preflight and validation. A missing signal can leave risk unknown. During a foreground
+scan Wega reuses one Homebrew response for installed paths, download metadata and artifact
+profiles. Separate lookups remain available for missing profiles and failed combined reads.
+
+After a foreground cask rolls back, fails to restore or changes publisher during validation,
+Wega holds subsequent casks in that run, including queued replacements. Running operations
+finish and other tools continue. The run report distinguishes held items from attempted failures
+and suggests next steps based on the outcome. A new run evaluates the protections again.
+
+
 ### Update
 
 Vendor handoffs retain pending state and offer **Check this app** in both the update row

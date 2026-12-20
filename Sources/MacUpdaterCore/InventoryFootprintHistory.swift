@@ -48,6 +48,14 @@ public struct InventoryFootprintMeasurement: Sendable {
         package let date: Date
         package let bytes: Int64
     }
+    package struct Upgrade: Sendable {
+        package let previous: String
+        package let current: String
+        package let before: Int64
+        package let after: Int64
+        package var delta: Int64 { after - before }
+    }
+    package var upgrades: [InstallationIdentity: Upgrade] = [:]
     package var history: [InstallationIdentity: [Sample]] = [:]
 }
 
@@ -59,6 +67,7 @@ public actor InventoryFootprintHistory {
 
     private struct Entry: Codable {
         let bundleID: String?
+        let version: String?
         let size: InventoryFootprint
         let history: [InventoryFootprintMeasurement.Sample]?
     }
@@ -80,6 +89,7 @@ public actor InventoryFootprintHistory {
         if let lastReport, lastReport.readAt == readAt { return lastReport }
 
         let previous = lastSnapshot ?? load()
+        var upgrades = [InstallationIdentity: InventoryFootprintMeasurement.Upgrade]()
         var changes: [InstallationIdentity: InventoryFootprintChange] = [:]
         var entries: [String: Entry] = [:]
         for app in apps {
@@ -88,9 +98,16 @@ public actor InventoryFootprintHistory {
             let identifier = app.bundleIdentifier?.lowercased()
             let samples = Self.samples(for: identifier, size: size, date: measuredAt,
                                        old: previous?.entries[key.rawValue], oldDate: previous?.measuredAt)
-            entries[key.rawValue] = Entry(bundleID: identifier, size: size, history: samples)
+            let version = app.version.flatMap(Self.numericVersion)
+            entries[key.rawValue] = Entry(bundleID: identifier, version: version, size: size, history: samples)
             if let identifier, !identifier.isEmpty, let old = previous?.entries[key.rawValue], identifier == old.bundleID {
                 changes[key] = InventoryFootprintChange(from: old.size, to: size)
+                if let previousDate = previous?.measuredAt, previousDate < measuredAt,
+                   let from = old.version.flatMap(Self.numericVersion), let version,
+                   compareVersions(from, version, scheme: .numericBuild) == .orderedAscending,
+                   let before = old.size.bundleBytes, let after = size.bundleBytes, before >= 0, after >= 0 {
+                    upgrades[key] = .init(previous: from, current: version, before: before, after: after)
+                }
             }
         }
         let snapshot = Snapshot(measuredAt: measuredAt, entries: entries)
@@ -100,9 +117,15 @@ public actor InventoryFootprintHistory {
         lastSnapshot = snapshot
         var report = InventoryFootprintMeasurement(readAt: readAt, previousDate: previous?.measuredAt,
                                                    sizes: sizes, changes: changes, saved: saved)
+        report.upgrades = upgrades
         for key in sizes.keys { report.history[key] = entries[key.rawValue]?.history }
         lastReport = report
         return report
+    }
+
+    private static func numericVersion(_ value: String) -> String? {
+        guard value.utf8.count <= 96, value.wholeMatch(of: /[0-9]+(?:\.[0-9]+)*/) != nil else { return nil }
+        return value
     }
 
     private static func samples(for id: String?, size: InventoryFootprint, date: Date,

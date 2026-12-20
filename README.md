@@ -368,12 +368,18 @@ chosen installations before confirming. Wega keeps local profiles and settings b
 default. The file report shows what reached the Trash, what was already absent and
 what stayed on disk.
 
+In the update plan, **Simulate without installing** groups selected items by risk
+and planned rollback protection. Each group previews the package commands for a
+separate run. The review explains version sources and keeps the original queue intact.
+
 Select an Inventory row to inspect that installation, open its update or rule,
 or review uninstallation. The inspector explains missing updates and shows the versions
 reported by each source, including releases hidden by a rule. It flags conflicting
 reports and explains match confidence for that copy. Source Status separates failed
 checks, missing tools and absent reports. History summarizes recorded failures by
 source and package name, keeping unconfirmed results and publisher alerts separate.
+The **Update diagnostics center** in History highlights issues seen in at least
+two of the last 40 runs and saves an anonymous text file of counts on request.
 History links failures to Logs, where Wega labels the
 general filter if it cannot identify the exact operation and package.
 
@@ -381,6 +387,8 @@ In Inventory, choose **Size** from the **Sort** menu to measure installations an
 Click a result for the bundle, cache and application support breakdown. **Change** in the same
 menu ranks their growth since the previous local measurement. Change details identify the
 largest growing measured component, including ties, when the measurements are comparable.
+Inventory also compares bundle sizes across consecutive measurements of the same
+installation when the observed numeric version increased.
 Refresh Inventory while viewing sizes to take another measurement.
 **App disk usage** in Inventory and **Cleanup → Tools** shows the measured total,
 cache and user data subtotals, and how many results were incomplete or bundle-only.

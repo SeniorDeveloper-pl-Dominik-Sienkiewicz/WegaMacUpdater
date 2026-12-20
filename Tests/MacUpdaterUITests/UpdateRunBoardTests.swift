@@ -92,6 +92,7 @@ struct UpdateRunBoardTests {
         #expect(recorder.boards.contains { $0.startedAt == Self.clock && $0.planned == keys.all },
                 "the run's clock is the injected one, not the wall clock")
         #expect(harness.store.runBoard == .idle)
+        #expect(harness.store.upgradeProgress == nil && harness.store.upgradeTracker == nil)
     }
 
     /// A stop asked for the moment the board opens is honoured at the zeroth boundary: nothing
@@ -119,6 +120,7 @@ struct UpdateRunBoardTests {
         #expect(!store.brewLog.contains { $0.contains("$ brew") || $0.contains("$ npm") || $0.contains("$ mas") },
                 "no tool was started")
         #expect(store.runBoard == .idle)
+        #expect(store.upgradeProgress == nil && store.upgradeTracker == nil)
     }
 
     /// Final review R-I2 — the run's lock holds in the store too: ignoring or skipping a row while
@@ -161,16 +163,47 @@ struct UpdateRunBoardTests {
         #expect(recorder.rows(keys.npm) == [.waiting, .installing, .failed])
     }
 
-    @Test func theLanesMarkEveryBoundaryTheyCross() throws {
-        let lanes = compact(try source("Sources/MacUpdater/ScanStore+UpgradeLanes.swift"))
-        #expect(lanes.contains("markRunRow(item.key, .installing) beginItem(named: token)"))
-        #expect(lanes.contains("markRunRow(item.key, outcome.isSuccessful ? .installedChecking : .failed) let verdicts = await postCaskUpgrade("))
-        #expect(lanes.contains("markRunRow(item.key, .installing) beginItem(named: name) defer { endItem() } let outcome = await runNpmUpgrade(name: name) if outcome.isSuccessful { creditUnit() } markRunRow(item.key, outcome.isSuccessful ? .installedChecking : .failed)"))
-        #expect(lanes.components(separatedBy: "markRunRow(item.key, .notStarted) return LaneItemResult(item: item, outcome: nil)").count - 1 == 2,
-                "the cask gate and the npm gate")
+    enum Outcome: Sendable { case stopped, installed, failed }
+
+    @Test(arguments: [Outcome.stopped, .installed, .failed])
+    func caskAndNpmRowsReflectTheActualOutcome(_ outcome: Outcome) async {
+        let stop = outcome == .stopped
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let operations = UpdateOperationStore(rootDirectory: root)
+        let session = operations.begin(trigger: .manual, now: Self.clock)
+        let token = "board-\(UUID().uuidString)"
+        let cask = OutdatedItem(key: "c:" + token, name: token, from: "1", to: "2", kind: .cask)
+        let npm = OutdatedItem(key: "n:" + token, name: token, from: "1", to: "2", kind: .npm)
+        let runner = ScanStoreRuntimeProcessRunner(
+            run: { request in throw StubError.unexpected(request.arguments) },
+            events: { _ in .success([.finished(ProcessResult(exitCode: outcome == .failed ? 1 : 0, stdout: "", stderr: ""))]) }
+        )
+        let store = makeScanStoreRuntimeHarness(runner: runner, now: { Self.clock }).store
+        let recorder = BoardRecorder()
+        let watch = store.$runBoard.sink { recorder.boards.append($0) }
+        defer { watch.cancel() }
+        store.updating = true
+        store.upgradeTracker = UpgradeProgressTracker(totalUnits: 2, plannedTokens: [token])
+        store.beginRunBoard(planned: [cask, npm])
+        if stop { store.cancelUpdate() }
+        let preparation = ForegroundCaskPreparation(appPaths: [:], snapshots: [:], trustedCaskNames: [token],
+                                                    publisherVetoes: [:], operation: session)
+        let results = await store.runCaskLane(items: [cask], preparation: preparation)
+        let packages = await store.runNpmLane(items: [npm], names: [token])
+        let expected: [UpdateRunRowStatus] = stop
+            ? [.waiting, .notStarted] : [.waiting, .installing, outcome == .failed ? .failed : .installedChecking]
+        #expect(recorder.rows(cask.key) == expected)
+        #expect(recorder.rows(npm.key) == expected)
+        #expect(results.count == 1 && packages.count == 1)
+        #expect((results + packages).allSatisfy { stop ? $0.outcome == nil : $0.outcome?.isSuccessful == (outcome == .installed) })
+        #expect(store.inFlightItemCount == 0)
+        #expect(store.upgradeTracker?.progress.completedUnits == (outcome == .installed ? 2 : 0))
+        #expect(runner.requests.count == (stop ? 0 : 2))
+    }
+
+    @Test func replacementAndTrustFiltersFeedTheBoard() throws {
         let updating = compact(try source("Sources/MacUpdater/ScanStore+Updating.swift"))
-        #expect(updating.contains("defer { upgradeProgress = nil upgradeTracker = nil }"), "the pinned defer stays as it is")
-        #expect(updating.contains("beginRunBoard(planned: plannedItems) defer { endRunBoard() }"))
         #expect(updating.contains("markCasksThatWillNotRun(packageItems, trusted: caskLanePreparation?.trustedCaskNames ?? [])"))
         #expect(updating.contains("runQueuedCaskReplacements(replacements)"))
     }

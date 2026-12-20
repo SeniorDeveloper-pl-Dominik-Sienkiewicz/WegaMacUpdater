@@ -13,7 +13,9 @@ struct UpdateSimulationView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title(group.tier)).font(.wega(.headline))
                         ForEach(group.items) { item in
-                            Text(item.name + " · " + (item.from ?? "—") + " → " + (item.to ?? "—"))
+                            let from = item.from ?? "—"
+                            let to = item.to ?? "—"
+                            Text(verbatim: "\(item.name) · \(from) → \(to)")
                         }
                         ForEach(Array(group.commands.enumerated()), id: \.offset) { _, command in
                             Text("$ \(command.executable) \(command.arguments.joined(separator: " "))")

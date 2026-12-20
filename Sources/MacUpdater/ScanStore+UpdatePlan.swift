@@ -9,7 +9,7 @@ import MacUpdaterCore
 // not from a second description of it.
 extension ScanStore {
     func plannedCommands(targetKeys: Set<String>) -> [UpdateCommand] {
-        UpdatePlanner.commands(for: UpdatePlanner.plan(selectedKeys: ServiceVendorUpdatePolicy.eligibleKeys(DockerDesktopUpdatePolicy.eligibleKeys(targetKeys))))
+        UpdateSimulation.commands(for: targetKeys)
     }
 
     /// The casks this run would upgrade, in the order the command lists them.

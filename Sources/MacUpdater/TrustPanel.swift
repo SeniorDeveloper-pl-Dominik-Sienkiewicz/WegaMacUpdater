@@ -34,6 +34,7 @@ struct TrustPanel: View {
     let caskToken: String?
     let probeKey: String
     var rollback: RollbackProtection.Verdict?
+    var onAssessment: ((UpdateRisk) -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var state: TrustProbeState = .loading
@@ -59,6 +60,7 @@ struct TrustPanel: View {
             let result = await Self.probe(path: path, caskChecksum: caskChecksum, caskToken: caskToken)
             if !Task.isCancelled {
                 state = .loaded(result)
+                onAssessment?(UpdateRisk.assess(result.audit, result.signatureValid, result.checksum, rollback))
             }
         }
     }

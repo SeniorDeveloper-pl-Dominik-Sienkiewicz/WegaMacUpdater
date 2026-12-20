@@ -73,6 +73,9 @@ struct SourceStatusView: View {
                 if needsAttention && reports.all.isEmpty {
                     Text(tr("Nie udało się sprawdzić aktualizacji")).foregroundStyle(Color.wegaDanger)
                 }
+                ForEach(SourceCommunication.coverageNotes(reports), id: \.self) { note in
+                    Text(note).font(.wega(.callout)).frame(maxWidth: .infinity, alignment: .leading)
+                }
                 row(SourceCommunication.readyName(.homebrew), .list(reports.brew, count: published == nil ? scan.brewOutdated?.totalCount : published?.brew?.totalCount))
                 Divider()
                 row(tr("Katalog Homebrew"), .catalog(in: reports))

@@ -40,20 +40,12 @@ struct QA04CheckerCountDriftTests {
 
         #expect(built.count >= 9, "sanity: the scanner fan-out was found and parsed")
 
-        let claimed = try #require(
-            try firstMatch(in: readme(), pattern: #"runs all (\d+) manual checkers"#),
-            """
-            QA-04: README must state the checker count as a digit ("runs all 13 manual checkers"). \
-            A spelled-out number is what went stale last time and is what this guard cannot track.
-            """
-        )
-
-        #expect(Int(claimed) == built.count,
-                """
-                QA-04: README says \(claimed) manual checkers, ManualUpdateScanner schedules \
-                \(built.count) (\(built.sorted().joined(separator: ", "))). \
-                Update the README sentence in the same change that adds or removes a checker.
-                """)
+        let counts = try matches(in: readme(), pattern: #"runs\s+all\s+(\d+)\s+manual\s+checkers"#)
+        #expect(!counts.isEmpty, "Publish the number of manual checkers in the Check step.")
+        for claimed in counts {
+            #expect(Int(claimed) == built.count,
+                    "Published count \(claimed) differs from the \(built.count) scheduled checkers: \(built.sorted())")
+        }
     }
 
     /// The same drift, one level down: the scanner's own doc comment lists the checkers by
@@ -77,17 +69,17 @@ struct QA04CheckerCountDriftTests {
     /// `VendorUpdateSource.updateActionKind` decides them. The two drifted apart when Discord,
     /// Signal, Chrome and Obsidian joined `.launchApp` and the sentence was not touched.
     @Test func readmeNamesEverySourceThatRoutesThroughTheAppsOwnUpdater() throws {
-        let launchCase = try slice(
-            actionSource(),
-            from: "case .sparkle,",
-            to: "return .launchApp"
-        )
-        let routed = launchCase
-            .split(whereSeparator: { ",:. \n".contains($0) })
-            .map(String.init)
-            .filter { !$0.isEmpty && $0 != "case" }
-
-        #expect(routed.count >= 8, "sanity: the .launchApp case was found and parsed")
+        let splitCases = """
+            case .chrome, .signal:
+                return .launchApp
+            case .zed:
+                return .launchAppWithReleases(nil)
+            case .sparkle: return .launchApp
+            """
+        #expect(try launchSources(in: splitCases) == ["chrome", "signal", "sparkle"])
+        let routed = try launchSources(in: actionSource())
+        #expect(routed.contains("sparkle"))
+        #expect(routed.count >= 8, "sanity: unconditional .launchApp cases were found and parsed")
 
         // Scoped to the parenthetical in the "Act" step, not to the whole README: every one
         // of these names also appears in the priority table, so a document-wide search would
@@ -172,6 +164,11 @@ struct QA04CheckerCountDriftTests {
 
     // MARK: Helpers
 
+    private func launchSources(in source: String) throws -> [String] {
+        let cases = try matches(in: source, pattern: #"\bcase\s+((?:\.\w+\s*,\s*)*\.\w+)\s*:\s*return\s+\.launchApp\b"#)
+        return try cases.flatMap { try matches(in: $0, pattern: #"\.(\w+)"#) }
+    }
+
     private func scheduledCheckerNames() throws -> [String] {
         try checkerNames(in: scannerSource())
     }
@@ -253,9 +250,5 @@ struct QA04CheckerCountDriftTests {
                 .compactMap { Range(match.range(at: $0), in: text).map { String(text[$0]) } }
                 .first
         }
-    }
-
-    private func firstMatch(in text: String, pattern: String) throws -> String? {
-        try matches(in: text, pattern: pattern).first
     }
 }

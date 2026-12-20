@@ -33,6 +33,15 @@ struct InventoryInspector: View {
             if !inventory.isScanning, let measurement = inventory.footprintMeasurement, measurement.readAt == inventory.lastReadAt {
                 InventoryFootprintCell(footprint: measurement.sizes[app.installation],
                                        change: measurement.changes[app.installation], showingGrowth: true)
+                if let upgrade = measurement.upgrades[app.installation] {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(tr("Rozmiar aplikacji przy zmianie wersji")).font(.wega(.subheadline, weight: .semibold))
+                        LabeledContent(upgrade.previous, value: ByteCountFormatter.string(fromByteCount: upgrade.before, countStyle: .file))
+                        LabeledContent(upgrade.current, value: ByteCountFormatter.string(fromByteCount: upgrade.after, countStyle: .file))
+                        LabeledContent(tr("Różnica rozmiaru pakietu"), value: ByteCountFormatter.string(fromByteCount: upgrade.delta, countStyle: .file))
+                    }
+                    .font(.wega(.footnote))
+                }
                 if let samples = measurement.history[app.installation], samples.count > 1 {
                     WegaDisclosure(isExpanded: $showsHistory) {
                         ForEach(Array(samples.reversed()), id: \.date) { sample in

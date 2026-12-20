@@ -14,54 +14,106 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ## [Unreleased]
 
+## [0.10.5] — 2026-12-20
+
 ### Added
 
-- **Update simulation.** Review suggested groups by risk and backup coverage, preview their commands and check version sources without changing the queue.
-- **Update diagnostics center.** Find recurring issues in History and save an anonymous report containing only counts.
-- **Bundle size comparison.** See the change in app size when Inventory observes a newer numeric version between measurements.
-
-- **Update preflight.** Review Homebrew app disk estimates and simultaneous resource restrictions. Compare source disagreements and match confidence in Inventory, see unavailable sources in Source Status and review failures by app and source in History.
-
-- **Update planning and recovery.** Review trust signals and likely effects, see recovery suggestions in the report and hold queued foreground casks after a rollback, failed restore or post-install publisher change. A scan reuses Homebrew metadata across checks.
-- **Inventory health.** Review check status across all installations, spot checks at least 30 days old and inspect up to twelve comparable local size measurements per installation.
-
-- **Microsoft Edge.** Check published macOS Universal packages for Stable, Beta and Dev from Microsoft’s enterprise release feed. Updates open the official download page for manual action.
-
-- **Inventory size changes.** Compare the largest growing measured component since the previous measurement, including ties and explicit feedback when growth cannot be determined.
-
-- **Command palette and personalization.** Find commands in English or Polish with ⌘K, customize the Updates and Inventory tables independently and switch between System, Light and Dark appearances.
-- **Meet Wega.** A replayable five-step tutorial on new foreground installations keeps practice choices separate from real updates. Wega responds to scan, installation and rollback states, respects Reduce Motion and offers shorter professional messages.
-- **Library and tools.** Inspect an installed copy, return to its filtered list, review a Homebrew takeover and see which optional files an uninstall keeps. Cleanup distinguishes estimates from measured free space changes. History links failures to Logs with an explicit fallback filter.
-- **Source Status (⇧⌘0).** Review saved reports and start a full scan from Diagnostics.
-- **Menu bar.** Follow checks and updates in progress, see when and where results were collected, and open the matching installation from a row or single-update notification.
-- **Automation.** Open Update Rules (⌘9) for visibility rules, affected updates and revocable background permissions. Schedule (⌘0) shares the menu bar and Settings interval and shows the estimated next check.
-
-- **Update history.** Review manual, background and external changes by local day. See recorded versions, separate manual and automatic restores, and open the matching backup when it is still available.
-
-- **Terminal-free Homebrew installation.** On Apple Silicon, the *"install Homebrew"* card now guides you through installing Apple's Command Line Tools (when missing) and downloads, verifies (Gatekeeper + Homebrew Developer ID Team ID), and opens Homebrew's official `.pkg` installer in macOS Installer, automatically detecting Homebrew and starting a scan when finished. The Terminal command remains available under **Wolisz Terminal?** / **Prefer Terminal?** and as the primary option on Intel.
+- **Update planning:** Simulate recommended update batches, see the suggested update order, and review the version evidence behind each recommendation. Risk tiers and the origin of each version are shown explicitly.
+- **Pre-flight resource checks:** Before an update runs, every resource restriction is listed at once, including disk space demand, not just the first problem found.
+- **Risk review for cask batches:** Review update risks before running. Batches of Homebrew casks that are unsafe to continue are now held or stopped.
+- **Source reliability:**
+  - Failures are summarized by package and by source.
+  - Failed, unconfirmed and publisher-review outcomes are kept separate.
+  - Sources that failed, are inactive because a tool is missing, or never reported are now clearly distinguished.
+- **Recurring issue diagnostics:** Recurring problems are identified across recent runs, up to the last 40. You can export anonymous counts for reporting.
+- **Conflict detection:** When sources disagree about an app's status or version, the app moves to *Needs checking* and the update stays visible. Match confidence is qualified for stale or mismatched copies, display-name-only matches and missing data.
+- **Size insights:**
+  - Compare app sizes across observed version upgrades.
+  - See which storage component grew the most.
+  - View read-only space totals, shared between Inventory and Cleanup.
+- **Explanations for missing updates:** Inventory details explain why an update isn't shown, including any rule that suppresses it (for example, a skipped version).
+- **Competing update diagnosis:** See when several sources offer competing updates for the same app.
+- **New vendor update checks:**
+  - Stable releases of Brave and VLC, checked for your Mac's architecture and handed off to the vendor's own updater.
+  - Microsoft Edge Stable, Beta and Dev channels, using Microsoft's published macOS packages and its download page for installation.
+- **Update history:** A new History view, available from the library or with Command-8.
+  - Runs are grouped by local day and show which restore actions are available.
+  - Observed versions are recorded for each update source.
+- **Progress and retries:**
+  - Active work, concurrent installations and rollback phases are shown live.
+  - The run summary offers a reviewed retry of only the failures you select.
+- **Unified review and confirmation:** A single confirmation sheet with an adaptive inspector lets you review updates and inspect the queue without losing app details.
+  - The sheet totals known download sizes and shows which items have backup coverage.
+- **Update list organization:** Update groups can be sorted, there is a new attention scope, and the queue persists.
+- **Automation:** Manage update rules, background update consent and the check schedule from a new Automation section.
+  - The schedule shows when the next check will run.
+- **Menu bar:** The menu shows live progress and source status. Pending updates are routed to the right installation. A Source Status view is available from Diagnostics or with Shift-Command-0.
+- **Inventory and management reviews:**
+  - Inspect installed copies and return easily from scoped diagnostics.
+  - Cleanup previews your active selection and measures the change in free space.
+  - Uninstall explains protected files and retained copies before anything is removed.
+  - Homebrew takeover requires a current candidate and a publisher check.
+- **Command palette:** A bilingual (English and Polish) command palette opens in the active window and supports keyboard navigation.
+- **Customization:**
+  - Table column layouts, sorting, density and collapsed groups are remembered per table.
+  - Appearance settings apply across all windows and panels.
+- **First-run guide:** A guided first scan and a five-step practice tutorial with demo data, including rollback.
+  - The guide can be replayed.
+  - Companion poses and selectable message styles are included.
+  - Scheduled checks start only after the guide is dismissed.
+- **Homebrew installer flow:** A new terminal-free `.pkg` installer flow for Homebrew.
 
 ### Changed
 
-- **Rule edits and consent.** Undo now covers pinning and restoring rules. A stale action cannot overwrite a later edit. Background updates recheck permissions after resource checks and before installation or retry.
-
-- **Undo updates.** Wega rechecks the latest backup, expiry and installation before restoring. A missing newest copy no longer exposes an older step for the same app.
-
-- **Update progress and results.** Follow concurrent installs, verification and recovery. Stop before the next batch starts, review signature changes separately and open a fresh plan for selected failed or skipped items.
-
-- **Review before updating.** The inspector now separates app details, the queue and scan status. The update button, plan link and ⌘Return open one review with editable selection, known download totals, backup coverage and separate vendor actions. Wega checks the approved installations again before starting. Dark panels now use higher-contrast labels.
-
-- **Updates.** Review scan sources in the compact header, sort within groups and collapse sections without losing selections. The queue stays visible below the list with undo coverage and the plan. **Needs attention** groups security fixes, handoffs and Homebrew takeovers. Search reveals collapsed matches and carries the query into Inventory.
-
-- Grouped the sidebar into four collapsible sections with a shortcut to update rules. Existing keyboard shortcuts keep their numbers. The inspector temporarily hides the sidebar in narrow windows and restores it when space permits.
-- **Incomplete scans.** The Updates header names the sources that failed when individual reports are available.
-
-- **Accessibility and layout.** Simplified the update and tool headers, strengthened keyboard focus and high-contrast controls, and reduced decorative effects when transparency is limited.
-
-- **Documentation.** Updated the user guide, keyboard shortcut descriptions and README screenshot to match the redesigned screens, using demonstration data.
+- **Interface:** Sidebar destinations are grouped. The inspector adapts to the window size, and existing keyboard shortcuts are unchanged.
+- **Contrast:**
+  - Improved contrast for headers, focus indicators and status labels.
+  - Sidebar timestamps and small counts are easier to read in both light and dark appearance.
+- **Performance:** Scrolling through long update lists is faster. Row measurements are reused, redundant table measurement and version formatting are skipped, and whole update groups are no longer clipped.
+- **Installation plan safety:** Plans are single-use and are revalidated before installation, so a cancelled or changed plan cannot be applied.
+- **App Store updates:** Mac App Store updates now report authorization and recheck policy before requesting administrator access.
+- **Startup recovery:** Launch and manual scans wait for recovery of an interrupted run, and the window keeps its state.
+- **Vendor version checks are stricter:** Partial or incomparable versions are rejected. Pending vendor handoffs are kept when another source still reports an update or a feed goes backwards.
 
 ### Fixed
 
-- **Disabled Homebrew casks.** Wega no longer offers to move an app to a cask that Homebrew has disabled, nor offers its updates from one. Before, such an app appeared under **Do Homebrew** and the takeover always failed. Apps already installed from a disabled cask stay listed as managed by Homebrew.
+- **Disabled Homebrew casks:** Disabled casks are no longer offered for migration. Previously Homebrew would refuse to install them.
+- **Keyboard access:** Plan removal and retry review can now be reached with Tab and activated with Space.
+- **Compact menu:** The full stop status is shown in the compact menu panel, including longer Polish text.
+- **Incomplete scans:** Incomplete scan results now identify which sources failed.
+- **Stopping a run:** Stopping a run prevents queued operations from starting and reports where work was stopped.
+- **Run results:** Publisher-review and undone items are no longer counted as clean successes.
+- **Background updates:** Background update consent is rechecked right before changes are made, so withdrawn permission is respected.
+- **Undo:**
+  - Undoing a rule pin or removal no longer overwrites newer edits.
+  - Undo revalidates the latest installation and never falls back to an older backup when the latest one is missing.
+- **Version comparison:**
+  - Comparable update offers are resolved the same way regardless of scan order.
+  - Sparkle releases whose version equals their build number are preserved correctly.
+- **Display:** Fixed full-row disclosure and the ordering of cask statuses.
+
+### Documentation
+
+- Updated help for the following:
+  - Update simulations, diagnostics, size comparisons and resource forecasts
+  - Source evidence and reliability
+  - Menu progress and source status
+  - Inventory and management reviews
+  - Command search and per-table settings
+  - The first scan and tutorial
+- Refreshed help screenshots and the social preview for the new interface.
+
+### Maintenance
+
+- Dependency update proposals are now prepared automatically each week and require manual review.
+- Continuous integration now warns when a pull request weakens tests. Xcode version pins are documented.
+- Expanded test coverage for:
+  - Compatibility with data from previous versions
+  - Edited plans and retries
+  - Concurrency
+  - Helper refusals
+  - Published checker counts
+  - Interface previews
 
 ## [0.10.4] — 2026-12-11
 
@@ -1031,7 +1083,8 @@ their terms are still theirs.
   what changed in it, because there is no published predecessor to have changed from.
 -->
 
-[Unreleased]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.4...HEAD
+[Unreleased]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.5...HEAD
+[0.10.5]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/compare/v0.10.1...v0.10.2

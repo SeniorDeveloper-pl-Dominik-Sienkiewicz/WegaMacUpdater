@@ -1,7 +1,7 @@
 import Foundation
 
 /// Runs the manual-app update checkers (Sparkle, JetBrains, GitHub, Synology,
-/// Antigravity, Parallels, Google Drive, ChatGPT, Postman, Discord, Signal, Chrome,
+/// Antigravity, Parallels, Google Drive, ChatGPT, Postman, Discord, Signal, Chrome, Brave,
 /// Obsidian, Zed, Adobe Creative Cloud, Microsoft AutoUpdate) plus the brew-cask version check
 /// over every installed app, and returns the outdated ones deduplicated by source
 /// priority — together with source failures, temporary outages and per-installation evidence.
@@ -403,6 +403,7 @@ public struct ManualUpdateScanner: Sendable {
             work.append(Self.observed("Discord", app, checker: discordChecker))
             work.append(Self.observed("Signal", app, checker: signalChecker))
             work.append(Self.observed("Chrome", app, checker: chromeChecker))
+            work.append(Self.observed("Brave", app, checker: BraveUpdateChecker(client: vendorClient)))
             if let check = edgeObservation(for: app) { work.append(check) }
             work.append(contentsOf: mozillaChecks(for: app))
             // Obsidian self-updates its ASAR package independently of its installer.

@@ -25,8 +25,7 @@ public struct VendorUpdateRequirement: Codable, Equatable, Sendable {
         guard field != .sharedPackage else { return false }
         let installed = field == .buildVersion ? buildVersion : installedVersion
         guard let installed, !installed.isEmpty, !version.isEmpty else { return false }
-        let order = compareVersions(installed, version, scheme: scheme)
-        return order == .orderedSame || order == .orderedDescending
+        return versionReachesUpdateTarget(installed, version, scheme: scheme)
     }
 }
 
@@ -49,8 +48,8 @@ public struct VendorUpdateCompletionResult: Equatable, Sendable {
 /// Decides which vendor handoffs a completed full scan has positively confirmed.
 public enum VendorHandoffScanEvidence {
     /// Handoffs whose exact installation and bundle the scan checked with the handoff's own
-    /// source answering `.current`, or found on disk at a version that reaches the handoff's
-    /// own completion requirement, and which the scan does not list as outdated.
+    /// source (for a shared package or legacy target), or the disk reaching the explicitly recorded
+    /// bundle requirement. Any source reporting an update keeps the handoff open.
     /// Failed, unchecked, missing or foreign evidence never closes a handoff.
     public static func confirmedCurrent(
         _ handoffs: [ManualOutdatedApp], installationChecks: [InstallationCheck], stillOutdated: [ManualOutdatedApp]
@@ -61,7 +60,8 @@ public enum VendorHandoffScanEvidence {
             guard !outdated.contains(installation), let bundleIdentifier = item.bundleIdentifier,
                   let check = installationChecks.last(where: { InstallationIdentity(path: $0.path) == installation })
             else { return false }
-            guard check.bundleIdentifier == bundleIdentifier else { return false }
+            guard check.bundleIdentifier == bundleIdentifier,
+                  !check.sources.contains(where: { $0.outcome == .outdated }) else { return false }
             if case .edge(let channel) = item.source {
                 guard MicrosoftEdgeReleaseChannel(bundleIdentifier: check.bundleIdentifier) == channel,
                       let version = check.version, MicrosoftEdgeUpdateChecker.isValidVersion(version) else { return false }
@@ -69,9 +69,10 @@ public enum VendorHandoffScanEvidence {
             let sourceSaysCurrent = check.sources.contains {
                 $0.source == item.source.completionSourceLabel && $0.outcome == .current
             }
-            let diskReachesTarget = item.completionRequirement?
-                .isReached(version: check.version, buildVersion: check.buildVersion) ?? false
-            return sourceSaysCurrent || diskReachesTarget
+            guard let requirement = item.completionRequirement, requirement.field != .sharedPackage else {
+                return sourceSaysCurrent
+            }
+            return requirement.isReached(version: check.version, buildVersion: check.buildVersion)
         }
     }
 
@@ -141,6 +142,11 @@ public struct VendorUpdateCompletionChecker: Sendable {
         }
         switch result {
         case .outdated(var updated):
+            if let original = item.completionRequirement, let offered = updated.completionRequirement,
+               original.field == offered.field, original.scheme == offered.scheme,
+               compareVersions(offered.version, original.version, scheme: original.scheme) == .orderedAscending {
+                return .init(app: app, outcome: .unconfirmed(.targetNotReached))
+            }
             updated.origin = item.origin
             updated.bundleIdentifier = app.bundleIdentifier
             updated.caskPolicyToken = item.caskPolicyToken
@@ -189,10 +195,7 @@ enum VendorUpdateSourceCheck {
         case .postman: return await PostmanUpdateChecker().check(app: app)
         case .discord: return await DiscordUpdateChecker().check(app: app)
         case .signal: return await SignalUpdateChecker().check(app: app)
-        case .chrome: return await ChromeUpdateChecker().check(app: app)
-        case .edge(let channel):
-            guard MicrosoftEdgeReleaseChannel(bundleIdentifier: app.bundleIdentifier) == channel else { return .notApplicable }
-            return await MicrosoftEdgeUpdateChecker().check(app: app)
+        case .chrome, .brave, .edge: return await checkChromium(app: app, source: source)
         case .firefox, .thunderbird: return await checkMozilla(app: app, source: source)
         case .obsidian: return await ObsidianUpdateChecker().check(app: app)
         case .zed(let channel):
@@ -209,6 +212,17 @@ enum VendorUpdateSourceCheck {
         case .cask, .mas, .wega: return .notApplicable
         }
     }
+    private static func checkChromium(app: ApplicationInfo, source: ManualOutdatedApp.UpdateSource) async -> ManualCheckResult {
+        switch source {
+        case .chrome: return await ChromeUpdateChecker().check(app: app)
+        case .brave: return await BraveUpdateChecker().check(app: app)
+        case .edge(let channel):
+            guard MicrosoftEdgeReleaseChannel(bundleIdentifier: app.bundleIdentifier) == channel else { return .notApplicable }
+            return await MicrosoftEdgeUpdateChecker().check(app: app)
+        default: return .notApplicable
+        }
+    }
+
     private static func checkMozilla(app: ApplicationInfo, source: ManualOutdatedApp.UpdateSource) async -> ManualCheckResult {
         switch source {
         case .firefox(let channel):

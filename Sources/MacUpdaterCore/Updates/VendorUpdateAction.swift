@@ -81,6 +81,7 @@ public extension ManualOutdatedApp.UpdateSource {
         case .discord:              return "Discord"
         case .signal:               return "Signal"
         case .chrome:               return "Chrome"
+        case .brave:                return "Brave"
         case .edge(let channel):    return channel.sourceLabel
         case .thunderbird(let channel): return "Thunderbird \(channel.label)"
         case .firefox(let channel): return channel.sourceLabel
@@ -126,7 +127,7 @@ public extension ManualOutdatedApp.UpdateSource {
             // would step around signature verification and the helper install. So the row
             // leads to the in-app installer.
             return .openSelfUpdate
-        case .sparkle, .antigravity, .parallels, .chatgpt, .postman, .discord, .signal, .chrome, .firefox, .thunderbird, .obsidian:
+        case .sparkle, .antigravity, .parallels, .chatgpt, .postman, .discord, .signal, .chrome, .brave, .firefox, .thunderbird, .obsidian:
             return .launchApp
         }
     }

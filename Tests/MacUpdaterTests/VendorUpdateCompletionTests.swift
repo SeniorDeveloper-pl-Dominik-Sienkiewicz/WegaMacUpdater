@@ -11,6 +11,13 @@ struct VendorUpdateCompletionTests {
         #expect(try await self.checker(app: app(build: "101"), result: .upToDate).check(old).outcome == .confirmed)
     }
 
+    @Test func absentBuildSuffixCannotConfirmAnExplicitBuildTarget() {
+        let requirement = VendorUpdateRequirement(version: "7.1.5.84650")
+        #expect(!requirement.isReached(version: "7.1.5", buildVersion: nil))
+        #expect(requirement.isReached(version: "7.1.5 (84650)", buildVersion: nil))
+        #expect(requirement.isReached(version: "7.1.6", buildVersion: nil))
+    }
+
     @Test func missingOrDifferentInstallationCannotBeConfirmed() async throws {
         let old = item()
         #expect(try await checker(app: nil, result: .upToDate).check(old).outcome == .unconfirmed(.unreadableApplication))
@@ -35,6 +42,14 @@ struct VendorUpdateCompletionTests {
         newer.completionRequirement = .init(version: "102", field: .buildVersion, scheme: .numericBuild)
         let result = try await checker(app: app(build: "101"), result: .outdated(newer)).check(item())
         #expect(result.outcome == .stillOutdated(newer))
+    }
+
+    @Test func regressingFeedTargetDoesNotReplacePersistedTarget() async throws {
+        var older = item()
+        older.availableVersion = "1.0 (100)"
+        older.completionRequirement = .init(version: "100", field: .buildVersion, scheme: .numericBuild)
+        let result = try await checker(app: app(build: "99"), result: .outdated(older)).check(item())
+        #expect(result.outcome == .unconfirmed(.targetNotReached))
     }
 
     @Test func sharedPackageIsConfirmedByTheSourceAnswer() async throws {

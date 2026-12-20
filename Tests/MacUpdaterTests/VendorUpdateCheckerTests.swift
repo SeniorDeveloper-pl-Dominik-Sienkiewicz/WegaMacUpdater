@@ -80,6 +80,13 @@ final class VendorUpdateCheckerTests: XCTestCase {
         XCTAssertEqual(result, .failed)
     }
 
+    func testInvalidCandidateNeverReportsCurrentOrOffersAnUpdate() async {
+        for (installed, latest) in [("1.0.0", "unknown"), ("9.invalid.0", "10.0.0"), ("1.0.0", "2..0")] {
+            let result = await checker(.success((Data(latest.utf8), 200))).check(app: app(version: installed))
+            XCTAssertEqual(result, .failed, "\(installed) vs \(latest)")
+        }
+    }
+
     // MARK: The single shared classification, exercised through the driver
 
     func testServerErrorClassifiesUnavailable() async {

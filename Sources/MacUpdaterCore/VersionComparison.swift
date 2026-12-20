@@ -84,6 +84,8 @@ public enum VersionScheme: String, Codable, Sendable {
     case numericBuild
     /// Mozilla stable/ESR versions and numeric `bN` beta sequences.
     case mozilla
+    /// Brave release, without its optional Chromium major prefix.
+    case braveRelease
 }
 
 /// A version decomposed for comparison: the numeric `primary` core, an optional
@@ -103,13 +105,21 @@ private func parseVersion(_ v: String, scheme: VersionScheme) -> ParsedVersion? 
     case .mozilla:
         guard let parsed = MozillaReleaseVersion(v) else { return nil }
         return ParsedVersion(primary: parsed.components, prerelease: parsed.beta.map { ["beta", String($0)] } ?? [], build: [])
+    case .braveRelease:
+        guard let release = BraveReleaseVersion.components(v) else { return nil }
+        return ParsedVersion(primary: release, prerelease: [], build: [])
     case .numericBuild:
-        let components = v.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ".", omittingEmptySubsequences: false)
-        guard !components.isEmpty, components.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } }) else { return nil }
-        let numbers = components.compactMap { Int($0) }
-        guard numbers.count == components.count else { return nil }
+        guard let numbers = completeNumericComponents(v.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
         return ParsedVersion(primary: numbers, prerelease: [], build: [])
     }
+}
+
+/// Rejects holes and unrecognised components instead of silently shifting version positions.
+private func completeNumericComponents(_ version: String) -> [Int]? {
+    let components = version.split(separator: ".", omittingEmptySubsequences: false)
+    guard !components.isEmpty, components.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } }) else { return nil }
+    let numbers = components.compactMap { Int($0) }
+    return numbers.count == components.count ? numbers : nil
 }
 
 /// Strict SemVer parse: `major.minor.patch[-prerelease][+build]`. Build metadata is
@@ -119,8 +129,7 @@ private func parseSemver(_ v: String) -> ParsedVersion? {
     let core = trimmed.split(separator: "+", maxSplits: 1).first.map(String.init) ?? trimmed
     let mainAndPre = core.split(separator: "-", maxSplits: 1).map(String.init)
     let mainPart = mainAndPre.first ?? core
-    let primary = mainPart.split(separator: ".").compactMap { Int($0) }
-    guard !primary.isEmpty else { return nil }
+    guard let primary = completeNumericComponents(mainPart) else { return nil }
     let prerelease = mainAndPre.count > 1 ? mainAndPre[1].split(separator: ".").map(String.init) : []
     return ParsedVersion(primary: primary, prerelease: prerelease, build: [])
 }
@@ -172,8 +181,7 @@ private func parseBuildNumbered(_ v: String) -> ParsedVersion? {
         }
     }
 
-    var primary = coreString.split(separator: ".").compactMap { Int($0) }
-    guard !primary.isEmpty else { return nil }
+    guard var primary = completeNumericComponents(coreString) else { return nil }
 
     // The dotted build encoding, and the reason Zoom offered a permanent phantom update.
     // Homebrew's Caskroom writes Zoom's build as `7.1.5.84650` while the bundle writes the
@@ -241,6 +249,16 @@ public func compareVersions(_ a: String, _ b: String, scheme: VersionScheme) -> 
         return .unknown
     }
     return compare(pa, pb)
+}
+
+/// A stored update target with a build suffix requires that build as evidence when the
+/// installed release matches its marketing version. A strictly newer release is sufficient.
+func versionReachesUpdateTarget(_ installed: String, _ target: String, scheme: VersionScheme) -> Bool {
+    guard let actual = parseVersion(installed, scheme: scheme), let expected = parseVersion(target, scheme: scheme) else { return false }
+    let order = compare(actual, expected)
+    if order == .orderedDescending { return true }
+    guard order == .orderedSame else { return false }
+    return scheme != .buildNumbered || expected.build.isEmpty || !actual.build.isEmpty
 }
 
 /// Returns true if `latest` is strictly newer than `installed` under the default

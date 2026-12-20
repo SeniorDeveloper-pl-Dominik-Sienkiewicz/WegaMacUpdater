@@ -244,6 +244,7 @@ public struct ManualOutdatedApp: Codable, Equatable, Sendable {
         case signal
         /// Google Chrome (stable / beta / dev / canary) — self-updating via Keystone.
         case chrome
+        case brave
         case edge(channel: MicrosoftEdgeReleaseChannel)
         /// Firefox release, ESR or beta, verified against Mozilla's own release metadata.
         case firefox(channel: FirefoxReleaseChannel)
@@ -278,6 +279,7 @@ public struct ManualOutdatedApp: Codable, Equatable, Sendable {
             case .discord:     return 5
             case .signal:      return 5
             case .chrome:      return 5
+            case .brave:       return 5
             case .edge:        return 5
             case .firefox:     return 5
             case .thunderbird: return 5

@@ -95,6 +95,14 @@ struct VersionSchemeComparisonTests {
 
     // MARK: Unparseable ⇒ .unknown (both schemes)
 
+    @Test(arguments: ["1..2", "1.invalid.2", "1.999999999999999999999999999.2"])
+    func partialNumericVersionsAreIncomparable(invalid: String) {
+        for scheme in [VersionScheme.semver, .buildNumbered, .numericBuild] {
+            #expect(compareVersions(invalid, "1.2.0", scheme: scheme) == .unknown)
+            #expect(compareVersions("1.2.0", invalid, scheme: scheme) == .unknown)
+        }
+    }
+
     @Test func unparseableIsUnknownSemver() {
         #expect(compareVersions("89d3ad2bf", "1.0.0", scheme: .semver) == .unknown)
         #expect(compareVersions("1.0.0", "not-a-version", scheme: .semver) == .unknown)

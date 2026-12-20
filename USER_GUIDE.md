@@ -236,7 +236,10 @@ The check-status column (headed **State**, *Stan*) describes an update check of 
 installed copy, separately from its Brew/App Store/manual origin. Click the status for
 the sources, last attempt and last complete check. **Wymaga sprawdzenia** (Needs checking)
 filters missing evidence, unknown sources, partial failures and stale results, including
-updates found alongside a source failure. Ignored, pinned or skipped available updates
+updates found alongside a source failure. It also finds disagreements over whether
+a copy needs updating or which version is offered. Compare the source rows in the
+inspector. Match confidence reflects installation identity and scan evidence and
+does not authenticate a publisher. Ignored, pinned or skipped available updates
 read **Ukryte przez Twoją regułę** (Hidden by your rule); the check itself still ran.
 
 Inventory keeps its last read while you move between screens, and says when it was made —
@@ -490,6 +493,10 @@ Until your first update finishes with everything installed, a card above the lis
 - Expand **Technical commands** to check the package-manager arguments. For Homebrew
   takeovers Wega chooses installation or reinstallation after checking the Homebrew record.
   Each cask shows its download host and the available signature and checksum evidence.
+- **Homebrew app download conditions** lists disk, network, heat and battery restrictions
+  together. The space forecast includes downloads, unpacking, recognized backup paths
+  and your safety margin. Unknown downloads use your large-download threshold for
+  budgeting. Use **Check again** after a change. Wega rechecks before downloading.
 - **Remove from plan** updates the queue and totals. Removing the last item disables
   installation. **Cancel** closes the sheet without installing anything. If the selection,
   source, version or protection changes, refresh the plan and review it again. Choose
@@ -596,6 +603,10 @@ launch test** if one of your apps takes badly to being started and closed unatte
 ### Undo update
 
 Open **Library → History** to review the last 40 update runs, newest first by local day.
+Expand **App and source reliability** to see failed items by source and package name
+and their last failure time. Automatic rollbacks and still-outdated versions count
+as failures. Unconfirmed results and publisher alerts without rollback appear separately.
+Manual restores do not add another update attempt.
 Wega reads these records without a scan. A run shows whether it started in the window,
 ran in the background or was confirmed after an external update. Versions appear when
 there is evidence for them. An offered version alone cannot establish what was installed.

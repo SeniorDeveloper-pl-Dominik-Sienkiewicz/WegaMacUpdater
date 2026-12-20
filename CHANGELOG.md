@@ -16,6 +16,8 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
+- **Update preflight.** Review Homebrew app disk estimates and simultaneous resource restrictions. Compare source disagreements and match confidence in Inventory, see unavailable sources in Source Status and review failures by app and source in History.
+
 - **Update planning and recovery.** Review trust signals and likely effects, see recovery suggestions in the report and hold queued foreground casks after a rollback, failed restore or post-install publisher change. A scan reuses Homebrew metadata across checks.
 - **Inventory health.** Review check status across all installations, spot checks at least 30 days old and inspect up to twelve comparable local size measurements per installation.
 

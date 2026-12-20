@@ -83,17 +83,22 @@ public struct InstallationCheck: Codable, Equatable, Sendable {
         guard version == app.version, buildVersion == app.buildVersion,
               now.timeIntervalSince(checkedAt) <= 86_400, checkedAt <= now else { return .stale }
         let updates = sources.filter { $0.outcome == .outdated }
-        if updates.contains(where: { check in
-            guard let key = check.policyKey else { return true }
-            let keys = [key] + (caskToken.map { [UpdatePlanner.key(name: $0, kind: .cask)] } ?? [])
-            return !keys.contains { UpdatePlanner.isSuppressed(key: $0, availableVersion: check.availableVersion, policies: policies) }
-        }) { return .updateAvailable }
+        if updates.contains(where: { suppressingPolicy(for: $0, policies: policies) == nil }) { return .updateAvailable }
         if sources.contains(where: { $0.outcome == .failed }) { return .failed }
         if !updates.isEmpty { return .excluded }
         if unconfirmedCaskToken != nil || sources.contains(where: { $0.outcome == .notChecked }) { return .notChecked }
         if ServiceVendorUpdateProfile.profile(for: app) != nil { return .notChecked }
         if sources.contains(where: { $0.outcome == .current }) { return .current }
         return .noSource
+    }
+
+    package func suppressingPolicy(for source: InstallationSourceCheck, policies: [String: UpdatePolicy]) -> UpdatePolicy? {
+        guard source.outcome == .outdated, let key = source.policyKey else { return nil }
+        let keys = [key] + (caskToken.map { [UpdatePlanner.key(name: $0, kind: .cask)] } ?? [])
+        guard let matchingKey = keys.first(where: {
+            UpdatePlanner.isSuppressed(key: $0, availableVersion: source.availableVersion, policies: policies)
+        }) else { return nil }
+        return policies[matchingKey]
     }
 
     public static func retainingLastSuccess(_ current: [Self], previous: [Self]) -> [Self] {

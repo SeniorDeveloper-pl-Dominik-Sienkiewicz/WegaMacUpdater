@@ -366,7 +366,8 @@ default. The file report shows what reached the Trash, what was already absent a
 what stayed on disk.
 
 Select an Inventory row to inspect that installation, open its update or rule,
-or review uninstallation. History links failures to Logs, where Wega labels the
+or review uninstallation. The inspector explains missing updates and shows the versions
+reported by each source, including releases hidden by a rule. History links failures to Logs, where Wega labels the
 general filter if it cannot identify the exact operation and package.
 
 In Inventory, choose **Size** from the **Sort** menu to measure installations and list the largest first.

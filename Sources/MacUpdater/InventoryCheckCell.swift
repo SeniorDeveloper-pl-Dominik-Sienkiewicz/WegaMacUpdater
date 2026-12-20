@@ -4,12 +4,14 @@ import MacUpdaterCore
 struct InventoryCheckPresentation {
     let app: ApplicationInfo
     let status: InstallationCheckStatus
+    private let policies: [String: UpdatePolicy]
     let check: InstallationCheck?
     var serviceVendor: ServiceVendorUpdateProfile? { ServiceVendorUpdateProfile.profile(for: app) }
     var vendorAppURL: URL? { serviceVendor != nil && app.path.isFileURL ? app.path : nil }
 
     init(app: ApplicationInfo, check: InstallationCheck?, policies: [String: UpdatePolicy], now: Date = Date()) {
         self.app = app
+        self.policies = policies
         let matches = check.map { InstallationIdentity(path: $0.path) == app.installation && $0.bundleIdentifier == app.bundleIdentifier } ?? false
         self.check = matches ? check : nil
         status = self.check?.status(for: app, policies: policies, now: now) ?? .notChecked
@@ -31,8 +33,50 @@ struct InventoryCheckPresentation {
         case .updateAvailable: return tr("Dostępna aktualizacja")
         case .failed: return tr("Skan niepełny")
         case .noSource: return tr("Brak rozpoznanego źródła")
-        case .excluded: return tr("Ukryte przez Twoją regułę")
+        case .excluded:
+            let reasons = check?.sources.compactMap(ruleLabel) ?? []
+            return Set(reasons).count == 1 ? reasons[0] : tr("Ukryte przez Twoją regułę")
         case .stale: return tr("Wynik nieaktualny")
+        }
+    }
+
+    private func ruleLabel(_ source: InstallationSourceCheck) -> String? {
+        guard status != .stale, let policy = check?.suppressingPolicy(for: source, policies: policies) else { return nil }
+        switch policy {
+        case .ignored: return tr("Ignorowane")
+        case .skipped(let version): return trf("Pominięta wersja %@", version)
+        case .pinned(let version): return trf("Przypięte do %@", version)
+        }
+    }
+
+    var explanation: String? {
+        switch status {
+        case .updateAvailable: return nil
+        case .excluded: return tr("Sprawdź reguły aktualizacji tej instalacji.")
+        case .stale: return tr("Wynik ma ponad dobę, pochodzi z przyszłości lub dotyczy innej wersji. Uruchom skan aktualizacji.")
+        case .current: return tr("Sprawdzone źródła nie zgłosiły nowszej wersji.")
+        case .failed: return tr("Nie uzyskałam pełnej odpowiedzi. Ponów skan aktualizacji.")
+        case .noSource: return tr("Nie znalazłam źródła. Sprawdź aktualizacje w aplikacji lub na stronie producenta.")
+        case .notChecked:
+            if serviceVendor != nil { return tr("Sprawdź wersję w aktualizatorze producenta.") }
+            if check?.unconfirmedCaskToken != nil {
+                return tr("Brak jednoznacznego potwierdzenia tej instalacji. Wynik casku nie potwierdza aktualności tej kopii.")
+            }
+            return tr("Uruchom skan aktualizacji. Samo odświeżenie spisu nie sprawdza wersji.")
+        }
+    }
+
+    func sourceDetail(_ source: InstallationSourceCheck) -> String {
+        let version = source.outcome == .outdated ? source.availableVersion : nil
+        return [tr(source.source), sourceLabel(source.outcome), version, ruleLabel(source)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func sourceLabel(_ outcome: InstallationSourceCheck.Outcome) -> String {
+        switch outcome {
+        case .current: tr("aktualna")
+        case .outdated: tr("dostępna aktualizacja")
+        case .failed: tr("źródło nie odpowiedziało poprawnie")
+        case .notChecked: tr("brak wyniku dla tej instalacji")
         }
     }
 
@@ -81,16 +125,19 @@ struct InventoryCheckCell: View {
         .popover(isPresented: $showsDetails) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(presentation.title).font(.wega(.headline))
+                if let explanation = presentation.explanation { Text(explanation) }
                 if let check = presentation.check {
                     Text(trf("Ostatnia próba: %@", check.checkedAt.formatted(date: .abbreviated, time: .shortened)))
                     Text(trf("Ostatnie pełne sprawdzenie: %@", check.lastSuccessfulCheck?.formatted(date: .abbreviated, time: .shortened) ?? "—"))
                     ForEach(Array(check.sources.enumerated()), id: \.offset) { _, source in
-                        Text("\(tr(source.source)): \(sourceLabel(source.outcome))")
+                        Text(presentation.sourceDetail(source))
                     }
                     if let token = check.unconfirmedCaskToken {
                         Text(trf("Możliwe źródło: Homebrew (%@)", token))
-                        Text(tr("Brak jednoznacznego potwierdzenia tej instalacji. Wynik casku nie potwierdza aktualności tej kopii."))
-                            .font(.wega(.caption)).foregroundStyle(.secondary)
+                        if presentation.status != .notChecked {
+                            Text(tr("Brak jednoznacznego potwierdzenia tej instalacji. Wynik casku nie potwierdza aktualności tej kopii."))
+                                .font(.wega(.caption)).foregroundStyle(.secondary)
+                        }
                     }
                     Text((check.path.path as NSString).abbreviatingWithTildeInPath)
                         .font(.wega(.caption)).textSelection(.enabled)
@@ -116,15 +163,6 @@ struct InventoryCheckCell: View {
             }
             .padding(16)
             .frame(width: 350, alignment: .leading)
-        }
-    }
-
-    private func sourceLabel(_ outcome: InstallationSourceCheck.Outcome) -> String {
-        switch outcome {
-        case .current: tr("aktualna")
-        case .outdated: tr("dostępna aktualizacja")
-        case .failed: tr("źródło nie odpowiedziało poprawnie")
-        case .notChecked: tr("brak wyniku dla tej instalacji")
         }
     }
 }

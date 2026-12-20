@@ -6,6 +6,7 @@ struct InventoryInspector: View {
     @EnvironmentObject private var scan: ScanStore
     @EnvironmentObject private var policies: UpdatePolicyStore
     @Environment(\.openSettings) private var openSettings
+    @ObservedObject private var menuBar = MenuBarAgent.shared
     let session: InventorySession
     let onUpdate: (String) -> Void
     let onRule: (RuleSubject) -> Void
@@ -24,9 +25,10 @@ struct InventoryInspector: View {
 
     private func details(_ app: ApplicationInfo) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            InventoryInspectorSummary(app: app, check: scan.installationChecks.first {
-                InstallationIdentity(path: $0.path) == app.installation
-            }, policies: policies.policiesMap, activity: inventory.activity[app.installation])
+            let checks = InventoryCheckSource.checksByPath(scan: scan.installationChecks, scanCheckedAt: scan.lastCheck,
+                                                          background: menuBar.lastResult)
+            InventoryInspectorSummary(app: app, check: checks[app.installation], policies: policies.policiesMap,
+                                      activity: inventory.activity[app.installation])
             if let measurement = inventory.footprintMeasurement, measurement.readAt == inventory.lastReadAt {
                 InventoryFootprintCell(footprint: measurement.sizes[app.installation],
                                        change: measurement.changes[app.installation], showingGrowth: true)
@@ -65,6 +67,10 @@ struct InventoryInspectorSummary: View {
             LabeledContent(tr("Źródło"), value: app.isManagedByBrew ? "Homebrew" : app.isManagedByMas ? "App Store" : tr("Ręcznie"))
             Divider()
             Text(state.title).font(.wega(.headline))
+            if let explanation = state.explanation { Text(explanation) }
+            ForEach(Array((state.check?.sources ?? []).enumerated()), id: \.offset) { _, source in
+                Text(state.sourceDetail(source)).font(.wega(.caption))
+            }
             if let date = state.check?.checkedAt {
                 Text(CheckedAtCopy.checked(at: date, now: .now))
             }

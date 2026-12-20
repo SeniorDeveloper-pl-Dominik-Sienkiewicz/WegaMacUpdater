@@ -29,6 +29,7 @@ public struct VendorCandidate: Sendable {
     public var recordedInstalled: String?
     /// The user-facing label when comparison uses a separate build identifier.
     public var recordedLatest: String?
+    var explicitRelease: String?
     public var source: ManualOutdatedApp.UpdateSource
     public var releaseNotes: ReleaseNotes?
     /// How to order `installed` against `latest`. Defaults to the build-numbered scheme
@@ -146,7 +147,7 @@ public extension VendorUpdateChecker {
             ])
             guard order != .unknown else { return recordVendorResult(.failed, app: app, reason: "incomparable_versions") }
             guard upgrade else { return recordVendorResult(.upToDate, app: app, reason: "version_comparison") }
-            let result = ManualCheckResult.outdated(ManualOutdatedApp(
+            var offer = ManualOutdatedApp(
                 name: app.name,
                 path: app.path,
                 installedVersion: candidate.recordedInstalled ?? candidate.installed,
@@ -155,8 +156,9 @@ public extension VendorUpdateChecker {
                 releaseNotes: candidate.releaseNotes,
                 completionRequirement: VendorUpdateRequirement(version: candidate.latest,
                     field: candidate.installedVersionField, scheme: candidate.scheme)
-            ))
-            return recordVendorResult(result, app: app, reason: "version_comparison")
+            )
+            offer.explicitRelease = candidate.explicitRelease
+            return recordVendorResult(.outdated(offer), app: app, reason: "version_comparison")
         }
     }
 

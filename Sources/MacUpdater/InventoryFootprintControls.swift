@@ -40,6 +40,7 @@ struct InventoryFootprintControls: View {
                 }
                 Spacer(minLength: 0)
             }
+            if let measurement, !measuring, !failed { InventorySpaceDetails(measurement: measurement) }
             if order == .key(.diskUsage) { Text(scope) }
             if measurement?.saved == false { Text(tr("Nie udało się zapisać pomiaru na dysku. Jest dostępny w tej sesji.")) }
         }

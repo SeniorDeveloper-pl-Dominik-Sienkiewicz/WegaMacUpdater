@@ -20,6 +20,13 @@ component with the largest positive change, including all ties. Missing measurem
 or changed attribution prevent a largest-growth comparison. The [user guide](../../USER_GUIDE.md#checking-status-in-inventory)
 describes which locations contribute to the estimate.
 
+After a size measurement, **App disk usage** in Inventory and **Cleanup → Tools**
+summarizes the whole inventory, even when filters hide rows. The total includes only
+installations with a complete result for their measured scope. The summary counts
+bundle-only results separately. Cache and user data subtotals include only installations
+with attributable Library folders. An unavailable subtotal differs from zero. The
+summary reads the measurement already in memory and offers no removal action.
+
 The **Large and last opened 90+ days ago** filter pairs the size estimate with the
 last-opened date for that installation and opens its uninstall review. Unknown dates
 and sizes are excluded from the filter.
@@ -27,7 +34,10 @@ and sizes are excluded from the filter.
 The **State** column (*Stan*) and the **Needs checking** pill expose the latest per-installation
 update-check evidence: current, update available, incomplete, no recognized source,
 policy-hidden, unconfirmed or stale. Details include sources, attempt time and the last
-complete check. This is separate from install origin and the file's modification time.
+complete check. The inspector and status popover use the newer scan from the window or
+menu bar. They show reported versions and identify a matching ignore, skip or pin rule.
+A stale result prompts a fresh check and does not attribute a current rule to an old offer.
+This is separate from install origin and the file's modification time.
 Missing per-path evidence (including App Store) stays unconfirmed. See the
 [status rules and limitations](../../USER_GUIDE.md#checking-status-in-inventory).
 

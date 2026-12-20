@@ -59,13 +59,15 @@ public struct SparkleUpdateChecker: VendorUpdateChecker {
         guard !installed.isEmpty else { return .decided(.notApplicable) }
         let scheme: VersionScheme = result.usesBuildVersion ? .numericBuild : .buildNumbered
         guard compareVersions(installed, latest, scheme: scheme) != .unknown else { return .decided(.failed) }
-        return .candidate(VendorCandidate(
+        var candidate = VendorCandidate(
             latest: latest, installed: installed,
             recordedInstalled: AppcastItem.label(version: app.version, build: result.usesBuildVersion ? app.buildVersion : nil),
             source: source, releaseNotes: ReleaseNotes(history: result.history, link: result.latest.releaseNotesLink), scheme: scheme,
             recordedLatest: result.latest.label(includingBuild: result.usesBuildVersion),
             installedVersionField: result.usesBuildVersion ? .buildVersion : .shortVersion
-        ))
+        )
+        if result.usesBuildVersion { candidate.explicitRelease = result.latest.shortVersion }
+        return .candidate(candidate)
     }
 
     /// ChatGPT (`com.openai.codex`) always uses ``ChatGPTRolloutFeed``, and nothing else when

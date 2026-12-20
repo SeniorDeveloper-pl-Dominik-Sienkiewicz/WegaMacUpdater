@@ -11,7 +11,7 @@ If you are a **user** looking for how to install and use the app, see the
 
 ## Prerequisites
 
-- **macOS 26.6 or newer** and **Xcode 27.2 / Swift 6.0** — the toolchain CI pins; Xcode 27.2
+- **macOS 26.6 or newer** and **Xcode 27.2 / Swift 6 language mode** — the toolchain CI pins; Xcode 27.2
   itself requires macOS 26.6. The app still runs on macOS 26 (Tahoe) or newer.
   A Command Line Tools–only toolchain is not enough: SwiftLint needs a SourceKit that
   only the full Xcode provides, so `./scripts/check.sh` refuses to run without it.
@@ -157,7 +157,7 @@ callback) sees the process-wide language instead. `LanguageScopeTests` fails if 
 
 ## Continuous integration
 
-Every pull request to `main` runs the jobs defined in the **reusable workflow** [`.github/workflows/build.yml`](.github/workflows/build.yml), invoked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The release pipeline (`release.yml`) `uses:` the same reusable workflow, on the same `xcode-27` runner and pinned Xcode 27.2 and SwiftLint toolchain, so CI and release can never drift:
+Every pull request to `main` runs the jobs defined in the **reusable workflow** [`.github/workflows/build.yml`](.github/workflows/build.yml), invoked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The release pipeline (`release.yml`) `uses:` the same reusable workflow, on the same `xcode-27` runner and pinned Xcode 27.2 and SwiftLint toolchain. The publishing job repeats the Xcode pin in `release.yml`. Keep it aligned with the three selections in `build.yml`.
 
 | Job | What it checks |
 | --- | --- |

@@ -14,6 +14,7 @@ struct CleanupView: View {
     var onReviewAppCopies: (String) -> Void = { _ in }
 
     @EnvironmentObject private var store: CleanupStore
+    @EnvironmentObject private var inventory: InventoryStore
     @State private var duplicateReview: UUID?
     /// The Settings switch for the Files and Folders map; the section follows it, not the stored report.
     @AppStorage(CleanupTCCMap.enabledKey) private var tccMapEnabled = CleanupTCCMap.enabledByDefault
@@ -101,6 +102,13 @@ struct CleanupView: View {
                 if page == .tools { toolsControls }
             }
             .padding([.top, .horizontal], 16)
+            if page == .tools, let measurement = inventory.footprintMeasurement,
+               !inventory.isScanning, measurement.readAt == inventory.lastReadAt {
+                InventorySpaceDetails(measurement: measurement)
+                    .font(.wega(.footnote))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+            }
             CleanupDetails(selection: selection, page: page, report: store.report,
                            review: fileReview, home: store.home, mapEnabled: tccMapEnabled, space: $space)
             if page == .tools {

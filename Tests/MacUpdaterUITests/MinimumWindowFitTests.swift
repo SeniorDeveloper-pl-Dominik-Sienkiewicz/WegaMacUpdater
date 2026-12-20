@@ -85,7 +85,9 @@ struct MinimumWindowFitTests {
     @Test func theCleanupAndUninstallScreensFitTheDetailColumn() {
         withLanguage(.pl) {
             let screens: [(String, AnyView)] = [
-                ("Porządki", AnyView(CleanupView(onWegaState: { _ in }).environmentObject(Self.inertCleanup()))),
+                ("Porządki", AnyView(CleanupView(onWegaState: { _ in })
+                    .environmentObject(InventoryStore(operations: OperationCoordinator()))
+                    .environmentObject(Self.inertCleanup()))),
                 ("Odinstaluj", AnyView(UninstallView()
                     .environmentObject(AppViewModel())
                     .environmentObject(InventoryStore(operations: OperationCoordinator()))

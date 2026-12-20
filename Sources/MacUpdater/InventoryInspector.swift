@@ -2,6 +2,7 @@ import SwiftUI
 import MacUpdaterCore
 
 struct InventoryInspector: View {
+    @State private var showsHistory = false
     @EnvironmentObject private var inventory: InventoryStore
     @EnvironmentObject private var scan: ScanStore
     @EnvironmentObject private var policies: UpdatePolicyStore
@@ -33,11 +34,13 @@ struct InventoryInspector: View {
                 InventoryFootprintCell(footprint: measurement.sizes[app.installation],
                                        change: measurement.changes[app.installation], showingGrowth: true)
                 if let samples = measurement.history[app.installation], samples.count > 1 {
-                    DisclosureGroup(tr("Historia rozmiaru")) {
+                    WegaDisclosure(isExpanded: $showsHistory) {
                         ForEach(Array(samples.reversed()), id: \.date) { sample in
                             LabeledContent(sample.date.formatted(date: .abbreviated, time: .shortened),
                                            value: ByteCountFormatter.string(fromByteCount: sample.bytes, countStyle: .file))
                         }
+                    } label: {
+                        Text(tr("Historia rozmiaru"))
                     }
                     .font(.wega(.footnote))
                 }

@@ -157,9 +157,9 @@ extension ScanStore {
         let verdicts = await postCaskUpgrade(
             [token], appPaths: appPaths, snapshots: snapshots, operation: operation
         )
-        caskBatchGate.observe(verdicts[token])
         if verdicts[token]?.failsTheRunRow == true { markRunRow(item.key, .failed) }
         if outcome.isSuccessful { creditUnit() }
+        caskBatchGate.observe(verdicts[token])
         return LaneItemResult(item: item, outcome: outcome, validation: verdicts[token])
     }
 
@@ -318,10 +318,6 @@ extension ScanStore {
         return inPlanOrder(results, plan: items)
     }
 
-    /// REL-12 — the stop switch moved from "before a phase" to "before a row is let out of
-    /// the queue". A row already running finishes: killing `brew` mid-install leaves a
-    /// half-replaced bundle in /Applications, which is the very state the `--force` retry
-    /// exists to repair. A row that never started is recorded as skipped and reports nothing.
     func holdForSafety(_ key: String) -> Bool {
         guard caskBatchGate.isClosed else { return false }
         heldForSafetyKeys.insert(key)
@@ -330,6 +326,10 @@ extension ScanStore {
         return true
     }
 
+    /// REL-12 — the stop switch moved from "before a phase" to "before a row is let out of
+    /// the queue". A row already running finishes: killing `brew` mid-install leaves a
+    /// half-replaced bundle in /Applications, which is the very state the `--force` retry
+    /// exists to repair. A row that never started is recorded as skipped and reports nothing.
     private func upgradeCaskGated(
         item: OutdatedItem,
         preparation: ForegroundCaskPreparation,

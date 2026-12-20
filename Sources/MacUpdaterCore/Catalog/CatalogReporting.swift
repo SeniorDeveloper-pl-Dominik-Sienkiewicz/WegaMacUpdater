@@ -21,6 +21,7 @@ public enum CatalogReporting {
         return MicrosoftAutoUpdateSupport.applicationID(bundleIdentifier: bundleID) != nil
             || bundleID == BrunoUpdateSupport.catalogEntry.bundleId
             || bundleID == UTMUpdateSupport.bundleIdentifier
+            || MicrosoftEdgeReleaseChannel(bundleIdentifier: bundleID) != nil
             || bundleID == FirefoxUpdateChecker.bundleIdentifier
             || ThunderbirdUpdateChecker.bundleIdentifiers.contains(bundleID)
             || ZedReleaseChannel(bundleIdentifier: bundleID) != nil

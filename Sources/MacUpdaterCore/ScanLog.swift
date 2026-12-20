@@ -33,6 +33,7 @@ public enum ScanLog {
         case .discord:     return "Discord"
         case .signal:      return "Signal"
         case .chrome:      return "Google Chrome"
+        case .edge:        return source.badgeLabel
         case .thunderbird: return source.badgeLabel
         case .firefox(let channel): return channel.sourceLabel
         case .obsidian:    return "Obsidian"

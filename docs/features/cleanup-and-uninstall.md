@@ -15,6 +15,10 @@ The confirmation sheet shows what will happen to each app that does not go throu
 
 ### Cleanup
 
+After measuring sizes in Inventory, open **App disk usage** in **Cleanup → Tools**
+for a read-only breakdown of the [inventory totals](inventory-and-migration.md#inventory).
+These numbers do not add items to the cleanup selection.
+
 **Old installers** and **Xcode cleanup** run on request. The installer picker grants
 access to the chosen folder for a shallow scan. The folder summary totals the installers
 matching the age filter. Files are ticked and removed in one batch from the band, not one by one. The Xcode view separates per-project

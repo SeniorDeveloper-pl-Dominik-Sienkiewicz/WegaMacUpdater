@@ -20,6 +20,13 @@ component with the largest positive change, including all ties. Missing measurem
 or changed attribution prevent a largest-growth comparison. The [user guide](../../USER_GUIDE.md#checking-status-in-inventory)
 describes which locations contribute to the estimate.
 
+After a size measurement, **App disk usage** in Inventory and **Cleanup → Tools**
+summarizes the whole inventory, even when filters hide rows. The total includes only
+installations with a complete result for their measured scope. The summary counts
+bundle-only results separately. Cache and user data subtotals include only installations
+with attributable Library folders. An unavailable subtotal differs from zero. The
+summary reads the measurement already in memory and offers no removal action.
+
 The **Large and last opened 90+ days ago** filter pairs the size estimate with the
 last-opened date for that installation and opens its uninstall review. Unknown dates
 and sizes are excluded from the filter.

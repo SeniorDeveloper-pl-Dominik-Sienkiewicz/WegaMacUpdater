@@ -375,6 +375,9 @@ Click a result for the bundle, cache and application support breakdown. **Change
 menu ranks their growth since the previous local measurement. Change details identify the
 largest growing measured component, including ties, when the measurements are comparable.
 Refresh Inventory while viewing sizes to take another measurement.
+**App disk usage** in Inventory and **Cleanup → Tools** shows the measured total,
+cache and user data subtotals, and how many results were incomplete or bundle-only.
+The summary uses the whole inventory and provides no removal controls.
 The **Large and last opened 90+ days ago** filter combines sizes with Spotlight's
 last-opened date and offers an uninstall review for the selected copy.
 

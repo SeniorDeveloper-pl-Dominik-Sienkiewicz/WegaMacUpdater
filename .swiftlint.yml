@@ -23,6 +23,9 @@ excluded:
   # inside a nested .build.
   - .worktrees     # AGENTS.md layout: <repo>/.worktrees/<name>
   - .claude        # older .claude/worktrees/* layout and Claude Code's own state
+  # Untracked local working materials (AGENTS.md): concept studies there may hold
+  # throwaway Swift sketches that are not app code and must not fail check.sh.
+  - docs/concepts
 
 disabled_rules:
   - colon                              # author aligns colons in multiline literals

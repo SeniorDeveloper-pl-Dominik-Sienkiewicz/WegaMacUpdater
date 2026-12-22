@@ -167,8 +167,41 @@ jobs:
       - name: Lint
         run: swiftlint lint --strict
 
+  # The two release compilations are the bulk of packaging and independent of each other, so each
+  # architecture gets its own runner; `package` lipos and signs what they produce. The publishing
+  # job in release.yml still builds both itself, with the same script.
+  package-slice:
+    name: Package slice (${{ matrix.arch }})
+    runs-on: xcode-27
+    strategy:
+      matrix:
+        arch: [arm64, x86_64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Select pinned Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: '27.2'
+
+      - name: Compile the release slice
+        env:
+          BUILD_PHASE: compile
+          ARCHS: ${{ matrix.arch }}
+        run: ./scripts/build-pkg.sh
+
+      - name: Upload the slice
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: package-slice-${{ matrix.arch }}
+          path: build/slice-${{ matrix.arch }}.tar
+          if-no-files-found: error
+          retention-days: 1
+
   package:
     name: Package (.pkg, universal)
+    needs: package-slice
     runs-on: xcode-27
     steps:
       - name: Checkout
@@ -187,7 +220,22 @@ jobs:
 
       # Ad-hoc signed, universal (arm64 + x86_64) — verifies the whole packaging path
       # composes on every change, not just `swift build`.
+      - name: Download the slices
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: package-slice-*
+          path: ${{ runner.temp }}/slices
+          merge-multiple: true
+
+      - name: Unpack the slices
+        run: |
+          for arch in arm64 x86_64; do
+            tar -xf "$RUNNER_TEMP/slices/slice-$arch.tar"
+          done
+
       - name: Build .pkg
+        env:
+          BUILD_PHASE: assemble
         run: ./scripts/build-pkg.sh
 
       # Same artifact gate the release job runs (QA-03). On CI the bundle is ad-hoc-signed, so

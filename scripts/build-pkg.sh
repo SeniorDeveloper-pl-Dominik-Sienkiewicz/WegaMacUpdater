@@ -10,6 +10,11 @@ set -euo pipefail
 #   ./scripts/build-pkg.sh "Developer ID Application: … (TEAM)" "Developer ID Installer: … (TEAM)"
 #                                                               # jw. + podpisany .pkg
 #
+# Fazy (env BUILD_PHASE, domyślnie "all" — kompilacja i pakowanie w jednym przebiegu):
+#   BUILD_PHASE=compile ARCHS="arm64"   # tylko kompilacja; wynik w build/slice-arm64.tar
+#   BUILD_PHASE=assemble                # pakowanie z rozpakowanych slice'ów, bez kompilacji
+# CI używa ich, żeby kompilować architektury równolegle (.github/workflows/build.yml).
+#
 # Wymagania: Xcode Command Line Tools, swift, pkgbuild
 # ---------------------------------------------------------------------------
 
@@ -34,6 +39,14 @@ MIN_MACOS="26.0"
 # Universal binary domyślnie (Apple Silicon + Intel). Nadpisz listą arch przez env:
 #   ARCHS="arm64" ./scripts/build-pkg.sh        # tylko Apple Silicon
 read -r -a ARCHS <<< "${ARCHS:-arm64 x86_64}"
+BUILD_PHASE="${BUILD_PHASE:-all}"
+case "$BUILD_PHASE" in
+  all|compile|assemble) ;;
+  *)
+    echo "❌ Nieznana faza BUILD_PHASE: $BUILD_PHASE"
+    exit 1
+    ;;
+esac
 
 SIGN_IDENTITY="${1:-}"        # "Developer ID Application: …" — podpis kodu (.app, helper, .dmg)
 INSTALLER_IDENTITY="${2:-}"   # "Developer ID Installer: …" — podpis instalatora (.pkg); to INNY certyfikat
@@ -68,9 +81,28 @@ for arch in "${ARCHS[@]}"; do
   # i ostrzega o x86_64. Jawny triple zachowuje wspierany target macOS 26.
   SCRATCH_PATH="$(pwd)/.build/pkg-$arch"
   SWIFT_BUILD_ARGS=(-c release --triple "$arch-apple-macosx$MIN_MACOS" --scratch-path "$SCRATCH_PATH")
-  swift build "${SWIFT_BUILD_ARGS[@]}"
-  ARCH_BIN_DIRS+=("$(swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)")
+  if [[ "$BUILD_PHASE" != "assemble" ]]; then
+    swift build "${SWIFT_BUILD_ARGS[@]}"
+  fi
+  ARCH_BIN_DIR="$(swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
+  ARCH_BIN_DIRS+=("$ARCH_BIN_DIR")
+
+  # Tar zachowuje bity wykonywalności, których upload-artifact nie przenosi.
+  if [[ "$BUILD_PHASE" == "compile" ]]; then
+    REL_BIN_DIR="${ARCH_BIN_DIR#"$(pwd)/"}"
+    SLICE_FILES=()
+    for item in "$APP_NAME" "WegaPrivilegedHelper" "WegaAskpass" "WegaSudoShim" \
+                "${APP_NAME}_MacUpdaterCore.bundle" "${APP_NAME}_${APP_NAME}.bundle"; do
+      SLICE_FILES+=("$REL_BIN_DIR/$item")
+    done
+    tar -cf "$(pwd)/build/slice-$arch.tar" "${SLICE_FILES[@]}"
+  fi
 done
+
+if [[ "$BUILD_PHASE" == "compile" ]]; then
+  echo "✅ Gotowe slice'y: ${ARCHS[*]}"
+  exit 0
+fi
 
 RESOURCE_BIN_DIR="${ARCH_BIN_DIRS[0]}"
 if (( ${#ARCH_BIN_DIRS[@]} > 1 )); then

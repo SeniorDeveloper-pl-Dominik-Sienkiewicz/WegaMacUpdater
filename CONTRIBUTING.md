@@ -157,13 +157,14 @@ callback) sees the process-wide language instead. `LanguageScopeTests` fails if 
 
 ## Continuous integration
 
-Every pull request to `main` runs the jobs defined in the **reusable workflow** [`.github/workflows/build.yml`](.github/workflows/build.yml), invoked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The release pipeline (`release.yml`) `uses:` the same reusable workflow, on the same `xcode-27` runner and pinned Xcode 27.2 and SwiftLint toolchain. The publishing job repeats the Xcode pin in `release.yml`. Keep it aligned with the three selections in `build.yml`.
+Every pull request to `main` runs the jobs defined in the **reusable workflow** [`.github/workflows/build.yml`](.github/workflows/build.yml), invoked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The release pipeline (`release.yml`) `uses:` the same reusable workflow, on the same `xcode-27` runner and pinned Xcode 27.2 and SwiftLint toolchain. The publishing job repeats the Xcode pin in `release.yml`. Keep it aligned with the four selections in `build.yml`.
 
 | Job | What it checks |
 | --- | --- |
 | **Build & Test** | `swift build --build-tests` + `swift test`, with coverage: the wall-clock suites serially first, then the rest; both runs feed the coverage report |
 | **SwiftLint** | `swiftlint lint --strict` (warnings fail), the exact `SWIFTLINT_VERSION` pin |
-| **Package** | `scripts/build-pkg.sh` builds a universal `.pkg`, then `scripts/verify-bundle.sh` gates bundle layout, helper signature and required resources (notarization/stapling on signed release builds) |
+| **Package slice** | compiles the release binaries for arm64 and x86_64, one runner each, in parallel (`BUILD_PHASE=compile scripts/build-pkg.sh`) |
+| **Package** | `scripts/build-pkg.sh` assembles a universal `.pkg` from the two slices (`BUILD_PHASE=assemble`), then `scripts/verify-bundle.sh` gates bundle layout, helper signature and required resources (notarization/stapling on signed release builds) |
 | **Catalog signature** | verifies the catalog's Ed25519 signature, in whichever shape it ships — see below |
 | **SonarCloud** | static analysis + coverage gate (skipped until `SONAR_TOKEN` is set); defined in `ci.yml` |
 | **Weakened tests** | a warning, never a failure, about tests the pull request removes, changes or disables; defined in `test-weakening.yml` |

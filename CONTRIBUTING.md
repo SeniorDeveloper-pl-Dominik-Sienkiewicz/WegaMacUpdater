@@ -166,6 +166,7 @@ Every pull request to `main` runs the jobs defined in the **reusable workflow** 
 | **Package slice** | compiles the release binaries for arm64 and x86_64, one runner each, in parallel (`BUILD_PHASE=compile scripts/build-pkg.sh`) |
 | **Package** | `scripts/build-pkg.sh` assembles a universal `.pkg` from the two slices (`BUILD_PHASE=assemble`), then `scripts/verify-bundle.sh` gates bundle layout, helper signature and required resources (notarization/stapling on signed release builds) |
 | **Catalog signature** | verifies the catalog's Ed25519 signature, in whichever shape it ships — see below |
+| **CodeQL** | workflow files on every pull request and push to `main`; Swift weekly and on manual dispatch only; defined in `codeql.yml` |
 | **SonarCloud** | static analysis + coverage gate (skipped until `SONAR_TOKEN` is set); defined in `ci.yml` |
 | **Weakened tests** | a warning, never a failure, about tests the pull request removes, changes or disables; defined in `test-weakening.yml` |
 

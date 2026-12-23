@@ -31,8 +31,9 @@ swift test                  # run the full unit-test suite
 swiftlint lint --strict     # zero violations (warnings fail too)
 ```
 
-Before opening a pull request, run the full local quality gate — it is exactly what CI
-enforces, plus the pure-bash guard tests:
+Before opening a pull request, run the full local quality gate — the build, test and lint
+gates CI enforces, plus the shell guard tests. CI also checks the package, the catalog
+signature and Markdown links (see [Continuous integration](#continuous-integration)):
 
 ```bash
 ./scripts/check.sh
@@ -41,12 +42,15 @@ enforces, plus the pure-bash guard tests:
 `scripts/check.sh` runs, in order: the `sign-catalog.sh` in-repo-key guard, the `merge.sh`
 guard-rail tests, the source-path guard, the `clean.sh` guard, the artifact-gate guard
 (`verify-bundle.sh` still recognises a Developer ID, and therefore still enforces
-notarization), the coverage-bundle guard (the SonarQube coverage step resolves a test
-bundle covering the app target under both SwiftPM build-system layouts), the
-wall-clock-suites guard (below), then `swift build`, `swift test` — the wall-clock suites
+notarization), the catalog-envelope guard (the signature covers the payload, not the
+wrapper), the coverage-bundle guard (the SonarQube coverage step resolves a test
+bundle covering the app target under both SwiftPM build-system layouts), the `release.sh`
+guard, the release-signing guard, the wall-clock-suites guard (below), the sign-retry guard
+(a Developer ID signature is retried after a timestamp-server timeout), then
+`swift build`, `swift test` — the wall-clock suites
 serially, then the rest — and `swiftlint lint --strict`. If your machine has no full Xcode toolchain,
-`check.sh` stops early and tells you so — push the branch and let CI run the
-build/test/lint jobs.
+`check.sh` stops after the guards and tells you so — push the branch and open a pull request
+to let CI run the build/test/lint jobs.
 
 The source-path guard is the one that needs explaining: `swift build`, `swift test` and
 SwiftLint only ever look at Swift code, so a shell script or a CI workflow that reads a
@@ -137,14 +141,16 @@ callback) sees the process-wide language instead. `LanguageScopeTests` fails if 
   (`Sources/WegaHelperKit/AppMetadata.swift`); the release workflow refuses a tag that
   disagrees with it. Releases are cut with `./scripts/release.sh` — see
   [`RELEASING.md`](RELEASING.md).
-- **Tests**: cover new behaviour. Coverage is measured on the `MacUpdaterCore` library,
+- **Tests**: cover new behaviour. Coverage is measured on `Sources/`, minus the files
+  listed in `sonar.coverage.exclusions` (`sonar-project.properties`),
   and SonarCloud's gate expects ≥ 80% coverage on new code there. Keep logic testable by
   putting it in Core (pure, no SwiftUI) rather than in the View layer.
 - **User-facing strings**: Wega is bilingual. Every `tr("…")` / `trf("…")` /
-  `trp("…")` key you add must have an English counterpart in `Translations.en`
-  (`Sources/MacUpdaterCore/Translations.swift`). `LocalizationCompletenessTests` scans the
-  app sources and **fails the build** if any key lacks an English translation — a missing
-  translation is a compile-gate error, not a silent Polish fallback.
+  `trp("…")` key you add must have an English counterpart under
+  `Sources/MacUpdaterCore/Localization/`: `tr` and `trf` keys in `Translations.en`
+  (assembled in `Translations.swift` from per-feature sections), `trp` keys as plural forms
+  in both languages in `Plurals.swift`. `LocalizationCompletenessTests` scans the
+  app sources and **fails the test run** if a key is missing — not a silent Polish fallback.
 - **Wega's tone**: Wega speaks in the first person. She jokes and chases her ball only in
   empty states, during scans and on success. On errors, a publisher change, a password
   prompt or a removal confirmation she speaks calmly (PL „Nie udało mi się zainstalować %@.
@@ -157,16 +163,17 @@ callback) sees the process-wide language instead. `LanguageScopeTests` fails if 
 
 ## Continuous integration
 
-Every pull request to `main` runs the jobs defined in the **reusable workflow** [`.github/workflows/build.yml`](.github/workflows/build.yml), invoked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The release pipeline (`release.yml`) `uses:` the same reusable workflow, on the same `xcode-27` runner and pinned Xcode 27.2 and SwiftLint toolchain. The publishing job repeats the Xcode pin in `release.yml`. Keep it aligned with the four selections in `build.yml`.
+Every pull request to `main` runs the jobs below. Unless the table names another file, a job is defined in the **reusable workflow** [`.github/workflows/build.yml`](.github/workflows/build.yml), invoked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The release pipeline (`release.yml`) `uses:` the same reusable workflow, on the same `xcode-27` runner and pinned Xcode 27.2 and SwiftLint toolchain. The publishing job repeats the Xcode pin in `release.yml`. Keep it aligned with the four selections in `build.yml`.
 
 | Job | What it checks |
 | --- | --- |
-| **Build & Test** | `swift build --build-tests` + `swift test`, with coverage: the wall-clock suites serially first, then the rest; both runs feed the coverage report |
+| **Build & Test** | `swift build --build-tests` + `swift test`, with coverage: the wall-clock suites serially first, then the rest; both runs feed the coverage report. Also runs the wall-clock-suites and coverage-bundle guards |
 | **SwiftLint** | `swiftlint lint --strict` (warnings fail), the exact `SWIFTLINT_VERSION` pin |
 | **Package slice** | compiles the release binaries for arm64 and x86_64, one runner each, in parallel (`BUILD_PHASE=compile scripts/build-pkg.sh`) |
-| **Package** | `scripts/build-pkg.sh` assembles a universal `.pkg` from the two slices (`BUILD_PHASE=assemble`), then `scripts/verify-bundle.sh` gates bundle layout, helper signature and required resources (notarization/stapling on signed release builds) |
-| **Catalog signature** | verifies the catalog's Ed25519 signature, in whichever shape it ships — see below |
+| **Package** | `scripts/build-pkg.sh` assembles a universal `.pkg` from the two slices (`BUILD_PHASE=assemble`), then `scripts/verify-bundle.sh` gates bundle layout, helper signature and required resources (notarization/stapling on signed release builds). Also runs the artifact-gate guard and `scripts/test-app-launches.sh` (the packaged app reads its own resources) |
+| **Catalog signature** | verifies the catalog's Ed25519 signature, in whichever shape it ships, and runs the in-repo-key and catalog-envelope guards — see below |
 | **CodeQL** | workflow files on every pull request and push to `main`; Swift weekly and on manual dispatch only; defined in `codeql.yml` |
+| **Verify Markdown links** | relative links in tracked Markdown files resolve; defined in `ci.yml` |
 | **SonarCloud** | static analysis + coverage gate (skipped until `SONAR_TOKEN` is set); defined in `ci.yml` |
 | **Weakened tests** | a warning, never a failure, about tests the pull request removes, changes or disables; defined in `test-weakening.yml` |
 
@@ -212,15 +219,17 @@ commit — which is what the CI gate does. One document cannot skew against itse
 ### What the gate does
 
 The **Catalog signature** job (the `catalog-signature:` job in the reusable
-`.github/workflows/build.yml`) runs on every push and pull request. It:
+`.github/workflows/build.yml`) runs on every pull request to `main` and every push to `main`. It:
 
 1. runs `scripts/test-sign-catalog-guard.sh` — a regression test proving
-   `sign-catalog.sh` refuses a private key that lives inside the repository (SEC-06); and
+   `sign-catalog.sh` refuses a private key that lives inside the repository (SEC-06);
 2. runs `scripts/verify-catalog.sh`, which checks the catalog's signature against the
    **public** key committed in `Sources/MacUpdaterCore/Security/CatalogSignature.swift`.
    It detects the shape itself: for an envelope it verifies the embedded signature over
    the exact payload bytes the app decodes; for a flat catalog it verifies the detached
-   `app-catalog.json.sig` against the file.
+   `app-catalog.json.sig` against the file; and
+3. runs `scripts/test-catalog-envelope-guard.sh`, which proves the envelope's signature
+   covers the payload and that unwrapping is lossless (SEC-07).
 
 Verification needs **no secret and no write access**: Ed25519 is deterministic, so
 verifying with the public key proves exactly what re-signing would. The gate **goes red
@@ -331,13 +340,14 @@ and CI) proves the signature covers the payload rather than the wrapper.
 ## Integrating a branch
 
 Merges into `main` go through `./scripts/merge.sh <branch> "<merge message>"`, which
-fetches `origin/main`, rehearses the merge, runs the quality gate on the merged result,
-and only then completes the `--no-ff` merge. See the "Integrating a feature branch"
-section of [`README.md`](README.md) for details.
+fetches `origin/main`, rehearses the merge, commits the `--no-ff` merge, runs the quality
+gate on the merged result, and only then removes the branch and its worktree. A red gate
+leaves the merge commit and the branch in place. See "Integrating a feature branch" in
+[`docs/building.md`](docs/building.md) for details.
 
 ## Local project concepts
 
 Keep feature proposals, plans, audits, and backlog material in local
 `docs/concepts/`, which is ignored by Git. Maintained guides stay versioned
-elsewhere under `docs/`. Earlier plans and backlog files now live under
-`docs/concepts/superpowers/` and `docs/concepts/backlog/`.
+elsewhere under `docs/`. Earlier plans now live under
+`docs/concepts/superpowers/`.

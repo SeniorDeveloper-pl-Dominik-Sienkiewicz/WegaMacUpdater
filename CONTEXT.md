@@ -19,7 +19,8 @@ swift test --filter <SuiteName>
 ```
 
 Only when the owner asks: the build, the full suite (wall-clock suites serially, then the rest), the whole
-local gate with its shell guard tests, and the package build.
+local gate with its shell guard tests, and the package build. The debug build and the one throwaway render test of
+[run-app](.claude/skills/run-app/SKILL.md) need no request.
 
 ```bash
 swift build
@@ -28,6 +29,9 @@ swift test --skip "$(./scripts/timing-sensitive-suites.sh)"
 ./scripts/check.sh
 ./scripts/build-pkg.sh
 ```
+
+To check the build and look at rendered screens without starting the live app, follow
+[the run-app skill](.claude/skills/run-app/SKILL.md).
 
 CI runs [build.yml](.github/workflows/build.yml) and [ci.yml](.github/workflows/ci.yml); the latter also fails
 on dead relative links in tracked Markdown. The SwiftLint version is pinned in `build.yml`.
@@ -87,3 +91,6 @@ on dead relative links in tracked Markdown. The SwiftLint version is pinned in `
 - Linked worktrees live in `.worktrees/<name>`. The maintainer integrates into `main` with `scripts/merge.sh`.
 - Never bump `AppMetadata.version` by hand. Releases are made only through
   [the release skill](.claude/skills/release/SKILL.md), after the owner approves.
+- Before handing off a change a user can see, or a build or resource change, follow
+  [the run-app skill](.claude/skills/run-app/SKILL.md); never start the live app to check a change.
+- Commit locally and report that the work is ready; push only when the owner asks to finish.

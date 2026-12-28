@@ -15,7 +15,7 @@ extension Translations {
         "Istniejące kopie poprzednich wersji": "Existing backups of previous versions",
         "Planowana kopia powstanie przed instalacją, jeśli sprawdzenie ochrony na to pozwoli.":
             "A planned backup will be created before installation if the protection check allows it.",
-        "Aktualizacje wykonywane przez Wegę": "Updates performed by Wega",
+        "Pozycje w planie aktualizacji": "Items in the update plan",
         "Oddzielne kroki u producenta w tym widoku": "Separate vendor steps in this view",
         "Przejęcia przez Homebrew w planie": "Homebrew takeovers in the plan",
         "Możliwy restart aplikacji": "Possible app restarts",

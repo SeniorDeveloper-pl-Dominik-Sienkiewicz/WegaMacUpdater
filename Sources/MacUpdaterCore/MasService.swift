@@ -32,6 +32,7 @@ public final class MasService: @unchecked Sendable {
     private let searchParser: MasSearchParser
     /// Asked right before `sudo -v` would raise a prompt; the app's gate reads the settings again.
     private let passwordPromptsAllowed: @Sendable () -> Bool
+    private let systemVersion: OperatingSystemVersion
 
     public init(
         locator: BinaryLocator = BinaryLocator(),
@@ -39,7 +40,8 @@ public final class MasService: @unchecked Sendable {
         parser: MasOutdatedParser = MasOutdatedParser(),
         listParser: MasListParser = MasListParser(),
         searchParser: MasSearchParser = MasSearchParser(),
-        passwordPromptsAllowed: @escaping @Sendable () -> Bool = { SudoPasswordPromptGate.shared.check() == nil }
+        passwordPromptsAllowed: @escaping @Sendable () -> Bool = { SudoPasswordPromptGate.shared.check() == nil },
+        systemVersion: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion
     ) {
         self.locator = locator
         self.runner = runner
@@ -47,6 +49,7 @@ public final class MasService: @unchecked Sendable {
         self.listParser = listParser
         self.searchParser = searchParser
         self.passwordPromptsAllowed = passwordPromptsAllowed
+        self.systemVersion = systemVersion
     }
 
     public func outdated() async throws -> [MasOutdatedApp] {
@@ -55,6 +58,40 @@ public final class MasService: @unchecked Sendable {
         let apps = parser.parse(result.stdout)
         try ensureCompleteQuery(result, arguments: arguments, parsedCount: apps.count)
         return apps
+    }
+
+    private static let newestBlockedVersion = "7.0.0"
+
+    /// macOS 27.4 lets only programs signed by Apple reach the App Store's download service, and
+    /// `mas` up to 7.0.0 then waits for its answer forever (mas-cli/mas#1375). An unreadable
+    /// version proves no block, so the caller tries the upgrade.
+    public func upgradesAreBlockedBySystem() async -> Bool {
+        guard (systemVersion.majorVersion, systemVersion.minorVersion) >= (27, 4) else { return false }
+        let arguments = ["version"]
+        do {
+            let result = try await runMas(arguments, timeouts: .quick)
+            try ensureSuccess(result, arguments: arguments)
+            let version = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !versionComponents(version).isEmpty && versionAtLeast(Self.newestBlockedVersion, version)
+        } catch {
+            WegaLog.warning(.app, "mas version: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    /// Decide before starting any download. Safari extensions need no version probe.
+    package func handoffs(for items: [OutdatedItem], checks: [InstallationCheck]) async -> [String: AppStoreHandoff] {
+        let safari = AppStoreHandoff.safariKeys(in: items, checks: checks)
+        var reasons = Dictionary(uniqueKeysWithValues: safari.map { ($0, AppStoreHandoff.safariExtension) })
+        if items.contains(where: { !safari.contains($0.key) }), await upgradesAreBlockedBySystem() {
+            for item in items where !safari.contains(item.key) { reasons[item.key] = .blockedBySystem }
+        }
+        return reasons
+    }
+
+    /// The product's page in the App Store app.
+    public static func storePage(appStoreID: String) -> URL? {
+        URL(string: "macappstore://apps.apple.com/app/id\(appStoreID)")
     }
 
     public func upgrade() async throws -> ProcessResult {

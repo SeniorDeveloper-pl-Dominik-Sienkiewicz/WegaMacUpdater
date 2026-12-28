@@ -245,6 +245,19 @@ extension ScanStore {
         return formulae.map { LaneItemResult(item: $0, outcome: outcome) }
     }
 
+    private func openFirstStorePage(in items: [OutdatedItem]) {
+        guard let item = items.first(where: { appStoreHandoffs[$0.key] == .safariExtension })
+                ?? items.first(where: { appStoreHandoffs[$0.key] != nil }),
+              let reason = appStoreHandoffs[item.key],
+              let id = UpdatePlanner.plan(selectedKeys: [item.key]).masAppStoreIDs.first,
+              let page = MasService.storePage(appStoreID: id) else { return }
+        let opened = dependencies.openAppStore(page)
+        needsAppStoreLinks = !opened || appStoreHandoffs.count > 1
+        UpdateDiagnostics.record("upgrade.skipped", fields: [
+            "tool": "mas", "reason": reason.rawValue, "count": String(appStoreHandoffs.count), "opened": String(opened)
+        ])
+    }
+
     /// The App Store batch. `mas` reports no per-app result, so one failure becomes the same
     /// failure for every planned row — and the counter advances by the whole batch or not at all,
     /// because a failed `mas upgrade` is no evidence any single app updated.
@@ -255,9 +268,19 @@ extension ScanStore {
         items: [OutdatedItem],
         appStoreIDs: [String]
     ) async -> (items: [OutdatedItem], failure: String?) {
-        let appStoreItems = items.filter { $0.kind == .appStore }
-        guard let model, !appStoreIDs.isEmpty, !appStoreItems.isEmpty else { return ([], nil) }
-        guard !shouldStopUpdate(before: appStoreItems.map(\.key)) else {
+        let keys = Set(appStoreIDs.map { UpdatePlanner.key(name: $0, kind: .appStore) })
+        let selected = items.filter { $0.kind == .appStore && keys.contains($0.key) }
+        guard let model, !selected.isEmpty else { return ([], nil) }
+        let handoffs = await model.masService.handoffs(for: selected, checks: installationChecks)
+        guard !shouldStopUpdate(before: selected.map(\.key)), !Task.isCancelled else {
+            markRunLane(.appStore, .notStarted)
+            return ([], nil)
+        }
+        appStoreHandoffs = handoffs
+        openFirstStorePage(in: selected)
+        let appStoreItems = selected.filter { handoffs[$0.key] == nil }
+        let appStoreIDs = UpdatePlanner.plan(selectedKeys: Set(appStoreItems.map(\.key))).masAppStoreIDs
+        guard !appStoreIDs.isEmpty else {
             markRunLane(.appStore, .notStarted)
             return ([], nil)
         }

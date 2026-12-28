@@ -61,7 +61,7 @@ struct UpdateReviewSummaryView: View {
                         RollbackScopeNotice(scope: .dockerAppBundleOnly)
                     }
                     Divider()
-                    metric("checkmark.circle", tr("Aktualizacje wykonywane przez Wegę"), "\(review.targetCount)")
+                    metric("checkmark.circle", tr("Pozycje w planie aktualizacji"), "\(review.targetCount)")
                     metric("arrow.up.right.square", tr("Oddzielne kroki u producenta w tym widoku"), "\(handOffCount)")
                     if review.takeoverCount > 0 {
                         metric("arrow.right.arrow.left", tr("Przejęcia przez Homebrew w planie"), "\(review.takeoverCount)")

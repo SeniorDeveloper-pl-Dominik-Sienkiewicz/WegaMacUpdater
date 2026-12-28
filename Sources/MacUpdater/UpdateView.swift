@@ -138,7 +138,6 @@ struct UpdateView: View {
                 UpdateFilterInteraction.apply(filter, to: scan)
             }
             .onChange(of: scan.runReport?.finishedAt) { _, finishedAt in
-                showsRunSummary = false
                 if onScreen, finishedAt != nil, scan.scopeCounts.all > 0, !scopeHasUpdates {
                     onScopeChange?(.all)
                 }

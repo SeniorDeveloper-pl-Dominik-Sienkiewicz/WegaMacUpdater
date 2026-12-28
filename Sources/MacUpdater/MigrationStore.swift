@@ -300,7 +300,7 @@ final class MigrationStore: ObservableObject {
     }
 
     func openAppStore(masID: String) {
-        guard let url = URL(string: "macappstore://apps.apple.com/app/id\(masID)") else { return }
+        guard let url = MasService.storePage(appStoreID: masID) else { return }
         dependencies.openURL(url)
     }
 

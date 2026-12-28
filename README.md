@@ -141,7 +141,7 @@ matching app is installed. The logos only identify the services.
 | Service | Used for | Interface | Status |
 |---|---|---|---|
 | <img src="https://cdn.simpleicons.org/homebrew" alt="Homebrew" height="16"> Homebrew | Cask and formula versions, upgrades, adoption into Homebrew and cleanup | `brew` CLI: `update`, `outdated --json=v2 --greedy`, `upgrade --cask`; the cask database from `formulae.brew.sh/api/cask.json` | Optional; without Homebrew the cask source is absent |
-| <img src="https://cdn.simpleicons.org/appstore" alt="App Store" height="16"> Mac App Store | App Store updates | `mas` CLI: `outdated`, `upgrade`, `list`; `mdls` reads each copy's App Store ID | When `mas` is installed |
+| <img src="https://cdn.simpleicons.org/appstore" alt="App Store" height="16"> Mac App Store | App Store updates | `mas` CLI: `outdated`, `upgrade`, `list`, `version`; `mdls` reads each copy's App Store ID | When `mas` is installed; on macOS 27.4 and newer `mas` 7.0.0 or older cannot install, so Wega opens the App Store |
 | <img src="https://cdn.simpleicons.org/npm" alt="npm" height="16"> npm | Outdated global packages and their upgrade | `npm` CLI: `outdated -g --json`, `install -g <pkg>@latest` | When `npm` is found through Homebrew, Volta, fnm, nvm or the login shell |
 | <img src="https://cdn.simpleicons.org/github/181717/ffffff" alt="GitHub" height="16"> GitHub | Releases of catalog-mapped apps such as Bruno and UTM; Wega's own releases and release notes; the signed app catalog | REST `api.github.com/repos/{repo}/releases`; `app-catalog.json` from `raw.githubusercontent.com`, checked against its Ed25519 signature | On; the catalog refresh runs at every launch; a GitHub token in the Keychain is optional |
 | <img src="https://cdn.simpleicons.org/jetbrains/000000/ffffff" alt="JetBrains" height="16"> JetBrains | Latest release of each installed JetBrains IDE; the update opens Toolbox | REST `data.services.jetbrains.com/products/releases` | For installed JetBrains IDEs |
@@ -407,6 +407,12 @@ app running. Details are in [Features](docs/features.md).
 App Store checks identify each installed copy by its exact-path Spotlight App Store ID,
 validated against `mas list` and the installed version. Only successful, complete queries
 can confirm a current or outdated copy; missing identities and duplicate copies stay unconfirmed.
+
+When you confirm an update, Wega opens the App Store for apps with a Safari app extension,
+web extension or content blocker. It checks the plug-ins of the identified copy. A store
+title ending in **for Safari** also qualifies when Spotlight cannot identify the app.
+Only the remaining eligible IDs go to `mas upgrade`. Opening a product page never counts
+as installing an update.
 
 Vendor feeds run even when Homebrew tracks an app. Comparable offers for the same verified
 installation appear once, using the newer version and its update action. Raw source evidence

@@ -263,29 +263,21 @@ extension ScanStore {
             for candidate in restartCandidates { restartDiagnosticOperationIDs[candidate.processName] = operationID }
         }
 
-        // Re-query brew/mas so the list reflects reality, not optimistic clearing.
-        // If a cask failed (e.g. "App source not there"), it will still appear here.
-        // Suppress its icon signal — the upgrade outcome below sets the final state.
-        // M2(d) — lightweight: no second `brew update`, no second stale-cask sweep. C2 stage 4 —
-        // quiet: the check runs in place under the run, so the band, the locked list and the log
-        // stay on screen, and the band reads `updating && isRefreshing` as "Sprawdzam wynik".
-        UpdateDiagnostics.record("rescan.started", fields: ["lightweight": "true"])
-        await runCheck(emitActivity: false, lightweight: true, quiet: true, operationLease: operationLease)
-        UpdateDiagnostics.record("rescan.result", fields: [
-            "confirmed": String(Set(plannedItems.map(\.kind)).isSubset(of: confirmedSourceKinds)),
-            "stillOutdatedKeys": allItems.map(\.key).sorted().joined(separator: ",")
-        ])
+        let verificationItems = plannedItems.filter { appStoreHandoffs[$0.key] == nil }
+        if verificationItems.isEmpty {
+            updating = false
+            report(run: run, planned: plannedItems)
+            return
+        }
 
-        updating = false
-        countCompletedRun()
+        let confirmed = await rescanAfterUpdate(verificationItems, operationLease: operationLease)
 
         // The rescan is the last phase an item has to clear: whatever the tool claimed, an
         // item the fresh list still reports was not updated, and a rescan that could not
         // answer leaves the upgrade unconfirmed rather than confirmed-good.
         let unchangedReplacements = replacements.filter { !$0.reachedApprovedVersion }.map(\.key)
         let outdated = stillOutdatedKeys.union(unchangedReplacements)
-        run.applyRescan(stillOutdatedKeys: outdated,
-                        confirmed: Set(plannedItems.map(\.kind)).isSubset(of: confirmedSourceKinds))
+        run.applyRescan(stillOutdatedKeys: outdated, confirmed: confirmed)
 
         let replacementPaths = Dictionary(replacements.map { ($0.token, $0.app.path) }, uniquingKeysWith: { first, _ in first })
         let replacementOperations = Dictionary(replacementRows.compactMap { row in
@@ -301,6 +293,30 @@ extension ScanStore {
         finishReplacementSelection(replacementRows)
         // LT-01 — the run's committed snapshots are the undo section's content.
         refreshUndoableUpdates()
+    }
+
+    private func sourcesConfirmed(for items: [OutdatedItem]) -> Bool {
+        items.allSatisfy { appStoreHandoffs[$0.key] != nil || confirmedSourceKinds.contains($0.kind) }
+    }
+
+    private func rescanAfterUpdate(_ verificationItems: [OutdatedItem], operationLease: OperationCoordinator.Lease) async -> Bool {
+        // Re-query brew/mas so the list reflects reality, not optimistic clearing.
+        // If a cask failed (e.g. "App source not there"), it will still appear here.
+        // Suppress its icon signal — the upgrade outcome below sets the final state.
+        // M2(d) — lightweight: no second `brew update`, no second stale-cask sweep. C2 stage 4 —
+        // quiet: the check runs in place under the run, so the band, the locked list and the log
+        // stay on screen, and the band reads `updating && isRefreshing` as "Sprawdzam wynik".
+        UpdateDiagnostics.record("rescan.started", fields: ["lightweight": "true"])
+        await runCheck(emitActivity: false, lightweight: true, quiet: true, operationLease: operationLease)
+        let confirmed = sourcesConfirmed(for: verificationItems)
+        UpdateDiagnostics.record("rescan.result", fields: [
+            "confirmed": String(confirmed),
+            "stillOutdatedKeys": allItems.map(\.key).sorted().joined(separator: ",")
+        ])
+
+        updating = false
+        countCompletedRun()
+        return confirmed
     }
 
     private func offerQueuedReplacementRestarts(
@@ -321,6 +337,12 @@ extension ScanStore {
         Set(allItems.map(\.key) + visibleManual.map(QueuedCaskReplacement.key(for:)))
     }
 
+    private func showAppStoreHandoff(_ report: UpdateRunReport) {
+        emitActivitySignal(.idle)
+        emitWegaState(WegaState(pose: .watching, line: report.statusTitle))
+        announcer.announce(report.statusTitle)
+    }
+
     /// Turns the run into what the user sees: the report the after-update summary shows (C2
     /// stage 4), the sticky alert a failed rollback earns (it must not be missable, so it is a
     /// row and a banner), and the banners whose button fixes a failure. A changed publisher
@@ -331,14 +353,21 @@ extension ScanStore {
         let report = UpdateRunReport.make(
             planned: planned, summary: summary,
             skippedKeys: updateInterruption.skippedKeys, heldForPasswordKeys: heldForPasswordKeys,
-            heldForSafetyKeys: heldForSafetyKeys, wasStopped: updateInterruption.didSkipWork,
+            heldForSafetyKeys: heldForSafetyKeys, appStoreHandoffs: appStoreHandoffs,
+            wasStopped: updateInterruption.didSkipWork,
             startedAt: runBoard.startedAt, finishedAt: dependencies.now(),
             caskOperationID: caskOperationID, caskAppPaths: caskAppPaths,
             replacementOperations: replacementOperations, stillOutdatedKeys: stillOutdatedKeys,
-            confirmed: Set(planned.map(\.kind)).isSubset(of: confirmedSourceKinds)
+            confirmed: sourcesConfirmed(for: planned)
         )
         setRunReport(report)
         UpdateStageDiagnostics.recordSummary(summary)
+
+        if needsAppStoreLinks { showsRunSummary = true }
+        if report.onlyAppStoreHandoffsRemain && summary.isEmpty {
+            showAppStoreHandoff(report)
+            return
+        }
 
         // OBS-02 — the summary closes with the window. The same run is also written to the
         // durable journal, so a bug report filed tomorrow can still say what happened today.
@@ -366,6 +395,11 @@ extension ScanStore {
             AppManagementDenialStore.shared.recordDenial()
         } else {
             AppManagementDenialStore.shared.clear()
+        }
+
+        if report.onlyAppStoreHandoffsRemain {
+            showAppStoreHandoff(report)
+            return
         }
 
         // REL-12 — a run the user stopped is never announced as a finished one.

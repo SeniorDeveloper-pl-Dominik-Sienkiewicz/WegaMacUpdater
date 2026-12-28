@@ -82,6 +82,7 @@ struct UpdateRunSummaryHeader: View {
 struct UpdateRunSummaryList<HandOffs: View>: View {
     @EnvironmentObject private var scan: ScanStore
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openURL) private var openURL
     let report: UpdateRunReport
     let onShowLog: () -> Void
     let handOffs: HandOffs
@@ -157,7 +158,8 @@ struct UpdateRunSummaryList<HandOffs: View>: View {
                     UpdateRunResultRow.make(entry: entry, in: report, scan: scan, requestUndo: { undo in
                         undoTarget = undo
                         showUndoConfirmation = true
-                    }, openTouchIDCard: { SettingsRoute.shared.open(.touchID, with: openSettings) })
+                    }, openTouchIDCard: { SettingsRoute.shared.open(.touchID, with: openSettings) },
+                       openAppStore: { openURL($0) })
                         // One undo at a time: `undoUpdate` refuses a second while the first restores.
                         .disabled(scan.undoBusy != nil)
                         .overlay(alignment: .bottom) {
@@ -183,6 +185,8 @@ struct UpdateRunResultRow: View {
     /// A row the run held while the settings `sudo` reads could not be trusted: its note points at
     /// the Touch ID card, and this opens it (owner decision 2026-11-21).
     var onOpenTouchIDCard: (() -> Void)? = nil
+    /// Opens the App Store page of an update macOS does not let `mas` install.
+    var onOpenAppStore: (() -> Void)? = nil
     /// `.disabled` alone leaves VoiceOver's actions reachable (R-I2); the row is disabled while
     /// any undo runs, and the list while the undo's check runs.
     @Environment(\.isEnabled) private var isEnabled
@@ -254,6 +258,7 @@ struct UpdateRunResultRow: View {
                 if let onTrust { Button(tr("Zaufaj nowemu podpisowi"), action: onTrust) }
                 if let onUndo, !isUndoing { Button(tr("Cofnij"), action: onUndo) }
                 if let onOpenTouchIDCard { Button(tr("Otwórz kartę Touch ID"), action: onOpenTouchIDCard) }
+                if let onOpenAppStore { Button(tr("Otwórz w App Store"), action: onOpenAppStore) }
             }
         }
     }
@@ -282,6 +287,9 @@ struct UpdateRunResultRow: View {
         } else if let onOpenTouchIDCard {
             Button(tr("Otwórz kartę Touch ID"), action: onOpenTouchIDCard)
                 .controlSize(.small)
+        } else if let onOpenAppStore {
+            Button(tr("Otwórz w App Store"), action: onOpenAppStore)
+                .controlSize(.small)
         }
     }
 }
@@ -292,7 +300,8 @@ extension UpdateRunResultRow {
     /// and only as a request for `UndoConfirmation`'s question (`requestUndo`), never the undo itself.
     static func make(entry: UpdateRunReportEntry, in report: UpdateRunReport, scan: ScanStore,
                      requestUndo: @escaping (UndoableUpdate) -> Void,
-                     openTouchIDCard: @escaping () -> Void = {}) -> UpdateRunResultRow {
+                     openTouchIDCard: @escaping () -> Void = {},
+                     openAppStore: @escaping (URL) -> Void = { _ in }) -> UpdateRunResultRow {
         let undo = report.undo(for: entry, in: scan.undoableUpdates)
         let onTrust: (() -> Void)? = entry.offersPublisherTrust ? {
             Task { await scan.trustNewPublisher(token: entry.name, reportedTeamID: entry.reportedTeamID, appURL: entry.appPath) }
@@ -300,6 +309,7 @@ extension UpdateRunResultRow {
         let onUndo: (() -> Void)? = undo.map { undo in { requestUndo(undo) } }
         return UpdateRunResultRow(entry: entry, undo: undo, isUndoing: scan.undoBusy == entry.name,
                                   onTrust: onTrust, onUndo: onUndo,
-                                  onOpenTouchIDCard: entry.pointsAtTouchIDCard ? openTouchIDCard : nil)
+                                  onOpenTouchIDCard: entry.pointsAtTouchIDCard ? openTouchIDCard : nil,
+                                  onOpenAppStore: entry.appStorePage.map { page in { openAppStore(page) } })
     }
 }

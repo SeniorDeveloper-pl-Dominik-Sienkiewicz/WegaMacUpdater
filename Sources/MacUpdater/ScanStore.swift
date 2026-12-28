@@ -142,6 +142,8 @@ final class ScanStore: ObservableObject {
     var heldForPasswordKeys: Set<String> = []
     var caskBatchGate = CaskBatchGate()
     var heldForSafetyKeys: Set<String> = []
+    /// App Store rows this run left alone because macOS does not let `mas` install them.
+    var blockedBySystemKeys: Set<String> = []
     /// F4 — tools the user has not installed. An invitation to install them, not an error.
     @Published var unavailableSources = 0
     /// REL-09 — what each source of the result currently on screen answered. Survives a
@@ -461,6 +463,7 @@ final class ScanStore: ObservableObject {
     func beginRunBoard(planned: [OutdatedItem]) {
         caskBatchGate = CaskBatchGate()
         heldForSafetyKeys = []
+        blockedBySystemKeys = []
         var board = UpdateRunBoard(startedAt: dependencies.now(), planned: Set(planned.map(\.key)), items: planned)
         for item in planned where item.kind == .cask || item.kind == .npm {
             board.rows[item.key] = .waiting

@@ -13,6 +13,8 @@ extension Translations {
         "nowa wersja nie przeszła kontroli — przywróciłam poprzednią": "the new version failed its check — I restored the previous one",
         "zainstalowano, ale sprawdzenie nie potwierdziło wyniku": "installed, but the check could not confirm it",
         "zatrzymano przed startem": "stopped before it started",
+        "pominęłam: ten macOS nie pozwala narzędziu mas instalować z App Store — zaktualizuj aplikację w App Store":
+            "skipped: this macOS doesn't let mas install from the App Store — update the app in the App Store",
         "nie uruchomiłam — szczegóły w logu": "not started — details in the log",
         "Sprawdzam wynik · %@": "Checking the result · %@",
         "Odświeżam listę…": "Refreshing the list…",

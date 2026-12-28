@@ -130,6 +130,8 @@ func makeScanStoreRuntimeHarness(
     onWindowScanRunning: @escaping @MainActor (Bool) -> Void = { _ in },
     sudoPolicyDistrust: @escaping @MainActor () -> SudoPolicyDistrust? = { nil },
     masPasswordPromptsAllowed: @escaping @Sendable () -> Bool = { true },
+    // Not this Mac's: on macOS 27.4 the live value would stop every App Store run in the harness.
+    systemVersion: OperatingSystemVersion = OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0),
     // Allowed unless a test says otherwise: the live gate reads this Mac's network and battery,
     // and a metered Wi-Fi once postponed every harness run in the merge gate.
     resourceDecision: @escaping @MainActor (
@@ -173,7 +175,8 @@ func makeScanStoreRuntimeHarness(
     )
     store.attach(model: AppViewModel(
         brewService: BrewService(locator: locator, runner: runner),
-        masService: MasService(locator: locator, runner: runner, passwordPromptsAllowed: masPasswordPromptsAllowed),
+        masService: MasService(locator: locator, runner: runner, passwordPromptsAllowed: masPasswordPromptsAllowed,
+                               systemVersion: systemVersion),
         npmService: NpmGlobalService(
             locator: NpmLocator(extraCandidates: [toolURL], runner: runner),
             runner: runner

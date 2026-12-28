@@ -257,6 +257,12 @@ extension ScanStore {
     ) async -> (items: [OutdatedItem], failure: String?) {
         let appStoreItems = items.filter { $0.kind == .appStore }
         guard let model, !appStoreIDs.isEmpty, !appStoreItems.isEmpty else { return ([], nil) }
+        guard await !model.masService.upgradesAreBlockedBySystem() else {
+            UpdateDiagnostics.record("upgrade.skipped", fields: ["tool": "mas", "reason": "blockedBySystem"])
+            blockedBySystemKeys.formUnion(appStoreItems.map(\.key))
+            markRunLane(.appStore, .notStarted)
+            return ([], nil)
+        }
         guard !shouldStopUpdate(before: appStoreItems.map(\.key)) else {
             markRunLane(.appStore, .notStarted)
             return ([], nil)

@@ -14,6 +14,10 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ## [Unreleased]
 
+### Fixed
+
+- **App Store updates on macOS 27.4:** This macOS doesn't let `mas` 7.0.0 or older install App Store updates, so an update used to sit for 15 minutes and then fail without a reason. Wega now skips it right away, says why in the run summary and offers **Open in App Store**.
+
 ## [0.10.5] — 2026-12-20
 
 ### Added

@@ -665,7 +665,8 @@ deleting its pre-update copies. Those copies remain available for investigation 
 Wega routes each app through the right updater:
 
 - **Homebrew casks/formulae** — `brew upgrade`, with a live log panel.
-- **Mac App Store** — `mas` upgrade.
+- **Mac App Store** — `mas` upgrade. macOS 27.4 doesn't let `mas` 7.0.0 or older install
+  updates; Wega then skips them and the summary offers **Open in App Store** instead.
 - **npm globals** — `npm install -g <pkg>@latest`.
 - **JetBrains IDEs** — opens JetBrains Toolbox.
 - **GitHub-released apps** — those that carry their own updater (Visual Studio Code,
@@ -1223,6 +1224,10 @@ of Console. It is **off until you turn it on**, and everything about it is local
 - **An app is managed by Homebrew but its app is gone.** Wega detects the orphaned cask,
   keeps it out of the update count, and offers a **Deregister** card — it never runs
   `brew uninstall --force` behind a "check for updates" button.
+- **An App Store update is listed under *Not started*.** macOS 27.4 and newer let only Apple's
+  own programs download from the App Store, which stops `mas` 7.0.0 and older. Click **Open in
+  App Store** on that row, update the app there, then check for updates again in Wega. A newer
+  `mas` is tried as usual.
 - **A JetBrains / GitHub / App Store app won't update in-app.** Those are *manual* sources
   by design — Wega opens Toolbox, the Releases page or the App Store so their own flow
   finishes the update.

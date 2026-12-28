@@ -29,6 +29,8 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
     /// while the settings `sudo` reads could not be trusted (owner decision 2026-11-21).
     var wasHeldForPassword = false
     var wasHeldForSafety = false
+    /// macOS does not let `mas` install it, so the run did not start it: only the App Store can.
+    var wasBlockedBySystem = false
     /// `.publisherChanged` only: what the check after the run said about it. `.confirmed` for
     /// every other verdict (Core's `applyRescan` already folded the check into those).
     let checkAnswer: UpdateRunCheckAnswer
@@ -120,6 +122,9 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
         if wasHeldForSafety {
             return tr("wstrzymano po problemie z ochroną innej aplikacji. Sprawdź raport przed ponowieniem.")
         }
+        if wasBlockedBySystem {
+            return tr("pominęłam: ten macOS nie pozwala narzędziu mas instalować z App Store — zaktualizuj aplikację w App Store")
+        }
         if wasHeldForPassword, result != .updated {
             // The App Store batch did start: `mas` stopped where it would have asked.
             return verdict == nil ? Self.heldForPasswordNote
@@ -150,6 +155,12 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
 
     /// Whether the row offers „Otwórz kartę Touch ID”: its note points there.
     var pointsAtTouchIDCard: Bool { wasHeldForPassword && result != .updated }
+
+    /// The App Store page a blocked row offers; `nil` for every other row.
+    var appStorePage: URL? {
+        guard wasBlockedBySystem else { return nil }
+        return UpdatePlanner.plan(selectedKeys: [key]).masAppStoreIDs.first.flatMap(MasService.storePage(appStoreID:))
+    }
 
     /// Points at the Touch ID card, whose note says what is wrong and that only recoveryOS fixes it.
     static var heldForPasswordNote: String {
@@ -185,7 +196,8 @@ struct UpdateRunReport: Equatable, Sendable {
     /// answer Core's `applyRescan` was given: the check heard from every source the plan touched.
     static func make(planned: [OutdatedItem], summary: UpdateRunSummary,
                      skippedKeys: Set<String> = [], heldForPasswordKeys: Set<String> = [],
-                     heldForSafetyKeys: Set<String> = [], wasStopped: Bool = false,
+                     heldForSafetyKeys: Set<String> = [], blockedBySystemKeys: Set<String> = [],
+                     wasStopped: Bool = false,
                      startedAt: Date? = nil, finishedAt: Date,
                      caskOperationID: UUID? = nil, caskAppPaths: [String: URL] = [:],
                      replacementOperations: [String: UUID] = [:], stillOutdatedKeys: Set<String>,
@@ -201,6 +213,7 @@ struct UpdateRunReport: Equatable, Sendable {
                 wasSkipped: skippedKeys.contains(item.key),
                 wasHeldForPassword: heldForPasswordKeys.contains(item.key),
                 wasHeldForSafety: heldForSafetyKeys.contains(item.key),
+                wasBlockedBySystem: blockedBySystemKeys.contains(item.key),
                 checkAnswer: checkAnswer(for: verdict, key: item.key,
                                          stillOutdatedKeys: stillOutdatedKeys, confirmed: confirmed),
                 appPath: item.kind == .cask ? caskAppPaths[item.name] : nil,
@@ -250,6 +263,7 @@ struct UpdateRunReport: Equatable, Sendable {
         entries.compactMap { entry in
             guard let verdict = entry.verdict else {
                 if entry.wasHeldForSafety { return "\(entry.name): wstrzymano po problemie z ochroną innej aplikacji" }
+                if entry.wasBlockedBySystem { return "\(entry.name): pominięto — macOS nie pozwala mas instalować z App Store" }
                 let reason = entry.wasHeldForPassword
                     ? "pominięto — może wymagać hasła administratora, a ustawieniom, które czyta sudo, nie można ufać"
                     : entry.wasSkipped ? "zatrzymano przed startem" : "nie uruchomiono — żaden etap aktualizacji nie objął tej pozycji"

@@ -89,6 +89,8 @@ final class ScanStoreRuntimeReportRecorder {
     }
 
     private(set) var reports: [Report] = []
+    var acceptStoreLaunch = true
+    var openedStorePages: [URL] = []
 
     func record(count: Int, failedChecks: Int, fingerprint: String) {
         reports.append(Report(count: count, failedChecks: failedChecks, fingerprint: fingerprint))
@@ -159,6 +161,7 @@ func makeScanStoreRuntimeHarness(
         recordUpdateRun: { _ in },
         settleAppManagementPermission: { _ in },
         undoableUpdates: undoableUpdates,
+        openAppStore: { reports.openedStorePages.append($0); return reports.acceptStoreLaunch },
         // Its own lock: the shared one would make every harness store contend with every
         // other test in the process that starts a run (G2).
         upgradeMutex: UpgradeMutex(),

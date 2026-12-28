@@ -14,7 +14,7 @@ enum UpdateHealthCopy {
         switch kind {
         case .formula: tr("Homebrew może też zmienić współdzielone zależności.")
         case .npm: tr("Zmiana globalna npm może wpłynąć na inne projekty.")
-        case .appStore: tr("App Store wykonuje wspólną operację. Wynik wymaga ponownego skanu.")
+        case .appStore: tr("Dla rozszerzeń Safari oraz gdy macOS blokuje instalację przez mas, otworzę App Store. Po aktualizacji sprawdź wynik ponownie.")
         case .cask where protection == .protected:
             tr("Aplikacja może wymagać ponownego otwarcia. Ochrona dotyczy pakietu aplikacji.")
         case .cask: tr("Po instalacji sprawdź stan na dysku. Możliwość cofnięcia nie jest potwierdzona.")

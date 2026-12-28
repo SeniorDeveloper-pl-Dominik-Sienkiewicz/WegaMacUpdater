@@ -185,7 +185,7 @@ struct UpdateRunResultRow: View {
     /// A row the run held while the settings `sudo` reads could not be trusted: its note points at
     /// the Touch ID card, and this opens it (owner decision 2026-11-21).
     var onOpenTouchIDCard: (() -> Void)? = nil
-    /// Opens the App Store page of an update macOS does not let `mas` install.
+    /// Opens the product page for an update handed off to the App Store.
     var onOpenAppStore: (() -> Void)? = nil
     /// `.disabled` alone leaves VoiceOver's actions reachable (R-I2); the row is disabled while
     /// any undo runs, and the list while the undo's check runs.

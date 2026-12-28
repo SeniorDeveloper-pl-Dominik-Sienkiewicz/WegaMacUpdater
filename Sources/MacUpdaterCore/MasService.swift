@@ -79,6 +79,16 @@ public final class MasService: @unchecked Sendable {
         }
     }
 
+    /// Decide before starting any download. Safari extensions need no version probe.
+    package func handoffs(for items: [OutdatedItem], checks: [InstallationCheck]) async -> [String: AppStoreHandoff] {
+        let safari = AppStoreHandoff.safariKeys(in: items, checks: checks)
+        var reasons = Dictionary(uniqueKeysWithValues: safari.map { ($0, AppStoreHandoff.safariExtension) })
+        if items.contains(where: { !safari.contains($0.key) }), await upgradesAreBlockedBySystem() {
+            for item in items where !safari.contains(item.key) { reasons[item.key] = .blockedBySystem }
+        }
+        return reasons
+    }
+
     /// The product's page in the App Store app.
     public static func storePage(appStoreID: String) -> URL? {
         URL(string: "macappstore://apps.apple.com/app/id\(appStoreID)")

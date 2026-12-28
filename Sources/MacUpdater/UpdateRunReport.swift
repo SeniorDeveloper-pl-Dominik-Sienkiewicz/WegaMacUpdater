@@ -29,8 +29,7 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
     /// while the settings `sudo` reads could not be trusted (owner decision 2026-11-21).
     var wasHeldForPassword = false
     var wasHeldForSafety = false
-    /// macOS does not let `mas` install it, so the run did not start it: only the App Store can.
-    var wasBlockedBySystem = false
+    var appStoreHandoff: AppStoreHandoff?
     /// `.publisherChanged` only: what the check after the run said about it. `.confirmed` for
     /// every other verdict (Core's `applyRescan` already folded the check into those).
     let checkAnswer: UpdateRunCheckAnswer
@@ -122,7 +121,10 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
         if wasHeldForSafety {
             return tr("wstrzymano po problemie z ochroną innej aplikacji. Sprawdź raport przed ponowieniem.")
         }
-        if wasBlockedBySystem {
+        if appStoreHandoff == .safariExtension {
+            return tr("Rozszerzenie Safari zaktualizuj w App Store.")
+        }
+        if appStoreHandoff == .blockedBySystem {
             return tr("pominęłam: ten macOS nie pozwala narzędziu mas instalować z App Store — zaktualizuj aplikację w App Store")
         }
         if wasHeldForPassword, result != .updated {
@@ -158,7 +160,7 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
 
     /// The App Store page a blocked row offers; `nil` for every other row.
     var appStorePage: URL? {
-        guard wasBlockedBySystem else { return nil }
+        guard appStoreHandoff != nil else { return nil }
         return UpdatePlanner.plan(selectedKeys: [key]).masAppStoreIDs.first.flatMap(MasService.storePage(appStoreID:))
     }
 
@@ -196,7 +198,7 @@ struct UpdateRunReport: Equatable, Sendable {
     /// answer Core's `applyRescan` was given: the check heard from every source the plan touched.
     static func make(planned: [OutdatedItem], summary: UpdateRunSummary,
                      skippedKeys: Set<String> = [], heldForPasswordKeys: Set<String> = [],
-                     heldForSafetyKeys: Set<String> = [], blockedBySystemKeys: Set<String> = [],
+                     heldForSafetyKeys: Set<String> = [], appStoreHandoffs: [String: AppStoreHandoff] = [:],
                      wasStopped: Bool = false,
                      startedAt: Date? = nil, finishedAt: Date,
                      caskOperationID: UUID? = nil, caskAppPaths: [String: URL] = [:],
@@ -213,7 +215,7 @@ struct UpdateRunReport: Equatable, Sendable {
                 wasSkipped: skippedKeys.contains(item.key),
                 wasHeldForPassword: heldForPasswordKeys.contains(item.key),
                 wasHeldForSafety: heldForSafetyKeys.contains(item.key),
-                wasBlockedBySystem: blockedBySystemKeys.contains(item.key),
+                appStoreHandoff: appStoreHandoffs[item.key],
                 checkAnswer: checkAnswer(for: verdict, key: item.key,
                                          stillOutdatedKeys: stillOutdatedKeys, confirmed: confirmed),
                 appPath: item.kind == .cask ? caskAppPaths[item.name] : nil,
@@ -263,7 +265,8 @@ struct UpdateRunReport: Equatable, Sendable {
         entries.compactMap { entry in
             guard let verdict = entry.verdict else {
                 if entry.wasHeldForSafety { return "\(entry.name): wstrzymano po problemie z ochroną innej aplikacji" }
-                if entry.wasBlockedBySystem { return "\(entry.name): pominięto — macOS nie pozwala mas instalować z App Store" }
+                if entry.appStoreHandoff == .safariExtension { return "\(entry.name): rozszerzenie Safari — aktualizacja w App Store" }
+                if entry.appStoreHandoff == .blockedBySystem { return "\(entry.name): pominięto — macOS nie pozwala mas instalować z App Store" }
                 let reason = entry.wasHeldForPassword
                     ? "pominięto — może wymagać hasła administratora, a ustawieniom, które czyta sudo, nie można ufać"
                     : entry.wasSkipped ? "zatrzymano przed startem" : "nie uruchomiono — żaden etap aktualizacji nie objął tej pozycji"
@@ -283,7 +286,13 @@ struct UpdateRunReport: Equatable, Sendable {
         status == .incomplete && count(.publisherReview) > 0 && count(.publisherReview) + updatedCount == plannedCount
     }
 
+    var onlyAppStoreHandoffsRemain: Bool {
+        !wasStopped && entries.contains { $0.appStoreHandoff != nil }
+            && entries.allSatisfy { $0.appStoreHandoff != nil || $0.result == .updated }
+    }
+
     var statusTitle: String {
+        if onlyAppStoreHandoffsRemain { return tr("Dokończ aktualizację w App Store") }
         if publisherReviewOnly {
             return unsettledPublisherChanges.isEmpty ? tr("Zaufano nowemu podpisowi") : tr("Sprawdź wydawcę")
         }
@@ -298,7 +307,7 @@ struct UpdateRunReport: Equatable, Sendable {
     /// says when the run ends. The summary shows this one, not Wega's current line, which a
     /// sidebar click or the check after an undo replaces while the summary stays open.
     var wegaLine: String {
-        if publisherReviewOnly { return statusTitle }
+        if publisherReviewOnly || onlyAppStoreHandoffsRemain { return statusTitle }
         switch status {
         case .finished:   return trp("Gotowe! %@ pakietów odświeżonych.", updatedCount)
         case .incomplete: return tr("Część pakietów się nie zaktualizowała.")

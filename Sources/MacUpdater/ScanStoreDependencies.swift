@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import MacUpdaterCore
 import WegaSudoPolicy
@@ -39,6 +40,7 @@ struct ScanStoreDependencies {
     var recordUpdateRun: (UpdateJournalEntry) -> Void
     let settleAppManagementPermission: ((Bool) -> Void)?
     let undoableUpdates: () -> [UndoableUpdate]
+    var openAppStore: (URL) -> Bool = { _ in false }
     var historyJournal: UpdateRunJournal? = nil
     /// A test's stubbed manual scan. Tried first, before `manualScanWithProgress`, so a test that
     /// copies `.live` and sets this gets its stub rather than the real scanner `.live` carries.
@@ -106,6 +108,7 @@ struct ScanStoreDependencies {
         recordUpdateRun: { UpdateRunJournal().record($0) },
         settleAppManagementPermission: nil,
         undoableUpdates: { UpdateOperationStore.shared.undoableUpdates() },
+        openAppStore: { NSWorkspace.shared.open($0) },
         historyJournal: UpdateRunJournal(),
         manualScanWithProgress: { brew, outdated, report in
             await ManualUpdateScanner(brewService: brew).scanReport(brewOutdatedCasks: outdated, onProgress: report)

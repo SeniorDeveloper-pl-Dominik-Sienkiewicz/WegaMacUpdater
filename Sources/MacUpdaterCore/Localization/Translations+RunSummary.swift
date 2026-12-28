@@ -12,6 +12,8 @@ extension Translations {
         "nadal nieaktualna po sprawdzeniu": "still outdated after the check",
         "nowa wersja nie przeszła kontroli — przywróciłam poprzednią": "the new version failed its check — I restored the previous one",
         "zainstalowano, ale sprawdzenie nie potwierdziło wyniku": "installed, but the check could not confirm it",
+        "Dokończ aktualizację w App Store": "Finish updating in the App Store",
+        "Rozszerzenie Safari zaktualizuj w App Store.": "Update this Safari extension in the App Store.",
         "zatrzymano przed startem": "stopped before it started",
         "pominęłam: ten macOS nie pozwala narzędziu mas instalować z App Store — zaktualizuj aplikację w App Store":
             "skipped: this macOS doesn't let mas install from the App Store — update the app in the App Store",

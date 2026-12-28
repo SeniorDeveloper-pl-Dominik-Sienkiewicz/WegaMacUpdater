@@ -11,7 +11,7 @@ extension Translations {
         "Zachowaj poprzednią wersję. Sprawdź informacje o wydaniu przed kolejną próbą.": "Keep the previous version. Check release notes before trying again.",
         "Homebrew może też zmienić współdzielone zależności.": "Homebrew may also change shared dependencies.",
         "Zmiana globalna npm może wpłynąć na inne projekty.": "A global npm change may affect other projects.",
-        "App Store wykonuje wspólną operację. Wynik wymaga ponownego skanu.": "The App Store runs a shared operation. Scan again to verify the result.",
+        "Dla rozszerzeń Safari oraz gdy macOS blokuje instalację przez mas, otworzę App Store. Po aktualizacji sprawdź wynik ponownie.": "I'll open the App Store for Safari extensions and when macOS blocks installation through mas. Scan again after updating.",
         "Aplikacja może wymagać ponownego otwarcia. Ochrona dotyczy pakietu aplikacji.": "The app may need to reopen. Protection applies to the app bundle.",
         "Po instalacji sprawdź stan na dysku. Możliwość cofnięcia nie jest potwierdzona.": "Check the installed state after the update. Rollback is unconfirmed.",
         "Po próbie cofnięcia lub zmianie wydawcy wstrzymam kolejne aplikacje Homebrew. Rozpoczęte operacje dokończę.": "After a rollback attempt or publisher change, I will hold queued Homebrew apps. Running operations will finish.",

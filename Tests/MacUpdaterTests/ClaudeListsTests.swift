@@ -78,6 +78,41 @@ struct ClaudeListsTests {
         #expect(mixed.entries.last?.installPath == nil)
     }
 
+    private struct PathKey {
+        let key: String
+        let scope: String
+        let kept: String
+    }
+
+    @Test func aKeyThatHoldsAPathIsKeptWithoutThePath() throws {
+        let cases = [
+            PathKey(key: "/Users/anna/dev/tool", scope: "user", kept: "tool"),
+            PathKey(key: "/Users/anna/dev/tool@alpha", scope: "user", kept: "tool@alpha"),
+            PathKey(key: "/Users/anna@home/tool", scope: "user", kept: "tool"),
+            PathKey(key: "~/dev/tool@alpha", scope: "project", kept: "tool@alpha"),
+            PathKey(key: "file:///Users/anna/tool", scope: "local", kept: "tool"),
+            PathKey(key: "tool@/Users/anna/dev", scope: "user", kept: "tool@"),
+            PathKey(key: "tool@/Users/anna@/Users/eve", scope: "managed", kept: "tool@"),
+            PathKey(key: "@scope/tool", scope: "user", kept: "@scope/tool"),
+        ]
+        for row in cases {
+            for scope in ["\"scope\": \"\(row.scope)\"", ""] {
+                let list = try Self.installs("\"\(row.key)\": [{ \(scope) }]")
+                #expect(list.entries.map(\.id) == [.incomplete(text: row.kept, position: 0)], "\(row.key) \(scope)")
+                #expect(list.otherScopes.isEmpty, "\(row.key)")
+            }
+        }
+    }
+
+    @Test func aCatalogNamedByAPathIsLeftOutAndTheOthersStay() throws {
+        let list = try Self.catalogs("""
+        "/Users/anna/tools": {}, "~/tools": {}, "FILE:tools": {}, "@scope/tools": {}, "tools": {}
+        """)
+
+        #expect(list.entries.map(\.name) == ["@scope/tools", "tools"])
+        #expect(list.known.map(\.name) == ["@scope/tools", "tools"])
+    }
+
     @Test func sameNameInTwoCatalogsGivesTwoIdentitiesAndUnknownThingsChangeNothing() throws {
         let data = Data("""
         { "version": 2, "later": { "field": true }, "plugins": {

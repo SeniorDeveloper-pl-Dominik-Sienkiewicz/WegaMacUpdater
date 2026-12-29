@@ -172,7 +172,13 @@ struct AIToolsComparatorTests {
     @Test func whatIsMissingDecidesTheReasonAndTwoMissingValuesAreNeverEqual() {
         let unknownOffer: AIToolsCatalogOffer = AIToolsFact.reading("unknown")
             .map { .offers($0, from: .catalogEntryVersion) } ?? .nothing
+        let pathOffer: AIToolsCatalogOffer = AIToolsFact.reading("~/builds/1.4.0")
+            .map { .offers($0, from: .catalogEntryVersion) } ?? .nothing
         Self.check([
+            Row(label: "path installed", installed: Self.installed("/Users/anna/1.4.0"), offer: Self.version("1.4.0"),
+                expected: .noData(.installedVersionUnknown)),
+            Row(label: "path in the catalog", installed: Self.installed("1.4.0"), offer: pathOffer,
+                expected: .noData(.catalogStatesNothing)),
             Row(label: "unknown installed", installed: Self.installed("unknown"), offer: Self.version("1.4.0"),
                 expected: .noData(.installedVersionUnknown)),
             Row(label: "empty installed", installed: Self.installed(""), offer: Self.version("1.4.0"),

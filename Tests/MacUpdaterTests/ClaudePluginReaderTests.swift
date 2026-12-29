@@ -245,6 +245,49 @@ struct ClaudePluginReaderTests {
         #expect(AIToolsCheckLog.line(for: .failed(.damagedData)) == "Claude Code plugin check: damaged data")
     }
 
+    @Test func aPathInAKeyACatalogNameOrAVersionNeverReachesTheSavedFile() async throws {
+        let fixture = try ClaudeProfileFixture("paths")
+        defer { fixture.tearDown() }
+        let secret = "/Users/anna/secret-project"
+        try fixture.write(
+            Self.installs([
+                "good@good-catalog": [Self.install(version: "1.0.0")],
+                "versioned@good-catalog": [Self.install(version: "\(secret)/1.0.0")],
+                "\(secret)/tool": [Self.install(version: "1.0.0")],
+                "\(secret)/other@good-catalog": [["version": "~/secret-project/2.0.0"]],
+                "lost@\(secret)": [["scope": "project"]],
+            ]),
+            to: Self.list
+        )
+        try Self.catalog(fixture, "good-catalog", """
+            { "plugins": [
+                { "name": "good", "source": {}, "version": "2.0.0" },
+                { "name": "versioned", "source": "./plugins/versioned", "version": "~/secret-project/3.0.0" }
+            ] }
+            """)
+        try fixture.write(
+            #"{ "version": "file:///Users/anna/secret-project/4.0.0" }"#,
+            to: "\(Self.marketplaces)/good-catalog/plugins/versioned/.claude-plugin/plugin.json"
+        )
+        try Self.catalogList(fixture, ["good-catalog": Self.folder(fixture, "good-catalog"), "\(secret)/catalog": nil])
+        let file = fixture.home.appendingPathComponent("saved.json")
+        let store = AIToolsSavedResult(io: FileScanSnapshotIO(fileURL: file))
+
+        let result = try await Self.result(fixture)
+        store.save(result)
+        let saved = try String(contentsOf: file, encoding: .utf8).replacingOccurrences(of: "\\/", with: "/")
+
+        for part in ["secret", "anna", "Users", "~", "file:"] {
+            #expect(!saved.contains(part), "\(part)")
+        }
+        #expect(store.load() == result)
+        #expect(result.plugins.map(\.displayName) == ["other@good-catalog", "tool", "good", "lost@", "versioned"])
+        #expect(result.plugins.first { $0.displayName == "good" }?.comparison == .newer)
+        #expect(result.plugins.first { $0.displayName == "versioned" }?.comparison == .noData(.noVersionOnEitherSide))
+        #expect(result.catalogs.map(\.name) == ["good-catalog"])
+        #expect(result.isCatalogListReadable)
+    }
+
     // MARK: - helpers
 
     private static func reader(_ fixture: ClaudeProfileFixture) -> ClaudePluginReader {

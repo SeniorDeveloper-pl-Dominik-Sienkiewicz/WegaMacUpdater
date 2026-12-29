@@ -19,6 +19,14 @@ struct AIToolsModelTests {
             ("tool@", []),
             ("@", []),
             ("", []),
+            // A name or a catalog that is a path gives no identity.
+            ("/Users/anna/tool@alpha", []),
+            ("~/tool@alpha", []),
+            ("File:tool@alpha", []),
+            ("tool@/Users/anna/dev", []),
+            ("tool@~anna", []),
+            ("tool@FILE:///dev", []),
+            ("a~/b@profile:alpha", ["a~/b", "profile:alpha"]),
         ]
         for row in cases {
             let identity = AIToolsPluginIdentity(key: row.key, scope: .user)
@@ -87,6 +95,8 @@ struct AIToolsModelTests {
         let readings: [(text: String?, fact: AIToolsFact?)] = [
             ("2.0.0", .version("2.0.0")), (short, .revision(short)), (long, .revision(long)),
             ("unknown", nil), ("", nil), (nil, nil),
+            ("/Users/anna/1.0.0", nil), ("~/1.0.0", nil), ("file:1.0.0", nil), ("FILE:///1.0.0", nil),
+            ("1.0/2", .version("1.0/2")),
         ]
         for row in readings {
             #expect(AIToolsFact.reading(row.text) == row.fact, "\(row.text ?? "nil")")

@@ -21,7 +21,7 @@ Each row is one plugin, with its name, its state and its version. The state comp
 - **Older in the catalog**: the install is newer than the saved copy.
 - **Can't tell which is newer**: both sides say something, but the two cannot be put in order, for example two different revisions, or a version against a revision.
 - **Damaged catalog**: the saved copy of the catalog cannot be read.
-- **Not determined**: there is nothing to compare with. For example, the catalog does not list the plugin, Claude Code does not know the catalog, the catalog lies outside `~/.claude`, or a side has neither a version nor a revision. An incomplete entry, whose key in Claude Code's list has no `@`, an empty part, or no readable scope, also shows **Not determined**, and its details say that Wega does not know where it comes from. Rows with **Damaged catalog** or **Not determined** need attention and are not counted as newer.
+- **Not determined**: there is nothing to compare with. For example, the catalog does not list the plugin, Claude Code does not know the catalog, the catalog lies outside `~/.claude`, or a side has neither a version nor a revision. An incomplete entry, whose key in Claude Code's list has no `@`, an empty part, a part that is a folder path, or no readable scope, also shows **Not determined**, and its details say that Wega does not know where it comes from. Rows with **Damaged catalog** or **Not determined** need attention and are not counted as newer.
 
 A catalog that states only a revision, a commit rather than a version, gives a row that says whether the revision is the same. The revision belongs to the whole catalog, so the plugin itself may not have changed.
 

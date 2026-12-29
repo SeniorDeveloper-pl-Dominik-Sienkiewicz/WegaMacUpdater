@@ -65,7 +65,7 @@ public struct ClaudeInstalledPlugins: Equatable, Sendable {
                     otherScopes.append(identity.scope)
                 } else {
                     entries.append(Entry(
-                        id: identity.map(AIToolsPluginID.plugin) ?? .incomplete(text: key, position: position),
+                        id: identity.map(AIToolsPluginID.plugin) ?? .incomplete(text: textWithoutPath(key), position: position),
                         facts: AIToolsInstalledFacts(
                             version: fields?.version?.value,
                             gitCommitSha: fields?.gitCommitSha?.value
@@ -77,5 +77,14 @@ public struct ClaudeInstalledPlugins: Equatable, Sendable {
             }
         }
         return Self(entries: entries, otherScopes: otherScopes)
+    }
+
+    /// A key that is a path keeps its last component only, and a path after an `@` is cut off.
+    private static func textWithoutPath(_ key: String) -> String {
+        if AIToolsPathText.isPath(key) {
+            return CleanupPathText.components(of: key).last ?? ""
+        }
+        let cut = key.indices.first { key[$0] == "@" && AIToolsPathText.isPath(String(key[key.index(after: $0)...])) }
+        return cut.map { String(key[...$0]) } ?? key
     }
 }

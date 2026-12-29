@@ -1,13 +1,23 @@
 import Foundation
 
+/// A text of another program's file that is shown and saved must not carry a path of this Mac.
+public enum AIToolsPathText {
+    /// Whether `text` begins with `/`, `~` or `file:` in any letter case.
+    public static func isPath(_ text: String) -> Bool {
+        CleanupPathText.isAbsolute(text)
+            || text.unicodeScalars.first == "~"
+            || String(text.unicodeScalars.prefix(5)).lowercased() == "file:"
+    }
+}
+
 /// One thing an install or a catalog states about a plugin. A revision has no order.
 public enum AIToolsFact: Equatable, Sendable, Codable {
     case version(String)
     case revision(String)
 
-    /// What `text` states, or `nil` when it states nothing: no text, empty text or `unknown`.
+    /// What `text` states, or `nil` when it states nothing: no text, empty text, `unknown` or a path.
     public static func reading(_ text: String?) -> AIToolsFact? {
-        guard let text, !text.isEmpty, text != "unknown" else { return nil }
+        guard let text, !text.isEmpty, text != "unknown", !AIToolsPathText.isPath(text) else { return nil }
         return AIToolsRevision.hasForm(text) ? .revision(text) : .version(text)
     }
 }

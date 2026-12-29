@@ -8,7 +8,14 @@ extension AIToolsSourcesStore {
     /// The store of the running app. Only `MacUpdaterApp.swift` makes it.
     static func live(beside plugins: AIToolsStore) -> AIToolsSourcesStore {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        return AIToolsSourcesStore(providers: [], plugins: plugins, findOtherTool: { hasOtherTool(in: home) })
+        let providers: [any AIToolsSourceProviding] = [
+            AIToolsSkillsSource(home: home),
+            AIToolsCodexSource(home: home),
+            AIToolsEditorSource(home: home),
+            AIToolsMCPSource.live(home: home),
+            AIToolsModelsSource(),
+        ]
+        return AIToolsSourcesStore(providers: providers, plugins: plugins, findOtherTool: { hasOtherTool(in: home) })
     }
 
     nonisolated static func hasOtherTool(in home: URL) -> Bool {

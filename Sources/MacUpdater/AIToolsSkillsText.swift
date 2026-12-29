@@ -237,7 +237,8 @@ enum AIToolsSkillsText {
             badge: badge(state),
             explanation: sentences.compactMap { $0 }.joined(separator: " "),
             rows: rows(state),
-            action: plugin.map { .showPlugin($0) },
+            // The action names no client, and only the plugins of Claude Code have a list to show.
+            action: place.agent == .codex ? nil : plugin.map { .showPlugin($0) },
             // A plugin's skill follows its plugin, and no rule names a project's skill yet.
             item: plugin != nil || global.isEmpty ? nil : .skill(name: place.name, agent: isShared ? nil : place.agent)
         )

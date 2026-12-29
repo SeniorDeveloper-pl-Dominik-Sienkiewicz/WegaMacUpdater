@@ -6,10 +6,11 @@ import Foundation
 public struct AIToolsClaudePlanning: AIToolsUpdatePlanning {
     let reader: ClaudePluginReader
     let runner: any ProcessRunning
-    let git: URL?
+    let git: @Sendable () -> URL?
 
-    /// Without `git` it cannot be told whether a plugin of a cloned catalog was edited.
-    public init(home: URL, runner: any ProcessRunning = ProcessRunner(), git: URL?) {
+    /// `git` is asked only for a plugin of a cloned catalog; without one it cannot be told whether that
+    /// plugin was edited.
+    public init(home: URL, runner: any ProcessRunning = ProcessRunner(), git: @escaping @Sendable () -> URL?) {
         reader = ClaudePluginReader(home: home)
         self.runner = runner
         self.git = git

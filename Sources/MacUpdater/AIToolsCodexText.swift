@@ -34,7 +34,7 @@ enum AIToolsCodexText {
             group("remote", tr("Synchronizowane z konta"), .remote),
             group("missing", tr("W konfiguracji, bez plików"), .notDownloaded),
             AIToolsSourceGroup(id: "available", title: tr("Dostępne w katalogach, niezainstalowane"),
-                               entries: result.available.map(availableEntry)),
+                               startsCollapsed: true, entries: result.available.map(availableEntry)),
         ]
         let notes = [
             tr("Pluginy aktualizuje sam Codex. Ja tylko czytam jego pliki i niczego w nim nie zmieniam."),

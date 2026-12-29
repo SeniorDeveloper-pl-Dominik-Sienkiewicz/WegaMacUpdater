@@ -143,7 +143,7 @@ struct AIToolsClaudePlanningTests {
         let profile = try await Profile()
         defer { profile.tearDown() }
 
-        let facts = await AIToolsClaudePlanning(home: profile.fixture.home, git: nil).facts(for: Profile.plugin)
+        let facts = await AIToolsClaudePlanning(home: profile.fixture.home, git: { nil }).facts(for: Profile.plugin)
 
         #expect(facts.hasLocalChanges == nil)
     }
@@ -169,7 +169,7 @@ struct AIToolsClaudePlanningTests {
         defer { profile.tearDown() }
         let runner = RecordingRunner()
 
-        _ = await AIToolsClaudePlanning(home: profile.fixture.home, runner: runner, git: Profile.git).facts(for: Profile.plugin)
+        _ = await AIToolsClaudePlanning(home: profile.fixture.home, runner: runner, git: { Profile.git }).facts(for: Profile.plugin)
 
         let request = try #require(runner.requests.first)
         #expect(request.arguments.contains("--no-optional-locks"))
@@ -328,7 +328,7 @@ struct AIToolsClaudePlanningTests {
             try writeInstalls([installEntry()])
         }
 
-        var planning: AIToolsClaudePlanning { AIToolsClaudePlanning(home: fixture.home, git: Self.git) }
+        var planning: AIToolsClaudePlanning { AIToolsClaudePlanning(home: fixture.home, git: { Self.git }) }
 
         func tearDown() { fixture.tearDown() }
 

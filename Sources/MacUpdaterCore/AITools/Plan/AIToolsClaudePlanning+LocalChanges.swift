@@ -45,7 +45,7 @@ extension AIToolsClaudePlanning {
         at path: String,
         in catalog: ClaudeProfileFiles.Folder
     ) async throws -> Bool? {
-        guard let git else { return nil }
+        guard let git = git() else { return nil }
         let parts = path.split(separator: "/").filter { $0 != "." }
         guard !CleanupPathText.isAbsolute(path), !parts.contains("..") else { return nil }
         let folder = parts.joined(separator: "/")

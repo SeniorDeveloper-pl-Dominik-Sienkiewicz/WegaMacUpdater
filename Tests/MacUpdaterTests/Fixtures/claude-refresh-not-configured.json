@@ -1,0 +1,7 @@
+{
+  "command": "marketplace-update",
+  "outcome": "failed",
+  "marketplace": "sample-tools",
+  "failureCode": "not_configured",
+  "message": "Marketplace sample-tools not found. It was added from https://git.example.com/sample/tools.git"
+}

@@ -17,7 +17,8 @@ struct SettingsCategoriesTests {
         #expect(info[page...].prefix(500).contains("unverifiedOverlayCard"), "the endpoints warning tops every tab")
         let expected: [String: [String]] = [
             "general":     ["appCard", "languageCard", "LaunchAtLoginSettingsCard()", "NotificationsSettingsCard()"],
-            "checking":    ["policiesCard", "BackgroundUpdateConsentSettingsCard()", "ScanDirectoriesSettingsCard()", "ResourceGateSettingsCard()"],
+            "checking":    ["policiesCard", "BackgroundUpdateConsentSettingsCard()", "ScanDirectoriesSettingsCard()", "AIToolsSettingsCard().id(SettingsCard.aiTools)",
+                            "ResourceGateSettingsCard()"],
             "permissions": ["TrustSettingsCard(appManagement: diagnostics?.appManagement, touchIDSupported: touchIDState != .notSupported)", "privilegedHelperCard", "touchIDCard"],
             "cleanup":     ["CleanupProjectRootsSettingsCard()", "CleanupTCCMapSettingsCard()"],
             "advanced":    ["LaunchSmokeTestSettingsCard()", "CrashReportingSettingsCard()", "catalogCard", "githubTokenCard",
@@ -35,6 +36,27 @@ struct SettingsCategoriesTests {
             #expect(count == 1, "\(card) is drawn \(count) times across the tabs, not once")
         }
         #expect(SettingsTab.allCases.map(\.rawValue) == ["general", "checking", "permissions", "cleanup", "advanced"])
+    }
+
+    /// Between the directories and the update conditions, as the mockup `ustawienia-sprawdzanie-i-tlo`
+    /// has it; the card's scroll target is the one of its `SettingsCard` case.
+    @Test func theAIToolsCardStandsBetweenTheDirectoriesAndTheUpdateConditions() throws {
+        let info = try source("Sources/MacUpdater/InfoView.swift")
+        let checking = try tab("checking", in: info)
+        let directories = try #require(checking.range(of: "ScanDirectoriesSettingsCard().id(SettingsCard.scanDirectories)"))
+        let aiTools = try #require(checking.range(of: "AIToolsSettingsCard().id(SettingsCard.aiTools)"))
+        let gate = try #require(checking.range(of: "ResourceGateSettingsCard()"))
+        #expect(directories.upperBound <= aiTools.lowerBound)
+        #expect(aiTools.upperBound <= gate.lowerBound)
+    }
+
+    /// A row or a banner that asks for the card opens the checking tab and scrolls to the card.
+    @Test func theRouteOpensTheAIToolsCardOnTheCheckingTab() {
+        let route = SettingsRoute()
+        route.show(.aiTools)
+        #expect(route.tab == .checking)
+        #expect(route.consumeFocus(on: .general) == nil, "the page being left does not take the card")
+        #expect(route.consumeFocus(on: .checking) == .aiTools)
     }
 
     @Test func everyTabHasItsNameAndSymbol() {

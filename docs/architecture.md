@@ -172,6 +172,7 @@ WegaMacUpdater (SwiftUI app target)
 ├── InventoryStore / InventoryView — read-gated Homebrew/MAS/npm/filesystem inventory loader and on-demand size measurement. InventoryFootprintHistory keeps a local baseline by installation path and bundle identifier, and reuses the comparison across visits to the same inventory read.
 ├── SelfUpdateController / TouchIDSetupController — injectable state machines that own self-update network/filesystem work and bounded Touch ID helper/manual-Terminal setup outside `InfoView` (`TouchIDSetupController.recoveryOnlyReason` closes both Terminal commands and the helper buttons when the policy is unsafe, `/etc/pam.d/sudo` is unsafe, or safety cannot be proven); the self-update install/open phase shares the exclusive mutation gate and quit guard with Homebrew operations
 ├── InfoOperationsController / InfoView — Settings-side diagnostics, catalog, Keychain and helper I/O live in the controller; `InfoView` is the bindings-and-intents UI hosted in the Settings window, not a sidebar tab
+├── AIToolsStore / AIToolsView / AIToolsSettingsCard — the Claude Code plugin section (⇧⌘9) and its Settings card: `AIToolsStore` is a `@MainActor` observable store created at launch, which probes for Claude Code, owns the switch, the checks, the catalog refreshes and the saved result; the views draw what `AIToolsSectionText` decides. `MenuBarPanel` receives the number of newer plugins as a value
 ├── SharedViews          — buildScanDirs(), WegaBadge, WegaCard, PackageRow, EmptyHero…
 ├── MenuBarAgent / MenuBarScene — menu-bar `MenuBarExtra` (badge + dropdown) driven by `MenuBarAgent` (timer loop, notifications, persisted interval); `AppDelegate` keeps the process alive after the window closes, and on launch enforces a **single running instance** (`SingleInstanceGuard` + `NSRunningApplication` by bundle id) so a second copy stands down instead of driving `brew` in parallel with the first and racing for its lock
 ├── LaunchAtLoginController / LaunchAtLoginSettingsCard — BG-02 „Uruchamiaj przy logowaniu" toggle: registers/unregisters the app itself as a login item through `LoginItemService` (a `LoginItemManaging` seam over `SMAppService.mainApp`, in Core) and always re-reads the **real** system status afterwards (`LoginItemState`, mapped like `HelperChipState`), so macOS relaunches Wega at login and the menu-bar agent's background mode survives a restart of the Mac
@@ -251,6 +252,7 @@ MacUpdaterCore (library target — no SwiftUI dependency)
 ├── BinaryLocator        — resolves brew + mas executable paths
 ├── RunningProcessService — terminate (`killall`) and relaunch (`open -a`) running apps for the restart-after-update and quit-before-migrate flows; routed through the `ProcessRunning` seam (one implementation shared by UpdateView + MigrationView, unit-tested with a fake instead of spawning real processes)
 ├── RunningCaskDetector   — REL-15: which upgraded casks own an app running right now, matched **generically by bundle URL** (`WorkspaceRunningApplicationInspector`) so it covers the whole catalog, not 16 hardcoded tokens; `restartMap` is consulted only as an override for atypically-named processes
+├── AITools*             — the Claude Code plugin check, all in `AITools/`: `ClaudeCodeProbe` finds Claude Code without running it, `ClaudePluginReader` reads one profile under `~/.claude` read-only, `AIToolsComparator` compares each install with its catalog copy, `ClaudeCatalogRefresh` builds the one confirmed command (run through `ProcessRunner`), `AIToolsSavedResult` keeps the last result in `ai-tools-last-check.json`, and `AIToolsCheckLog` writes one line per finished check
 └── Models               — ApplicationInfo, ManualOutdatedApp, UpdateSource…
 
 WegaSudoPolicy (minimal sudo-gate & authorization policy; WegaAskpass and WegaSudoShim link THIS instead of MacUpdaterCore)
@@ -284,6 +286,22 @@ Both fallbacks close while the settings `sudo` reads cannot be trusted (the Touc
 Privileged operations beyond that go through a signed XPC helper with typed, allowlisted requests — never a shell-string API. **SEC-10** hardens that boundary: the root daemon links only `WegaHelperKit` (the contract + validation above), not the full app library, so its attack surface is the minimum it needs; every XPC call from the client is **deadline-bounded** (an unresponsive or crashed helper resolves to a timeout error, never a hang); and a **version handshake** (`helperVersion()`, itself deadline-bounded) runs before each privileged mutation, so the app refuses to drive a stale helper left behind by an update (the client retries the handshake once after a dropped connection). From protocol 8 the helper exits after 60 seconds with no open connection and no work in progress (`HelperIdleMonitor`; a background installation counts as work), and launchd starts it again from the current app bundle for the next connection, so a helper left behind by an update is replaced within about a minute of idle.
 
 **Z14, the helper only from a root-owned bundle.** launchd runs the helper as root from the app bundle, so the client neither registers nor calls it while `HelperBundleGate` refuses the bundle the app runs from (`PrivilegedHelperClient.register()` and `call()` throw `bundleNotTrusted`; `isEnabled` is false, so every caller falls back as with the helper off), the helper refuses every connection when the bundle it started from fails the same gate, a registration left from a refused copy is removed at launch when no copy LaunchServices knows passes (`HelperLeftoverRegistration`), and `scripts/verify-pkg-payload.sh` (run by `build-pkg.sh`) proves the package installs a bundle that passes.
+
+### Claude Code plugin check
+
+The plugin check is a read path of its own. It reads the files of one Claude Code profile, `~/.claude`,
+and compares each user install with the catalog copy saved on this Mac. Its last result is written to
+`ai-tools-last-check.json`, beside `last-scan.json`; the app scan's file, `ScanSnapshot` and its schema
+are not changed. The check is not a scan source. `ScanSource`, `UnifiedUpdateCount`, the Dock number,
+the menu-bar count and the update runs neither wait for it nor see its result or its error, and the only
+connection between the two is that the store watches two published values. It is not an update checker
+for apps, so no count of checkers changes. The file formats and the one command are in
+[the Claude Code plugin contract](architecture/claude-code-plugin-contract.md), not repeated here.
+
+`AIToolsStore` runs the probe when it is created, so the section's visibility is known before the window
+is first drawn. The reader works away from the main thread and checks for cancellation between catalogs
+and between plugins. A refresh is the only process it starts: one catalog, on a confirmed click, through
+`ProcessRunner`, with a time limit of 110 seconds. Its outcome is kept in memory and is not saved.
 
 ### Standalone release API contracts
 

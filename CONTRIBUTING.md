@@ -345,9 +345,8 @@ gate on the merged result, and only then removes the branch and its worktree. A 
 leaves the merge commit and the branch in place. See "Integrating a feature branch" in
 [`docs/building.md`](docs/building.md) for details.
 
-## Local project concepts
+## Planning and documentation
 
-Keep feature proposals, plans, audits, and backlog material in local
-`docs/concepts/`, which is ignored by Git. Maintained guides stay versioned
-elsewhere under `docs/`. Earlier plans now live under
-`docs/concepts/superpowers/`.
+The maintainer keeps project proposals, plans, and the backlog in the project’s private Notion space.
+Keep maintained guides in Git. The ignored `docs/concepts/` directory holds local review material and
+evidence. Retain the execution files an ongoing workflow needs to resume.

@@ -68,8 +68,7 @@ struct AIToolsCatalogCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            AIToolsRefreshButton(catalog: catalog, context: context, now: now, onRefresh: onRefresh, onStop: onStop,
-                                 previousResultDate: result.checkedAt)
+            AIToolsRefreshButton(catalog: catalog, control: control, onRefresh: onRefresh, onStop: onStop)
         }
         .padding(.horizontal, WegaLayout.cardPadding)
         .padding(.vertical, 9)

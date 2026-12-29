@@ -318,6 +318,19 @@ struct ClaudePluginReaderTests {
         #expect(catalogs.filter(\.isCopyGitClone).map(\.name) == ["broken", "cloned"])
     }
 
+    @Test func aCatalogWhoseFolderIsGoneIsNotReadableAndKeepsItsDate() async throws {
+        let fixture = try ClaudeProfileFixture("gone")
+        defer { fixture.tearDown() }
+        try Self.catalog(fixture, "kept", #"{ "plugins": [] }"#)
+        try Self.catalogList(fixture, ["gone": Self.folder(fixture, "gone"), "kept": Self.folder(fixture, "kept")])
+
+        let catalogs = try await Self.result(fixture).catalogs
+
+        #expect(catalogs.map(\.name) == ["gone", "kept"])
+        #expect(catalogs.map(\.isReadable) == [false, true])
+        #expect(catalogs.map(\.copiedAt) == [Self.copiedAt, Self.copiedAt])
+    }
+
     // MARK: - helpers
 
     private static func reader(_ fixture: ClaudeProfileFixture) -> ClaudePluginReader {

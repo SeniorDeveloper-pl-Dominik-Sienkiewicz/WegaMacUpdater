@@ -5,18 +5,21 @@ import MacUpdaterCore
 struct AIToolsRefreshContext {
     let commandFound, isCurrent: Bool
     let refreshes: [String: AIToolsRefreshState]
+    /// When the shown result was checked.
+    let resultDate: Date?
 }
 
 /// The refresh button of one catalog and the text that stands at it.
 struct AIToolsRefreshControl: Equatable {
     enum Action: Equatable { case stop, refresh, tryAgain }
     let action: Action
-    let isEnabled: Bool
+    /// Why the button cannot be pressed, for its tooltip and VoiceOver; `nil` for a button that can.
+    let disabledReason: String?
     let text: String
-    /// The tooltip while another catalog is being refreshed.
-    let help: String?
     /// The text tells of something that went wrong.
     let isProblem: Bool
+
+    var isEnabled: Bool { disabledReason == nil }
 }
 
 struct AIToolsRefreshConfirmation {
@@ -56,33 +59,20 @@ enum AIToolsCatalogText {
     static func control(for catalog: AIToolsCatalog, in context: AIToolsRefreshContext, now: Date) -> AIToolsRefreshControl {
         let own = context.refreshes[catalog.name]
         let line = status(of: catalog, after: own, commandFound: context.commandFound, now: now)
-        func control(_ action: AIToolsRefreshControl.Action, enabled: Bool, help: String? = nil) -> AIToolsRefreshControl {
-            AIToolsRefreshControl(action: action, isEnabled: enabled, text: line.text, help: help, isProblem: line.isProblem)
+        func control(_ action: AIToolsRefreshControl.Action, disabledBecause reason: String? = nil) -> AIToolsRefreshControl {
+            AIToolsRefreshControl(action: action, disabledReason: reason, text: line.text, isProblem: line.isProblem)
         }
-        if own == .running { return control(.stop, enabled: true) }
-        if catalog.refreshBlock != nil || !context.commandFound || !context.isCurrent {
-            return control(.refresh, enabled: false)
+        if own == .running { return control(.stop) }
+        if catalog.refreshBlock != nil || !context.commandFound { return control(.refresh, disabledBecause: line.text) }
+        if !context.isCurrent {
+            let oldResult = context.resultDate.map { trf("Wynik z %@.", AIToolsDates.moment($0, now: now)) }
+            return control(.refresh, disabledBecause: oldResult ?? line.text)
         }
         if let other = context.refreshes.filter({ $0.value == .running }).keys.min() {
-            return control(.refresh, enabled: false, help: trf("Poczekaj, aż skończę odświeżać katalog %@.", other))
+            return control(.refresh, disabledBecause: trf("Poczekaj, aż skończę odświeżać katalog %@.", other))
         }
-        if case .ended(let outcome) = own, failure(outcome) != nil { return control(.tryAgain, enabled: true) }
-        return control(.refresh, enabled: true)
-    }
-
-    /// Why the button cannot be pressed, for its tooltip and VoiceOver; `nil` for a button that can.
-    /// `previousResultDate` is when the shown result was checked.
-    static func disabledReason(
-        for catalog: AIToolsCatalog, in context: AIToolsRefreshContext, previousResultDate: Date?, now: Date
-    ) -> String? {
-        let control = control(for: catalog, in: context, now: now)
-        guard !control.isEnabled else { return nil }
-        if let help = control.help { return help }
-        let onlyTheResultIsOld = catalog.refreshBlock == nil && context.commandFound && !context.isCurrent
-        if onlyTheResultIsOld, let previousResultDate {
-            return trf("Wynik z %@.", AIToolsDates.moment(previousResultDate, now: now))
-        }
-        return control.text
+        if case .ended(let outcome) = own, failure(outcome) != nil { return control(.tryAgain) }
+        return control(.refresh)
     }
 
     static func buttonTitle(_ action: AIToolsRefreshControl.Action) -> String {

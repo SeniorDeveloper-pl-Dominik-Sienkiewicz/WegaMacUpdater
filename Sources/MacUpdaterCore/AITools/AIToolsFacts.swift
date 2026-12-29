@@ -46,3 +46,15 @@ public struct AIToolsInstalledFacts: Equatable, Sendable {
         }
     }
 }
+
+public enum AIToolsCatalogName {
+    /// Whether `name` may be passed to a command: ASCII letters, digits, `-`, `_` and `.`,
+    /// beginning with a letter or a digit.
+    public static func isAccepted(_ name: String) -> Bool {
+        func isPlain(_ character: Character) -> Bool {
+            character.isASCII && (character.isLetter || character.isNumber)
+        }
+        guard let first = name.first, isPlain(first) else { return false }
+        return name.allSatisfy { isPlain($0) || "-_.".contains($0) }
+    }
+}

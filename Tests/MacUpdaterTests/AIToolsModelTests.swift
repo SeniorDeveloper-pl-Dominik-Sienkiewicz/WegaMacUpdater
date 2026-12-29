@@ -82,4 +82,28 @@ struct AIToolsModelTests {
             #expect(AIToolsRevision.same(row.pair.0, row.pair.1) == row.same, "\(row.pair)")
         }
     }
+
+    // MARK: - catalog names
+
+    @Test func catalogNameIsAcceptedOnlyWhenItIsPlain() {
+        let cases: [(name: String, accepted: Bool)] = [
+            ("alpha", true),
+            ("maister-plugins", true),
+            ("Alpha_2.beta", true),
+            ("9lives", true),
+            ("", false),
+            ("-alpha", false),
+            (".alpha", false),
+            ("_alpha", false),
+            ("al pha", false),
+            ("al/pha", false),
+            ("alpha;rm", false),
+            ("alpha\n", false),
+            ("zażółć", false),
+            ("\u{FF21}lpha", false),
+        ]
+        for row in cases {
+            #expect(AIToolsCatalogName.isAccepted(row.name) == row.accepted, "\(row.name)")
+        }
+    }
 }

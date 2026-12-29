@@ -1,0 +1,85 @@
+import Foundation
+import MacUpdaterCore
+import Testing
+
+@Suite("Claude Code plugin types and small rules")
+struct AIToolsModelTests {
+
+    // MARK: - revision form
+
+    @Test func revisionIsTwelveOrFortyHexadecimalCharacters() {
+        let cases: [(text: String, hasForm: Bool)] = [
+            ("c542f51da8ea", true),
+            ("123456789012", true),
+            ("C542F51DA8EA", true),
+            (String(repeating: "a1", count: 20), true),
+            (String(repeating: "7", count: 40), true),
+            (String(repeating: "a", count: 11), false),
+            (String(repeating: "a", count: 13), false),
+            (String(repeating: "a", count: 39), false),
+            (String(repeating: "a", count: 41), false),
+            ("c542f51da8eg", false),
+            ("1.2.3-beta.4", false),
+            (String(repeating: "\u{FF11}", count: 12), false),
+            ("", false),
+        ]
+        for row in cases {
+            #expect(AIToolsRevision.hasForm(row.text) == row.hasForm, "\(row.text)")
+        }
+    }
+
+    // MARK: - installed facts
+
+    @Test func installStatesAVersionARevisionBothOrNeither() {
+        let short = "c542f51da8ea"
+        let long = "c542f51da8ea0000000000000000000000000000"
+        // Stated: `version` and `gitCommitSha`. Read: the version and the revision.
+        let cases: [(stated: (String?, String?), read: (String?, String?))] = [
+            (("1.9.0", long), ("1.9.0", long)),
+            (("1.9.0", nil), ("1.9.0", nil)),
+            ((nil, long), (nil, long)),
+            ((nil, nil), (nil, nil)),
+            (("", ""), (nil, nil)),
+            (("unknown", nil), (nil, nil)),
+            (("unknown", long), (nil, long)),
+            ((short, nil), (nil, short)),
+            ((short, long), (nil, short)),
+            (("123456789012", nil), (nil, "123456789012")),
+            (("1.9.0", "not-a-revision"), ("1.9.0", nil)),
+        ]
+        for row in cases {
+            let facts = AIToolsInstalledFacts(version: row.stated.0, gitCommitSha: row.stated.1)
+            #expect(facts.version == row.read.0, "\(row.stated)")
+            #expect(facts.revision == row.read.1, "\(row.stated)")
+        }
+
+        let readings: [(text: String?, fact: AIToolsFact?)] = [
+            ("2.0.0", .version("2.0.0")), (short, .revision(short)), (long, .revision(long)),
+            ("unknown", nil), ("", nil), (nil, nil),
+        ]
+        for row in readings {
+            #expect(AIToolsFact.reading(row.text) == row.fact, "\(row.text ?? "nil")")
+        }
+    }
+
+    // MARK: - same revision
+
+    @Test func twelveCharactersMatchTheStartOfForty() {
+        let short = "c542f51da8ea"
+        let long = "c542f51da8ea0123456789012345678901234567"
+        let cases: [(pair: (String, String), same: Bool)] = [
+            ((short, short), true),
+            ((long, long), true),
+            ((short, long), true),
+            ((long, short), true),
+            ((short, "c542f51da8eb"), false),
+            ((long, "c542f51da8ea9999999999999999999999999999"), false),
+            (("da8ea0123456", long), false),
+            (("c542f51da8e", long), false),
+            ((short, short + "0"), false),
+        ]
+        for row in cases {
+            #expect(AIToolsRevision.same(row.pair.0, row.pair.1) == row.same, "\(row.pair)")
+        }
+    }
+}

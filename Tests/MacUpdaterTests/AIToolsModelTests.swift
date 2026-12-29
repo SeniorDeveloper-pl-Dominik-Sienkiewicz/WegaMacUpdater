@@ -26,6 +26,7 @@ struct AIToolsModelTests {
             ("tool@/Users/anna/dev", []),
             ("tool@~anna", []),
             ("tool@FILE:///dev", []),
+            ("tool@~/dev@alpha", []),
             ("a~/b@profile:alpha", ["a~/b", "profile:alpha"]),
         ]
         for row in cases {

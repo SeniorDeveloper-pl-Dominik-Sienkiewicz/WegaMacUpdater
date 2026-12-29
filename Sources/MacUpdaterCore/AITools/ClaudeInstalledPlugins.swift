@@ -84,7 +84,6 @@ public struct ClaudeInstalledPlugins: Equatable, Sendable {
         if AIToolsPathText.isPath(key) {
             return CleanupPathText.components(of: key).last ?? ""
         }
-        let cut = key.indices.first { key[$0] == "@" && AIToolsPathText.isPath(String(key[key.index(after: $0)...])) }
-        return cut.map { String(key[...$0]) } ?? key
+        return AIToolsPathText.atBeforePath(in: key).map { String(key[...$0]) } ?? key
     }
 }

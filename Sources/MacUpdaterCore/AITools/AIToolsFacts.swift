@@ -8,6 +8,11 @@ public enum AIToolsPathText {
             || text.unicodeScalars.first == "~"
             || String(text.unicodeScalars.prefix(5)).lowercased() == "file:"
     }
+
+    /// The first `@` of `text` that a path follows.
+    static func atBeforePath(in text: String) -> String.Index? {
+        text.indices.first { text[$0] == "@" && isPath(String(text[text.index(after: $0)...])) }
+    }
 }
 
 /// One thing an install or a catalog states about a plugin. A revision has no order.

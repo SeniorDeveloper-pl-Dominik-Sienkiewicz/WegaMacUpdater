@@ -27,13 +27,13 @@ public struct AIToolsPluginIdentity: Hashable, Sendable, Codable {
     public let catalog: String
     public let scope: AIToolsScope
 
-    /// Splits Claude Code's key at its last `@`; `nil` without one, or with a part that is empty or a path.
+    /// Splits Claude Code's key at its last `@`; `nil` without one, with an empty part, or when the key holds a path.
     public init?(key: String, scope: AIToolsScope) {
         guard let at = key.lastIndex(of: "@") else { return nil }
         let name = String(key[..<at])
         let catalog = String(key[key.index(after: at)...])
         guard !name.isEmpty, !catalog.isEmpty,
-              !AIToolsPathText.isPath(name), !AIToolsPathText.isPath(catalog) else { return nil }
+              !AIToolsPathText.isPath(key), AIToolsPathText.atBeforePath(in: key) == nil else { return nil }
         self.name = name
         self.catalog = catalog
         self.scope = scope

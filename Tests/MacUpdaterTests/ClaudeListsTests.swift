@@ -92,6 +92,7 @@ struct ClaudeListsTests {
             PathKey(key: "~/dev/tool@alpha", scope: "project", kept: "tool@alpha"),
             PathKey(key: "file:///Users/anna/tool", scope: "local", kept: "tool"),
             PathKey(key: "tool@/Users/anna/dev", scope: "user", kept: "tool@"),
+            PathKey(key: "tool@/Users/anna/dev@alpha", scope: "user", kept: "tool@"),
             PathKey(key: "tool@/Users/anna@/Users/eve", scope: "managed", kept: "tool@"),
             PathKey(key: "@scope/tool", scope: "user", kept: "@scope/tool"),
         ]

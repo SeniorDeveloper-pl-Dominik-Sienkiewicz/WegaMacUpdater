@@ -139,7 +139,8 @@ enum AIToolsDetailsText {
 
     private static var unknownValue: String { tr("Nie ustalono") }
 
-    private static func short(_ revision: String) -> String { String(revision.prefix(12)) }
+    /// A revision as the details and the plugin list show it.
+    static func short(_ revision: String) -> String { String(revision.prefix(12)) }
 
     private static func offeredValue(_ plugin: AIToolsPlugin) -> String? {
         switch plugin.evidence.offered {

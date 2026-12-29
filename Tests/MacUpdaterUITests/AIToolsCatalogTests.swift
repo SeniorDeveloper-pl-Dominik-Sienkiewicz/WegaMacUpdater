@@ -26,6 +26,7 @@ struct AIToolsCatalogTests {
         var isCurrent = true
         var own: AIToolsRefreshState?
         var other = false
+        var resultDate: Date?
 
         var catalog: AIToolsCatalog {
             AIToolsSamples.catalog(name: "example-tools", copiedAt: copiedAt, isReadable: isReadable, refreshBlock: block)
@@ -35,11 +36,18 @@ struct AIToolsCatalogTests {
             var refreshes: [String: AIToolsRefreshState] = [:]
             refreshes["example-tools"] = own
             if other { refreshes["maister-plugins"] = .running }
-            return AIToolsRefreshContext(commandFound: commandFound, isCurrent: isCurrent, refreshes: refreshes)
+            return AIToolsRefreshContext(commandFound: commandFound, isCurrent: isCurrent, refreshes: refreshes,
+                                         resultDate: resultDate)
         }
 
         var control: AIToolsRefreshControl {
             AIToolsCatalogText.control(for: catalog, in: context, now: AIToolsCatalogTests.now)
+        }
+
+        func reason(resultFrom date: Date?) -> String? {
+            var copy = self
+            copy.resultDate = date
+            return copy.control.disabledReason
         }
 
         func without(date: Bool) -> Situation {
@@ -167,15 +175,14 @@ struct AIToolsCatalogTests {
     func reasons() {
         let checkedAt = Self.date(28, 21, 14)
         func reason(_ situation: Situation) -> String? {
-            AIToolsCatalogText.disabledReason(for: situation.catalog, in: situation.context,
-                                              previousResultDate: checkedAt, now: Self.now)
+            situation.reason(resultFrom: checkedAt)
         }
         withLanguage(.pl) {
             let waiting = Situation(testDescription: "another running", other: true)
             let wait = "Poczekaj, aż skończę odświeżać katalog maister-plugins."
-            #expect(waiting.control.help == wait)
+            #expect(waiting.control.disabledReason == wait)
             #expect(reason(waiting) == wait)
-            #expect(Situation(testDescription: "ready").control.help == nil)
+            #expect(Situation(testDescription: "ready").control.disabledReason == nil)
             #expect(reason(Situation(testDescription: "ready")) == nil)
             #expect(reason(Situation(testDescription: "running", own: .running)) == nil)
             #expect(reason(Situation(testDescription: "folder", block: .folderOnThisMac)) == Self.folder)
@@ -183,6 +190,24 @@ struct AIToolsCatalogTests {
                     == Self.noCommand + Self.stays)
             #expect(reason(Situation(testDescription: "previous result", isCurrent: false, other: true))
                     == "Wynik z wczoraj, 21:14.")
+        }
+    }
+
+    @Test("An old result is the reason only when nothing earlier disables the button and its date is known")
+    func oldResultReason() {
+        let checkedAt = Self.date(28, 21, 14)
+        withLanguage(.pl) {
+            let old = Situation(testDescription: "previous result", isCurrent: false)
+            #expect(old.reason(resultFrom: checkedAt) == "Wynik z wczoraj, 21:14.")
+            #expect(old.reason(resultFrom: nil) == Self.age)
+            let folder = Situation(testDescription: "folder", block: .folderOnThisMac, isCurrent: false)
+            #expect(folder.reason(resultFrom: checkedAt) == Self.folder)
+            let badName = Situation(testDescription: "name", block: .nameNotAccepted, isCurrent: false)
+            #expect(badName.reason(resultFrom: checkedAt) == Self.badName)
+            let running = Situation(testDescription: "running", isCurrent: false, own: .running)
+            #expect(running.reason(resultFrom: checkedAt) == nil)
+            let failed = Situation(testDescription: "failed", own: .ended(.unreachable))
+            #expect(failed.reason(resultFrom: checkedAt) == nil)
         }
     }
 
@@ -259,11 +284,10 @@ struct AIToolsCatalogTests {
                     + "The catalog from Dec 11, 2026 stays.")
             #expect(Situation(testDescription: "folder", block: .folderOnThisMac).control.text
                     == "This catalog is a folder on this Mac, so there is nothing to download.")
-            #expect(Situation(testDescription: "waiting", other: true).control.help
+            #expect(Situation(testDescription: "waiting", other: true).control.disabledReason
                     == "Wait until I finish refreshing the maister-plugins catalog.")
             let stale = Situation(testDescription: "previous result", isCurrent: false)
-            #expect(AIToolsCatalogText.disabledReason(for: stale.catalog, in: stale.context,
-                                                      previousResultDate: checkedAt, now: Self.now)
+            #expect(stale.reason(resultFrom: checkedAt)
                     == "Result from yesterday, 9:14\u{202F}PM.")
             #expect(AIToolsCatalogText.confirmation(for: AIToolsSamples.catalog()).title
                     == "Refresh the sample-tools catalog?")

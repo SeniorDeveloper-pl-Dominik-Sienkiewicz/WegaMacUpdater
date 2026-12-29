@@ -180,7 +180,7 @@ struct AIToolsSectionTests {
         let catalog = AIToolsSamples.catalog()
         func announcement(_ before: AIToolsRefreshState?, _ after: AIToolsRefreshState?) -> (said: String?, shown: String) {
             let context = AIToolsRefreshContext(
-                commandFound: true, isCurrent: true, refreshes: after.map { [catalog.name: $0] } ?? [:])
+                commandFound: true, isCurrent: true, refreshes: after.map { [catalog.name: $0] } ?? [:], resultDate: nil)
             let said = AIToolsSectionText.announcement(
                 from: before.map { [catalog.name: $0] } ?? [:], in: context, catalogs: [catalog], now: Self.nextDay)
             return (said, AIToolsCatalogText.control(for: catalog, in: context, now: Self.nextDay).text)

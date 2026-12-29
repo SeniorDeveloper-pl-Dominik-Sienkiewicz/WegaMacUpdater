@@ -16,7 +16,7 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
-- **Claude Code plugins:** The new **AI Tools** section (⇧⌘9) lists the Claude Code plugins installed for you and shows which have a newer version in the catalog copy saved on this Mac. It reads Claude Code's files and installs, updates, enables, disables and removes nothing. Refreshing a catalog runs only after you click **Refresh catalog…** and confirm it, and quitting Wega does not stop a refresh that is already running. The Settings card **Check Claude Code plugins** turns the checks off; without Claude Code the section is not shown.
+- **Claude Code plugins:** The new **AI Tools** section (⇧⌘9) lists the Claude Code plugins installed for you and shows which have a newer version in the catalog copy saved on this Mac. It reads Claude Code's files and installs, updates, enables, disables and removes nothing. Refreshing a catalog runs only after you click **Refresh catalog…** and confirm it, and quitting Wega does not stop a refresh that is already running. The Settings card **Check Claude Code plugins** turns the checks off; without Claude Code the section is not shown unless you have turned them on.
 
 ### Fixed
 

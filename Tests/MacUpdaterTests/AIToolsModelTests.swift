@@ -119,6 +119,11 @@ struct AIToolsModelTests {
             (("da8ea0123456", long), false),
             (("c542f51da8e", long), false),
             ((short, short + "0"), false),
+            ((short.uppercased(), short), true),
+            ((long, long.uppercased()), true),
+            ((short.uppercased(), long), true),
+            ((short, long.uppercased()), true),
+            ((short.uppercased(), "c542f51da8eb"), false),
         ]
         for row in cases {
             #expect(AIToolsRevision.same(row.pair.0, row.pair.1) == row.same, "\(row.pair)")

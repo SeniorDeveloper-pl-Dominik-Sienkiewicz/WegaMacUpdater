@@ -33,8 +33,10 @@ public enum AIToolsRevision {
         (text.count == 12 || text.count == 40) && text.allSatisfy { $0.isASCII && $0.isHexDigit }
     }
 
-    /// Whether two revisions are the same one: equal, or 12 characters that start the other's 40.
+    /// Whether two revisions are the same one, in any letter case: equal, or 12 characters that start
+    /// the other's 40.
     public static func same(_ a: String, _ b: String) -> Bool {
+        let (a, b) = (a.lowercased(), b.lowercased())
         if a == b { return true }
         let (short, long) = a.count < b.count ? (a, b) : (b, a)
         return short.count == 12 && long.count == 40 && long.hasPrefix(short)

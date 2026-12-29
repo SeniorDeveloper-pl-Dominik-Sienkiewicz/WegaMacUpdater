@@ -186,7 +186,9 @@ public final class AIToolsPlanExecutor: Sendable {
         var request = ProcessRequest(
             executableURL: command,
             arguments: arguments,
-            environment: commandEnvironment(command),
+            environment: ClaudeCommandEnvironment.variables(
+                for: command, home: dependencies.home, own: dependencies.environment
+            ),
             inheritParentEnvironment: false,
             timeout: Self.timeLimit,
             idleTimeout: Self.timeLimit
@@ -196,19 +198,6 @@ public final class AIToolsPlanExecutor: Sendable {
         // A helper the command leaves behind must not keep the update running.
         request.outputDrainLimit = 2
         return request
-    }
-
-    private func commandEnvironment(_ command: URL) -> [String: String] {
-        let passed = ["USER", "LOGNAME", "TMPDIR", "LANG", "SSH_AUTH_SOCK"]
-        var result = dependencies.environment.filter { passed.contains($0.key) }
-        result["HOME"] = dependencies.home.path
-        result["PATH"] = "\(command.deletingLastPathComponent().path):\(SystemPaths.homebrewProcessPath)"
-        result["GIT_TERMINAL_PROMPT"] = "0"
-        result["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
-        result["DISABLE_TELEMETRY"] = "1"
-        result["DISABLE_ERROR_REPORTING"] = "1"
-        result["DISABLE_AUTOUPDATER"] = "1"
-        return result
     }
 
     private static func commandEnd(of result: ProcessResult) -> AIToolsCommandEnd {
@@ -238,31 +227,16 @@ public final class AIToolsPlanExecutor: Sendable {
     ) async -> AIToolsOperationOutcome {
         guard command != .couldNotStart else { return .failed }
         do {
-            guard let installed = try await dependencies.readInstalled(plan.identity) else { return .unconfirmed }
-            return Self.outcome(of: plan, installed: installed, command: command)
+            let outcome = AIToolsOperationOutcome.proven(
+                by: try await dependencies.readInstalled(plan.identity),
+                previous: .init(plan.installed),
+                candidate: .init(plan.candidate)
+            )
+            return outcome == .unchanged && command == .failed ? .failed : outcome
         } catch {
             Self.logFailure("read after the command failed", error, operation: operation)
             return .unconfirmed
         }
-    }
-
-    private static func outcome(
-        of plan: AIToolsOperationPlan, installed: AIToolsInstalledFacts, command: AIToolsCommandEnd
-    ) -> AIToolsOperationOutcome {
-        guard installed.version != nil || installed.revision != nil else { return .unconfirmed }
-        if isSame(installed, plan.installed) { return command == .failed ? .failed : .unchanged }
-        let isCandidate: Bool? = switch plan.candidate {
-        case .version(let version): installed.version.map { $0 == version }
-        case .revision(let revision): installed.revision.map { AIToolsRevision.same($0, revision) }
-        }
-        guard let isCandidate else { return .unconfirmed }
-        return isCandidate ? .updated : .otherTarget
-    }
-
-    private static func isSame(_ a: AIToolsInstalledFacts, _ b: AIToolsInstalledFacts) -> Bool {
-        guard a.version == b.version else { return false }
-        guard let first = a.revision, let second = b.revision else { return a.revision == b.revision }
-        return AIToolsRevision.same(first, second)
     }
 
     /// The kind of error is its domain and code; its text can hold a path.

@@ -26,5 +26,11 @@ public struct OllamaModel: Equatable, Sendable {
         self.kind = kind
     }
 
-    public var canBeDownloadedAgain: Bool { kind != .cloudReference }
+    /// A download by the name of the user's own variant could replace it with another model.
+    public var canBeDownloadedAgain: Bool {
+        switch kind {
+        case .ownVariant, .cloudReference: false
+        default: true
+        }
+    }
 }

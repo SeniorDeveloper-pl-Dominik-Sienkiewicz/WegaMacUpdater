@@ -35,13 +35,13 @@ struct OllamaModelListerTests {
         ], unreadable: 0))
     }
 
-    @Test func onlyACloudReferenceCannotBeDownloadedAgain() {
+    @Test func anOwnVariantAndACloudReferenceCannotBeDownloadedAgain() {
         func model(_ kind: OllamaModel.Kind) -> OllamaModel {
             OllamaModel(name: "example", sizeInBytes: nil, digest: nil, kind: kind)
         }
 
         #expect(model(.local).canBeDownloadedAgain)
-        #expect(model(.ownVariant(base: "base")).canBeDownloadedAgain)
+        #expect(!model(.ownVariant(base: "base")).canBeDownloadedAgain)
         #expect(!model(.cloudReference).canBeDownloadedAgain)
     }
 

@@ -34,23 +34,11 @@ public struct AIToolsOperationRecord: Codable, Equatable, Sendable, Identifiable
     /// What a read made after the operation proves; `nil` stands for a read that failed. A command's
     /// exit code and the catalog's offer play no part.
     public func outcome(after now: AIToolsInstalledFacts?) -> AIToolsOperationOutcome {
-        guard let now,
-              let isCandidate = Self.states(now, version: candidateVersion, revision: candidateRevision)
-        else { return .unconfirmed }
-        if isCandidate { return .updated }
-        return switch Self.states(now, version: previousVersion, revision: previousRevision) {
-        case true?: .unchanged
-        case false?: .otherTarget
-        case nil: .unconfirmed
-        }
-    }
-
-    /// `nil` when `now` and the expected facts have nothing in common to compare.
-    private static func states(_ now: AIToolsInstalledFacts, version: String?, revision: String?) -> Bool? {
-        var checks: [Bool] = []
-        if let version, let installed = now.version { checks.append(version == installed) }
-        if let revision, let installed = now.revision { checks.append(AIToolsRevision.same(revision, installed)) }
-        return checks.isEmpty ? nil : checks.allSatisfy { $0 }
+        .proven(
+            by: now,
+            previous: .init(version: previousVersion, revision: previousRevision),
+            candidate: .init(version: candidateVersion, revision: candidateRevision)
+        )
     }
 
     /// Another program wrote the text, so an address, a path or a sentence in it is not saved.

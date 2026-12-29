@@ -163,6 +163,10 @@ struct AIToolsPlanExecutorTests {
             (AIToolsInstalledFacts(version: "1.0.0", gitCommitSha: String(repeating: "ef56", count: 10)), .otherTarget),
             (AIToolsInstalledFacts(version: "1.1.0", gitCommitSha: nil), .unconfirmed),
         ]
+        let withoutRevision = AIToolsInstalledFacts(version: "1.0.0", gitCommitSha: nil)
+        let unknownBefore = AIToolsPlanSamples.plan(installedVersion: "1.0.0", candidate: .revision(full))
+        let sameVersion = Bench(readPlan: { unknownBefore }, readInstalled: { withoutRevision })
+        #expect(await sameVersion.run(unknownBefore) == .ended(.unconfirmed, command: .done))
         for (installed, outcome) in rows {
             let bench = Bench(readPlan: { plan }, readInstalled: { installed })
 

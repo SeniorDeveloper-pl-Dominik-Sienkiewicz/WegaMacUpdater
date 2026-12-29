@@ -70,6 +70,8 @@ struct WegaContrastPairsTests {
         Chip(name: "info", color: WegaPalette.info, tint: 0.12, source: "wegaInfo"),
         Chip(name: "inProgress", color: WegaPalette.honey, tintColor: WegaPalette.honeyFill, tint: 0.12,
              source: "wegaHoneyFill"),
+        Chip(name: "attention", color: WegaPalette.honey, tint: 0.12, source: "wegaHoney"),
+        Chip(name: "neutral", color: WegaPalette.neutral, tint: 0.12, source: "wegaNeutral"),
         Chip(name: "provenance github/sparkle", color: WegaPalette.lavender, tint: 0.12),
         Chip(name: "provenance jetbrains", color: WegaPalette.coral, tint: 0.12),
     ]

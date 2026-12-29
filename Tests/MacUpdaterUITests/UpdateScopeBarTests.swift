@@ -57,7 +57,10 @@ struct UpdateScopeBarTests {
 
         #expect(!content.contains("SettingsLink"))
         let supported = SidebarSelection.allCases.filter { $0.tab.supportsInspector }
-        #expect(supported == SidebarSelection.allCases.filter { $0.filter != nil || $0 == .inventory })
+        #expect(supported == SidebarSelection.allCases.filter { $0.filter != nil || $0 == .inventory || $0 == .aiTools })
+        // „Narzędzia AI” keeps the toggle in its place but needs a list; the two older screens never do.
+        #expect(supported.filter { !$0.offersInspector(aiToolsHasList: false) } == [.aiTools])
+        #expect(supported.allSatisfy { $0.offersInspector(aiToolsHasList: true) })
         #expect(content.contains(".opacity(selection.tab.supportsInspector ? 1 : 0)"))
         #expect(content.contains(".disabled(!selection.tab.supportsInspector)"))
         #expect(content.contains(".accessibilityHidden(!selection.tab.supportsInspector)"))

@@ -22,6 +22,7 @@ private final class PaletteFocus {
 
 struct CommandPalettePresenter: ViewModifier {
     @Binding var selection: SidebarSelection
+    let aiToolsVisible: Bool
     @EnvironmentObject private var scan: ScanStore
     @EnvironmentObject private var cleanup: CleanupStore
     @EnvironmentObject private var commandCenter: WegaCommandCenter
@@ -38,7 +39,7 @@ struct CommandPalettePresenter: ViewModifier {
                 visible = true
             }
             .sheet(isPresented: $visible, onDismiss: finish) {
-                CommandPaletteView(onSelect: { command in
+                CommandPaletteView(aiToolsVisible: aiToolsVisible, onSelect: { command in
                     pending = command
                     visible = false
                 }, onCancel: { visible = false })
@@ -78,7 +79,13 @@ struct CommandPaletteView: View {
     let onCancel: () -> Void
     @EnvironmentObject private var scan: ScanStore
     @EnvironmentObject private var cleanup: CleanupStore
-    @State private var cursor = PaletteCursor()
+    @State private var cursor: PaletteCursor
+
+    init(aiToolsVisible: Bool, onSelect: @escaping (PaletteCommand) -> Void, onCancel: @escaping () -> Void) {
+        self.onSelect = onSelect
+        self.onCancel = onCancel
+        _cursor = State(initialValue: PaletteCursor(aiToolsVisible: aiToolsVisible))
+    }
 
     var body: some View {
         let availability = PaletteAvailability(scan: scan, cleanup: cleanup)

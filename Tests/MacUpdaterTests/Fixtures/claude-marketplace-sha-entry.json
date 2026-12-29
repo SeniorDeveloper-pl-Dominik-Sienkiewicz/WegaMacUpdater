@@ -1,0 +1,28 @@
+{
+  "name": "sample-tools",
+  "owner": {
+    "name": "Example"
+  },
+  "plugins": [
+    {
+      "name": "reviewer",
+      "source": {
+        "source": "url",
+        "url": "https://git.example.com/sample/reviewer.git",
+        "sha": "4f1c2a9be0d3475a8c61f0b2d9e7a3c5b1840d6e"
+      },
+      "description": "Kept in its own repository; the entry states only a revision."
+    },
+    {
+      "name": "formatter",
+      "source": "./plugins/formatter",
+      "description": "Kept inside the catalog; its manifest states the version."
+    },
+    {
+      "name": "notes",
+      "source": "./plugins/notes",
+      "version": "1.0.0",
+      "description": "Kept inside the catalog."
+    }
+  ]
+}

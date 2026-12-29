@@ -273,6 +273,52 @@ public enum Plurals {
             one:  "%@ polecenie",
             few:  "%@ polecenia",
             many: "%@ poleceń"
+        ),
+        // AI Tools — counts of Claude Code plugins, and the age of a catalog.
+        "%@ pluginów": PluralForms(
+            one:  "%@ plugin",
+            few:  "%@ pluginy",
+            many: "%@ pluginów"
+        ),
+        "%@ pluginów z nowszą wersją": PluralForms(
+            one:  "%@ plugin z nowszą wersją",
+            few:  "%@ pluginy z nowszą wersją",
+            many: "%@ pluginów z nowszą wersją"
+        ),
+        "%@ wymaga uwagi": PluralForms(
+            one:  "%@ wymaga uwagi",
+            few:  "%@ wymagają uwagi",
+            many: "%@ wymaga uwagi"
+        ),
+        "%@ innych należy do projektów, więc ich tu nie ma.": PluralForms(
+            one:  "%@ inny należy do projektu, więc go tu nie ma.",
+            few:  "%@ inne należą do projektów, więc ich tu nie ma.",
+            many: "%@ innych należy do projektów, więc ich tu nie ma."
+        ),
+        "%@ innych ma inny zakres, więc ich tu nie ma.": PluralForms(
+            one:  "%@ inny ma inny zakres, więc go tu nie ma.",
+            few:  "%@ inne mają inny zakres, więc ich tu nie ma.",
+            many: "%@ innych ma inny zakres, więc ich tu nie ma."
+        ),
+        "%@ innych należy do projektów, więc ich tu nie pokazuję.": PluralForms(
+            one:  "%@ inny należy do projektu, więc go tu nie pokazuję.",
+            few:  "%@ inne należą do projektów, więc ich tu nie pokazuję.",
+            many: "%@ innych należy do projektów, więc ich tu nie pokazuję."
+        ),
+        "%@ innych ma inny zakres, więc ich tu nie pokazuję.": PluralForms(
+            one:  "%@ inny ma inny zakres, więc go tu nie pokazuję.",
+            few:  "%@ inne mają inny zakres, więc ich tu nie pokazuję.",
+            many: "%@ innych ma inny zakres, więc ich tu nie pokazuję."
+        ),
+        "%@ pluginów Claude Code": PluralForms(
+            one:  "%@ plugin Claude Code",
+            few:  "%@ pluginy Claude Code",
+            many: "%@ pluginów Claude Code"
+        ),
+        "%@ dni temu": PluralForms(
+            one:  "%@ dzień temu",
+            few:  "%@ dni temu",
+            many: "%@ dni temu"
         )
     ]
 
@@ -480,6 +526,52 @@ public enum Plurals {
             one:  "%@ command",
             few:  "%@ commands",
             many: "%@ commands"
+        ),
+        // AI Tools — counts of Claude Code plugins, and the age of a catalog.
+        "%@ pluginów": PluralForms(
+            one:  "%@ plugin",
+            few:  "%@ plugins",
+            many: "%@ plugins"
+        ),
+        "%@ pluginów z nowszą wersją": PluralForms(
+            one:  "%@ plugin with a newer version",
+            few:  "%@ plugins with a newer version",
+            many: "%@ plugins with a newer version"
+        ),
+        "%@ wymaga uwagi": PluralForms(
+            one:  "%@ needs attention",
+            few:  "%@ need attention",
+            many: "%@ need attention"
+        ),
+        "%@ innych należy do projektów, więc ich tu nie ma.": PluralForms(
+            one:  "%@ other belongs to a project, so it is not here.",
+            few:  "%@ others belong to projects, so they are not here.",
+            many: "%@ others belong to projects, so they are not here."
+        ),
+        "%@ innych ma inny zakres, więc ich tu nie ma.": PluralForms(
+            one:  "%@ other has a different scope, so it is not here.",
+            few:  "%@ others have a different scope, so they are not here.",
+            many: "%@ others have a different scope, so they are not here."
+        ),
+        "%@ innych należy do projektów, więc ich tu nie pokazuję.": PluralForms(
+            one:  "%@ other belongs to a project, so I don't show it here.",
+            few:  "%@ others belong to projects, so I don't show them here.",
+            many: "%@ others belong to projects, so I don't show them here."
+        ),
+        "%@ innych ma inny zakres, więc ich tu nie pokazuję.": PluralForms(
+            one:  "%@ other has a different scope, so I don't show it here.",
+            few:  "%@ others have a different scope, so I don't show them here.",
+            many: "%@ others have a different scope, so I don't show them here."
+        ),
+        "%@ pluginów Claude Code": PluralForms(
+            one:  "%@ Claude Code plugin",
+            few:  "%@ Claude Code plugins",
+            many: "%@ Claude Code plugins"
+        ),
+        "%@ dni temu": PluralForms(
+            one:  "%@ day ago",
+            few:  "%@ days ago",
+            many: "%@ days ago"
         )
     ]
 }

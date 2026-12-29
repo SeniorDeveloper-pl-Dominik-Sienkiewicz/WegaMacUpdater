@@ -6,8 +6,8 @@ import MacUpdaterCore
 //
 // Before UX-10 the app defined no `.commands` at all: the only way to start a scan was the
 // toolbar button, and none of the destinations had a keyboard shortcut. This file adds the
-// menu bar commands and their macOS-conventional shortcuts (⌘R, ⌘⏎, ⌘., ⌘1…⌘9 and ⌘0, ⌘F, ⇧⌘F,
-// ⇧⌘A, ⌥⌘I) and the Help menu's user guide.
+// menu bar commands and their macOS-conventional shortcuts (⌘R, ⌘⏎, ⌘., ⌘1…⌘9 and ⌘0, ⇧⌘9, ⇧⌘0, ⌘F,
+// ⇧⌘F, ⇧⌘A, ⌥⌘I) and the Help menu's user guide.
 //
 // Scan and update actions are published *from the view tree* as `WegaMenuAction`s, so a menu
 // shortcut is greyed out in exactly the situations its on-screen control is (a shortcut that
@@ -184,6 +184,7 @@ extension View {
 /// Key equivalents remain stable when destinations move between sidebar groups.
 enum WegaMenuNavigation {
     static let shiftedZero: SidebarSelection = .sources
+    static let aiToolsShortcut = KeyboardShortcut("9", modifiers: [.command, .shift])
     static let numberedDestinations: [SidebarSelection] = [
         .updates(.all),   // ⌘1
         .migration,       // ⌘2
@@ -197,6 +198,11 @@ enum WegaMenuNavigation {
         .schedule,        // ⌘0
     ]
 
+    /// What ⇧⌘9 opens; a hidden section has no key.
+    static func shiftedNine(aiToolsVisible: Bool) -> SidebarSelection? {
+        aiToolsVisible ? .aiTools : nil
+    }
+
     static func digit(for destination: SidebarSelection) -> Int? {
         guard let index = numberedDestinations.firstIndex(of: destination), index < 10 else { return nil }
         return (index + 1) % 10
@@ -204,9 +210,10 @@ enum WegaMenuNavigation {
 }
 
 /// UX-10 — the app's menu bar commands. Every shortcut of the window (⌘R, ⌘⏎, ⌘., ⌘F, ⇧⌘F,
-/// ⇧⌘A, ⌥⌘I, ⌘1…⌘9 and ⌘0) lives in this one `CommandMenu` so it reads as a single, discoverable place.
+/// ⇧⌘A, ⌥⌘I, ⌘1…⌘9 and ⌘0, ⇧⌘9 and ⇧⌘0) lives in this one `CommandMenu` so it reads as a single, discoverable place.
 struct WegaCommands: Commands {
     let commandCenter: WegaCommandCenter
+    private let aiToolsVisible: Bool
     @ObservedObject private var guide = GuideSession.shared
 
     @AppStorage("wega.sidebarSelection") private var selection: SidebarSelection = .initial
@@ -222,8 +229,9 @@ struct WegaCommands: Commands {
 
     // Explicit initializer: the synthesized memberwise one inherits the `private` of the
     // property wrappers above and so cannot be called from `MacUpdaterApp`.
-    init(commandCenter: WegaCommandCenter) {
+    init(commandCenter: WegaCommandCenter, aiToolsVisible: Bool = false) {
         self.commandCenter = commandCenter
+        self.aiToolsVisible = aiToolsVisible
     }
 
     var body: some Commands {
@@ -281,6 +289,10 @@ struct WegaCommands: Commands {
                     Button(item.element.label) { selection = item.element }
                         .keyboardShortcut(Self.numberKey(digit), modifiers: .command)
                 }
+            }
+            if let section = WegaMenuNavigation.shiftedNine(aiToolsVisible: aiToolsVisible) {
+                Button(section.label) { selection = section }
+                    .keyboardShortcut(WegaMenuNavigation.aiToolsShortcut)
             }
             Button(WegaMenuNavigation.shiftedZero.label) { selection = WegaMenuNavigation.shiftedZero }
                 .keyboardShortcut("0", modifiers: [.command, .shift])

@@ -12,6 +12,14 @@ enum SidebarFocusPolicy {
     }
 }
 
+extension SidebarBadgeCopy {
+    /// The „Narzędzia AI” row as VoiceOver reads it: the bare number says nothing about plugins.
+    static func aiToolsLabel(newerPlugins count: Int) -> String {
+        guard count > 0 else { return SidebarSelection.aiTools.label }
+        return SidebarSelection.aiTools.label + ", " + trp("%@ pluginów z nowszą wersją", count)
+    }
+}
+
 /// The glass sidebar. `NavigationSplitView` supplies the material, the selection capsule and
 /// the hover fill; the hand-rolled `SidebarItemRow` that used to draw them is gone.
 struct SidebarList: View {
@@ -23,6 +31,8 @@ struct SidebarList: View {
     /// How many committed updates still have a retained snapshot — a possibility, not an
     /// alarm, so it is badged in caramel like the update counts rather than in danger red.
     let rollbackBadge:  Int
+    /// How many plugins have a newer version; `nil` hides the „Narzędzia AI” row.
+    var newerPlugins: Int?
     let updateActivity: UpdateActivity
     /// UXP-09 — how far the running update has got, shown as "done/total" in the Updates badge.
     var updateProgress: UpgradeProgress?
@@ -54,6 +64,10 @@ struct SidebarList: View {
                 row(.updates(.all), badge: appsBadge + cliBadge, isDanger: securityBadge > 0, spins: true)
                     .accessibilityLabel(SidebarBadgeCopy.updatesLabel(count: appsBadge + cliBadge, security: securityBadge))
                 row(.inventory)
+                if let newerPlugins {
+                    row(.aiTools, badge: newerPlugins)
+                        .accessibilityLabel(SidebarBadgeCopy.aiToolsLabel(newerPlugins: newerPlugins))
+                }
                 row(.history)
             } header: { header(tr("Biblioteka")) }
             Section(isExpanded: $groups[expanded: .management]) {

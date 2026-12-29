@@ -89,6 +89,14 @@ public enum SystemPaths {
         URL(fileURLWithPath: "/usr/local/bin/npm"),
     ]
 
+    // MARK: Claude Code
+
+    /// `claude` install locations outside the home folder, Apple-silicon first then Intel.
+    public static let claudeCandidates = [
+        URL(fileURLWithPath: "/opt/homebrew/bin/claude"),
+        URL(fileURLWithPath: "/usr/local/bin/claude"),
+    ]
+
     // MARK: Touch ID / sudo PAM
 
     /// The `pam_tid.so` module shipped by recent macOS.

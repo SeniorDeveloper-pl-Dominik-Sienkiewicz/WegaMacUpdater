@@ -95,6 +95,7 @@ extension InfoView {
             policiesCard
             BackgroundUpdateConsentSettingsCard()
             ScanDirectoriesSettingsCard().id(SettingsCard.scanDirectories)
+            AIToolsSettingsCard().id(SettingsCard.aiTools)
             ResourceGateSettingsCard()
         }
     }

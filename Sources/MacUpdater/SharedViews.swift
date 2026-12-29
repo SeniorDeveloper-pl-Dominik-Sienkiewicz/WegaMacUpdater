@@ -62,6 +62,10 @@ enum WegaBadgeVariant {
     /// A row that is being worked on right now: the honey fill, at the resting 12% tint so the
     /// honey label still reads on it at WCAG AA.
     case inProgress
+    /// A state the user should look at; the honey of `brew` under a name that is not a source.
+    case attention
+    /// A state with nothing to do about it.
+    case neutral
 
     var bg: Color {
         switch self {
@@ -72,6 +76,8 @@ enum WegaBadgeVariant {
         case .danger:   return Color.wegaDanger.opacity(0.12)
         case .info:     return Color.wegaInfo.opacity(0.12)
         case .inProgress: return Color.wegaHoneyFill.opacity(0.12)
+        case .attention: return Color.wegaHoney.opacity(0.12)
+        case .neutral:  return Color.wegaNeutral.opacity(0.12)
         }
     }
     var fg: Color {
@@ -83,6 +89,8 @@ enum WegaBadgeVariant {
         case .danger:   return .wegaDanger
         case .info:     return .wegaInfo
         case .inProgress: return .wegaHoney
+        case .attention: return .wegaHoney
+        case .neutral:  return .wegaNeutral
         }
     }
 }

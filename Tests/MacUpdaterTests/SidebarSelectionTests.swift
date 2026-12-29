@@ -79,6 +79,15 @@ final class SidebarSelectionTests: XCTestCase {
         XCTAssertNil(SidebarSelection.cleanup.filter)
     }
 
+    func testAIToolsRoundTripsAndFollowsTheAppList() throws {
+        XCTAssertEqual(SidebarSelection(rawValue: "aiTools"), .aiTools)
+        XCTAssertEqual(SidebarSelection.aiTools.rawValue, "aiTools")
+        let cases = SidebarSelection.allCases
+        let inventory = try XCTUnwrap(cases.firstIndex(of: .inventory))
+        XCTAssertEqual(cases.firstIndex(of: .aiTools), inventory + 1)
+        XCTAssertNil(SidebarSelection.aiTools.filter)
+    }
+
     func testInitialSelectionIsAllUpdates() {
         XCTAssertEqual(SidebarSelection.initial, .updates(.all))
     }

@@ -31,6 +31,8 @@ struct AIToolsSourcePage: Equatable, Sendable {
 struct AIToolsSourceGroup: Equatable, Identifiable, Sendable {
     let id: String
     var title: String?
+    /// For a long group that is only a catalog of what could be added. It needs a title, which opens it.
+    var startsCollapsed = false
     let entries: [AIToolsSourceEntry]
 }
 

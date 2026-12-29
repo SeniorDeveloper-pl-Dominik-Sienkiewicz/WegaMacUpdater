@@ -124,9 +124,9 @@ struct AIToolsSectionTests {
                     + "Niczego w niej nie zmieniłam.",
                 action: .checkAgain)),
             (.off, AIToolsEmptyState(
-                title: "Nie sprawdzam pluginów",
-                message: "Sprawdzanie pluginów Claude Code jest wyłączone w ustawieniach. "
-                    + "Nic stąd nie wlicza się do liczników.",
+                title: "Nie sprawdzam narzędzi AI",
+                message: "Sprawdzanie narzędzi AI jest wyłączone w ustawieniach. "
+                    + "Niczego tu nie czytam i nic stąd nie wlicza się do liczników.",
                 action: .openSettings)),
         ]
         let empty = AIToolsSamples.result(plugins: [])
@@ -138,7 +138,7 @@ struct AIToolsSectionTests {
             #expect(AIToolsSectionText.emptyState(.firstRead, result: nil) == nil)
         }
         withLanguage(.en) {
-            #expect(AIToolsSectionText.emptyState(.off, result: nil)?.title == "I'm not checking plugins")
+            #expect(AIToolsSectionText.emptyState(.off, result: nil)?.title == "I'm not checking AI tools")
             #expect(AIToolsSectionText.emptyState(.notFound, result: nil)?.title == "I didn't find Claude Code")
         }
     }

@@ -99,8 +99,8 @@ enum AIToolsSectionText {
                                      message: cause(.damagedData), action: .checkAgain)
         case .off:
             return AIToolsEmptyState(
-                title: tr("Nie sprawdzam pluginów"),
-                message: tr("Sprawdzanie pluginów Claude Code jest wyłączone w ustawieniach. Nic stąd nie wlicza się do liczników."),
+                title: tr("Nie sprawdzam narzędzi AI"),
+                message: tr("Sprawdzanie narzędzi AI jest wyłączone w ustawieniach. Niczego tu nie czytam i nic stąd nie wlicza się do liczników."),
                 action: .openSettings)
         }
     }

@@ -216,6 +216,23 @@ struct AIToolsCatalogTests {
         }
     }
 
+    @Test("The line under the name is the folder, the address, or that the source is unknown")
+    func sourceLine() {
+        let folder = AIToolsSamples.catalog(source: nil, kind: .folder)
+        let known = AIToolsSamples.catalog(source: "github.com/example/sample-tools")
+        let unknown = AIToolsSamples.catalog(source: nil, kind: .other)
+        withLanguage(.pl) {
+            #expect(AIToolsCatalogText.sourceLine(for: folder) == "Folder na tym Macu")
+            #expect(AIToolsCatalogText.sourceLine(for: known) == "github.com/example/sample-tools")
+            #expect(AIToolsCatalogText.sourceLine(for: unknown) == "Źródło: Nie ustalono")
+        }
+        withLanguage(.en) {
+            #expect(AIToolsCatalogText.sourceLine(for: folder) == "Folder on this Mac")
+            #expect(AIToolsCatalogText.sourceLine(for: known) == "github.com/example/sample-tools")
+            #expect(AIToolsCatalogText.sourceLine(for: unknown) == "Source: Not determined")
+        }
+    }
+
     @Test("A damaged list gives one sentence, no known catalog gives no card, and catalogs are ordered by name")
     func cardContent() {
         let catalogs = ["sample-tools", "example-10", "Example-2"].map { AIToolsSamples.catalog(name: $0) }

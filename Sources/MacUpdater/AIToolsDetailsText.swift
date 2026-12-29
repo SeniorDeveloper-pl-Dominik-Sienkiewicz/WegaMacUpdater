@@ -161,7 +161,7 @@ extension AIToolsDetailsText {
             row(tr("Zainstalowana"), installedValue(plugin)),
             row(tr("W katalogu"), offeredValue(plugin)),
             row(tr("Katalog"), plugin.catalogName),
-            row(tr("Źródło"), catalog?.kind == .folder ? tr("Folder na tym Macu") : catalog?.source),
+            row(tr("Źródło"), catalog.flatMap(AIToolsCatalogText.source(of:))),
             row(tr("Katalog z dnia"), catalogDate),
             row(tr("Zakres"), scopeValue(plugin)),
             row(tr("Stan"), plugin.isEnabled.map { $0 ? tr("Włączony") : tr("Wyłączony") }),

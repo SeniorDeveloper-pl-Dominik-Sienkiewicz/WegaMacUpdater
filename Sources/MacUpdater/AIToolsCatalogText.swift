@@ -43,9 +43,14 @@ enum AIToolsCatalogText {
         return .catalogs(result.catalogs.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
     }
 
-    /// The line under the name; `nil` when the source is unknown.
+    /// The source as it is displayed; `nil` when it is unknown.
     static func source(of catalog: AIToolsCatalog) -> String? {
         catalog.kind == .folder ? tr("Folder na tym Macu") : catalog.source
+    }
+
+    /// The line under the name. For an unknown source it says what is unknown.
+    static func sourceLine(for catalog: AIToolsCatalog) -> String {
+        source(of: catalog) ?? "\(tr("Źródło")): \(tr("Nie ustalono"))"
     }
 
     static func control(for catalog: AIToolsCatalog, in context: AIToolsRefreshContext, now: Date) -> AIToolsRefreshControl {

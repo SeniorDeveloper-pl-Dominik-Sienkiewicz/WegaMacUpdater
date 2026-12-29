@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import MacUpdaterCore
 import Testing
@@ -5,6 +6,35 @@ import Testing
 
 @Suite("Plugin checks") @MainActor
 struct AIToolsStoreTests {
+    @Test func startingWegaChecksOnceWithoutAWindowAndGivesTheNumber() async throws {
+        let wega = AIToolsStoreFixture()
+        defer { wega.tearDown() }
+        #expect(!wega.store.isChecking, "creating the store only looks for Claude Code")
+
+        wega.store.start(following: [])
+
+        try #require(wega.reader.started == 1)
+        #expect(wega.store.isChecking)
+        #expect(wega.store.section == .firstRead)
+        let found = Self.result(newer: 2)
+        wega.reader.finish(1, with: .result(found))
+        await wega.checksEnded()
+        #expect(wega.reader.reads == [1: true])
+        #expect(!wega.store.isChecking)
+        #expect(wega.store.section == .list)
+        #expect(wega.store.result == found)
+        #expect(wega.store.age == .current)
+        #expect(wega.store.newerCount == 2)
+        #expect(wega.results.writes == [found])
+
+        for idle in [AIToolsStoreFixture(probe: .nothing)] {
+            defer { idle.tearDown() }
+            idle.store.start(following: [])
+            #expect(idle.reader.started == 0)
+            #expect(!idle.store.isChecking)
+        }
+    }
+
     @Test func aRestoredResultIsAPreviousOneWithoutANumberUntilACheckSucceeds() async {
         let saved = Self.result(newer: 2)
         let wega = AIToolsStoreFixture(saved: saved)
@@ -28,6 +58,43 @@ struct AIToolsStoreTests {
         #expect(wega.store.result == fresh)
         #expect(wega.store.age == .current)
         #expect(wega.store.newerCount == 1)
+    }
+
+    @Test func onlyASignalThatTurnsOnStartsACheckAndNoSignalStartsARefresh() async throws {
+        let background = CurrentValueSubject<Bool, Never>(true)
+        let window = CurrentValueSubject<Bool, Never>(false)
+        let signals = [background.eraseToAnyPublisher(), window.eraseToAnyPublisher()]
+        let wega = AIToolsStoreFixture()
+        defer { wega.tearDown() }
+
+        wega.store.start(following: signals)
+        try #require(wega.reader.started == 1, "a signal that is on already belongs to the start")
+
+        let atStart = wega.store.runningCheck
+        window.send(true)
+        try #require(wega.reader.started == 2)
+        wega.reader.finish(1, with: .result(Self.result(newer: 1)))
+        await atStart?.value
+        let during = Self.result(newer: 2)
+        wega.reader.finish(2, with: .result(during))
+        await wega.checksEnded()
+        #expect(wega.results.writes == [during], "two starts, one published result")
+
+        background.send(true)
+        background.send(false)
+        window.send(false)
+        #expect(wega.reader.started == 2, "still on and turned off are no starts")
+
+        background.send(true)
+        try #require(wega.reader.started == 3)
+        let after = Self.result(newer: 3)
+        wega.reader.finish(3, with: .result(after))
+        await wega.checksEnded()
+        #expect(wega.results.writes == [during, after])
+        #expect(wega.store.newerCount == 3)
+
+        #expect(wega.refresher.catalogs.isEmpty)
+        #expect(wega.store.refreshes.isEmpty)
     }
 
     @Test func aLateOlderCheckChangesNothing() async throws {

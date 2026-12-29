@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import MacUpdaterCore
 import Observation
@@ -38,6 +39,7 @@ final class AIToolsStore {
     private var awaitsCheckAfterNotFound: Bool
 
     @ObservationIgnored private var newestRun = 0
+    @ObservationIgnored private var subscriptions: [AnyCancellable] = []
 
     private let reader: any AIToolsReading
     private let refresher: any AIToolsRefreshing
@@ -101,6 +103,17 @@ final class AIToolsStore {
     var hasList: Bool { section == .list }
 
     // MARK: - Triggers
+
+    /// Checks once and then again whenever one of `signals` turns from off to on. A signal sends its
+    /// present value first; when that is already on, it belongs to the check made here.
+    func start(following signals: [AnyPublisher<Bool, Never>]) {
+        subscriptions = signals.map { signal in
+            signal.removeDuplicates().dropFirst().filter { $0 }.sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.startCheck() }
+            }
+        }
+        startCheck()
+    }
 
     func sectionOpened() { startCheck() }
 

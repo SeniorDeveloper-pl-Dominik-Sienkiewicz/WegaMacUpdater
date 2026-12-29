@@ -50,7 +50,10 @@ struct AIToolsInspector<RefreshArea: View>: View {
                 .accessibilityAddTraits(.isHeader)
             rows(AIToolsDetailsText.contents(plugin.contents))
             Divider()
-            Text(tr("Wega jeszcze nie aktualizuje pluginów. Zrobisz to w Claude Code, w menu /plugin."))
+            let note = tr("Wega jeszcze nie aktualizuje pluginów. Zrobisz to w Claude Code, w menu /plugin.")
+            // A word joiner keeps the command in one piece when the line breaks.
+            Text(note.replacingOccurrences(of: "/plugin", with: "/\u{2060}plugin"))
+                .accessibilityLabel(note)
                 .foregroundStyle(.secondary)
             if let catalog {
                 refreshArea(catalog)

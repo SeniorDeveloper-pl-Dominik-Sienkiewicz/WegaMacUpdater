@@ -35,7 +35,7 @@ struct MenuBarStatusPresentation: Equatable {
         }
         if incomplete { return tr("skan niepełny") }
         if lastCheck == nil { return tr("Jeszcze nie sprawdzano") }
-        return tr("Wszystko aktualne")
+        return newerPlugins > 0 ? tr("Aplikacje są aktualne") : tr("Wszystko aktualne")
     }
 
     var accessibilityLabel: String { statusText }

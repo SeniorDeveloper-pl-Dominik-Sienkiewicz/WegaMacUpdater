@@ -3,13 +3,13 @@
 /// All plugins share Claude Code's list of installs, so one queue lets one run through at a time and
 /// the app keeps a single queue. A run called meanwhile waits for its turn, also when it is cancelled.
 public final class AIToolsUpdateQueue: AIToolsUpdateQueueing {
-    typealias Execute = @Sendable (AIToolsOperationPlan, AIToolsHookConsent?) async -> AIToolsExecutionEnd
+    typealias Execute = @Sendable (AIToolsOperationPlan, AIToolsUpdateConsent?) async -> AIToolsExecutionEnd
 
     private let execute: Execute
     private let turn = ProcessLimiter(limit: 1)
 
     public convenience init(executor: AIToolsPlanExecutor) {
-        self.init { await executor.run($0, hookConsent: $1) }
+        self.init { await executor.run($0, consent: $1) }
     }
 
     init(execute: @escaping Execute) {
@@ -18,12 +18,13 @@ public final class AIToolsUpdateQueue: AIToolsUpdateQueueing {
 
     public func run(
         _ plans: [AIToolsOperationPlan],
-        hookConsents: [AIToolsHookConsent],
+        consents: [AIToolsUpdateConsent],
         progress: @escaping @Sendable ([AIToolsQueueItem]) -> Void
     ) async -> [AIToolsQueueItem] {
         guard !plans.isEmpty else { return [] }
         var items = plans.map { plan in
-            let isHeld = plans.count > 1 && !plan.isAllowedInBatch
+            let hasUncheckedEdits = consents.contains { $0.plan == plan && $0.points.contains(.uncheckedEdits) }
+            let isHeld = plans.count > 1 && (!plan.isAllowedInBatch || hasUncheckedEdits)
             return AIToolsQueueItem(plan: plan, state: isHeld ? .held(.notAllowedInBatch) : .waiting)
         }
         func change(_ index: Int, to state: AIToolsQueueState) {
@@ -42,7 +43,7 @@ public final class AIToolsUpdateQueue: AIToolsUpdateQueueing {
                 change(index, to: .held(.sharedCatalogUnknown))
             } else {
                 change(index, to: .running)
-                let end = await execute(plan, hookConsents.first { $0.plan == plan })
+                let end = await execute(plan, consents.first { $0.plan == plan })
                 if end.leavesCatalogUnknown { unknownCatalogs.insert(plan.identity.catalog) }
                 change(index, to: .ended(end))
             }
@@ -77,7 +78,7 @@ private extension AIToolsExecutionBlock {
         switch self {
         // Somebody else's command is changing it right now.
         case .alreadyRunning: true
-        case .stopped, .noCommand, .stateUnreadable, .changed, .needsHookConsent, .refused, .startNotSaved: false
+        case .stopped, .noCommand, .stateUnreadable, .changed, .needsConsent, .refused, .startNotSaved: false
         }
     }
 }

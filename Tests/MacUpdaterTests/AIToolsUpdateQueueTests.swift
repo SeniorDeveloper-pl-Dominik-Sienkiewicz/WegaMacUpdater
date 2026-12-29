@@ -42,9 +42,9 @@ struct AIToolsUpdateQueueTests {
     @Test func eachPlanGetsOnlyTheConsentGivenForIt() async {
         let bench = Bench()
 
-        _ = await bench.run([first, second], consents: [AIToolsHookConsent(plan: second)])
+        _ = await bench.run([first, second], consents: [AIToolsUpdateConsent(points: [.hooks], plan: second)])
 
-        #expect(bench.consents == [nil, AIToolsHookConsent(plan: second)])
+        #expect(bench.consents == [nil, AIToolsUpdateConsent(points: [.hooks], plan: second)])
     }
 
     // MARK: After an error
@@ -101,15 +101,26 @@ struct AIToolsUpdateQueueTests {
     @Test func anUnverifiedPlanIsHeldInABatchAndNeverReachesTheExecutor() async {
         let bench = Bench()
 
-        let items = await bench.run([unverified, first], consents: [AIToolsHookConsent(plan: unverified)])
+        let items = await bench.run([unverified, first], consents: [AIToolsUpdateConsent(points: [.hooks], plan: unverified)])
 
         #expect(items.map(\.state) == [.held(.notAllowedInBatch), .ended(Self.updated)])
         #expect(bench.executed == [first])
     }
 
+    @Test func aPlanWhoseEditsCouldNotBeCheckedIsHeldInABatchAlsoWithItsConsent() async {
+        let bench = Bench()
+        let consent = AIToolsUpdateConsent(points: [.uncheckedEdits], plan: second)
+
+        let batch = await bench.run([first, second], consents: [consent])
+        #expect(batch.map(\.state) == [.ended(Self.updated), .held(.notAllowedInBatch)])
+
+        let alone = await bench.run([second], consents: [consent])
+        #expect(alone.map(\.state) == [.ended(Self.updated)])
+    }
+
     @Test func anUnverifiedPlanOnItsOwnRunsWithItsConsent() async {
         let bench = Bench()
-        let consent = AIToolsHookConsent(plan: unverified)
+        let consent = AIToolsUpdateConsent(points: [.hooks], plan: unverified)
 
         let items = await bench.run([unverified], consents: [consent])
 
@@ -169,7 +180,7 @@ struct AIToolsUpdateQueueTests {
         let earlier = Task { [first, second] in await bench.run([first, second]) }
         for await _ in reached { break }
         let later = Task { [elsewhere] in
-            await bench.queue.run([elsewhere], hookConsents: []) { _ in isQueued.yield() }
+            await bench.queue.run([elsewhere], consents: []) { _ in isQueued.yield() }
         }
         for await _ in queued { break }
         for _ in 0..<50 { await Task.yield() }
@@ -186,7 +197,7 @@ struct AIToolsUpdateQueueTests {
 private final class Bench: Sendable {
     private struct Seen {
         var executed: [AIToolsOperationPlan] = []
-        var consents: [AIToolsHookConsent?] = []
+        var consents: [AIToolsUpdateConsent?] = []
         var reports: [[AIToolsQueueItem]] = []
         var active = 0
         var mostAtOnce = 0
@@ -215,12 +226,12 @@ private final class Bench: Sendable {
     }
 
     var executed: [AIToolsOperationPlan] { seen.state.withLock { $0.executed } }
-    var consents: [AIToolsHookConsent?] { seen.state.withLock { $0.consents } }
+    var consents: [AIToolsUpdateConsent?] { seen.state.withLock { $0.consents } }
     var reports: [[AIToolsQueueItem]] { seen.state.withLock { $0.reports } }
     var mostAtOnce: Int { seen.state.withLock { $0.mostAtOnce } }
 
-    func run(_ plans: [AIToolsOperationPlan], consents: [AIToolsHookConsent] = []) async -> [AIToolsQueueItem] {
-        await queue.run(plans, hookConsents: consents) { [seen] items in
+    func run(_ plans: [AIToolsOperationPlan], consents: [AIToolsUpdateConsent] = []) async -> [AIToolsQueueItem] {
+        await queue.run(plans, consents: consents) { [seen] items in
             seen.state.withLock { $0.reports.append(items) }
         }
     }

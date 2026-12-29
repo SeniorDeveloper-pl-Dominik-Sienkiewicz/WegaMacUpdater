@@ -69,7 +69,7 @@ struct AIToolsClaudePlanningTests {
 
         #expect(!plan.changes.isComplete)
         #expect(!plan.changes.changes.isEmpty)
-        #expect(await profile.admission(of: plan) == .needsHookConsent)
+        #expect(await profile.admission(of: plan) == .needsConsent([.hooks]))
     }
 
     @Test func aDamagedCatalogIsAnErrorAndAnInstalledVersionThatIsOfferedGivesNoPlan() async throws {
@@ -337,7 +337,7 @@ struct AIToolsClaudePlanningTests {
         func facts() async -> AIToolsAdmissionFacts { await planning.facts(for: Self.plugin) }
 
         func admission(of plan: AIToolsOperationPlan) async -> AIToolsAdmission {
-            await AIToolsAdmissionRule(facts: planning.facts(for:)).admission(of: plan, hookConsent: nil)
+            await AIToolsAdmissionRule(facts: planning.facts(for:)).admission(of: plan, consent: nil)
         }
 
         func installEntry(version: String = "1.0.0") -> String { installEntry(version: version, revision: revision) }

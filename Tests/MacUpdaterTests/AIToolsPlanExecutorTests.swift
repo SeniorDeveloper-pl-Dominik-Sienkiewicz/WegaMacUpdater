@@ -64,10 +64,10 @@ struct AIToolsPlanExecutorTests {
 
     @Test func aRefusalOrMissingConsentStopsBeforeTheRecord() async {
         let refused = Bench(admission: { _, _ in .refused(.localChanges) })
-        let unasked = Bench(admission: { _, _ in .needsHookConsent })
+        let unasked = Bench(admission: { _, _ in .needsConsent([.hooks]) })
 
         #expect(await refused.run() == .notStarted(.refused(.localChanges)))
-        #expect(await unasked.run() == .notStarted(.needsHookConsent))
+        #expect(await unasked.run() == .notStarted(.needsConsent))
         for bench in [refused, unasked] {
             #expect(bench.steps == ["read plan", "admission"])
         }
@@ -82,10 +82,10 @@ struct AIToolsPlanExecutorTests {
         )
         let bench = Bench(
             readPlan: { laterCheck },
-            admission: { plan, consent in consent?.plan == plan ? .admitted : .needsHookConsent }
+            admission: { plan, consent in consent?.plan == plan ? .admitted : .needsConsent([.hooks]) }
         )
 
-        let end = await bench.run(shown, hookConsent: AIToolsHookConsent(plan: shown))
+        let end = await bench.run(shown, consent: AIToolsUpdateConsent(points: [.hooks], plan: shown))
 
         #expect(end == .ended(.updated, command: .done))
     }
@@ -334,7 +334,7 @@ private struct Row {
 
 /// One executor with doubles that write down the order they were asked in.
 private final class Bench: AIToolsAdmitting, AIToolsOperationJournaling, ProcessRunning {
-    typealias Admission = @Sendable (AIToolsOperationPlan, AIToolsHookConsent?) -> AIToolsAdmission
+    typealias Admission = @Sendable (AIToolsOperationPlan, AIToolsUpdateConsent?) -> AIToolsAdmission
 
     static let command = URL(filePath: "/opt/sample/bin/claude")
 
@@ -392,9 +392,9 @@ private final class Bench: AIToolsAdmitting, AIToolsOperationJournaling, Process
 
     func run(
         _ plan: AIToolsOperationPlan = AIToolsPlanSamples.plan(),
-        hookConsent: AIToolsHookConsent? = nil
+        consent: AIToolsUpdateConsent? = nil
     ) async -> AIToolsExecutionEnd {
-        await sharedExecutor().run(plan, hookConsent: hookConsent)
+        await sharedExecutor().run(plan, consent: consent)
     }
 
     private func sharedExecutor() -> AIToolsPlanExecutor {
@@ -422,9 +422,9 @@ private final class Bench: AIToolsAdmitting, AIToolsOperationJournaling, Process
         seenSteps.withLock { $0.append(step) }
     }
 
-    func admission(of plan: AIToolsOperationPlan, hookConsent: AIToolsHookConsent?) async -> AIToolsAdmission {
+    func admission(of plan: AIToolsOperationPlan, consent: AIToolsUpdateConsent?) async -> AIToolsAdmission {
         note("admission")
-        return admit(plan, hookConsent)
+        return admit(plan, consent)
     }
 
     func start(_ plan: AIToolsOperationPlan, at time: Date) async throws -> UUID {

@@ -130,7 +130,7 @@ enum AIToolsCatalogText {
             outcome = ended
         }
         if let outcome, let failure = failure(outcome) {
-            guard failure.leavesCatalog, let copiedAt = catalog.copiedAt else { return (failure.text, true) }
+            guard failure.leavesCatalog, catalog.isReadable, let copiedAt = catalog.copiedAt else { return (failure.text, true) }
             let stays = trf("Zostaje katalog z %@.", AIToolsDates.moment(copiedAt, now: now))
             return ("\(failure.text) \(stays)", true)
         }

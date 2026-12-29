@@ -138,7 +138,10 @@ struct AIToolsCatalogTests {
         let cases = [
             Pair(Situation(testDescription: "failed, another running", own: failed, other: true), .refresh, false, failure),
             Pair(Situation(testDescription: "failed, previous result", isCurrent: false, own: failed), .refresh, false, failure),
-            Pair(Situation(testDescription: "damaged, refresh failed", isReadable: false, own: failed), .tryAgain, true, failure),
+            Pair(Situation(testDescription: "damaged, refresh failed", isReadable: false, own: failed),
+             .tryAgain, true, Self.unreachable),
+            Pair(Situation(testDescription: "missing copy, no command", isReadable: false, commandFound: false),
+             .refresh, false, Self.noCommand),
             Pair(Situation(testDescription: "damaged folder", isReadable: false, block: .folderOnThisMac),
              .refresh, false, Self.folder),
             Pair(Situation(testDescription: "running, previous result, no command",

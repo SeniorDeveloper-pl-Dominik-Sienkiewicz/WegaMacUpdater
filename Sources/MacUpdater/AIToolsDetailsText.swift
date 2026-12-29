@@ -139,7 +139,8 @@ enum AIToolsDetailsText {
 
     private static var unknownValue: String { tr("Nie ustalono") }
 
-    private static func short(_ revision: String) -> String { String(revision.prefix(12)) }
+    /// A revision as the details and the plugin list show it.
+    static func short(_ revision: String) -> String { String(revision.prefix(12)) }
 
     private static func offeredValue(_ plugin: AIToolsPlugin) -> String? {
         switch plugin.evidence.offered {
@@ -161,7 +162,7 @@ extension AIToolsDetailsText {
             row(tr("Zainstalowana"), installedValue(plugin)),
             row(tr("W katalogu"), offeredValue(plugin)),
             row(tr("Katalog"), plugin.catalogName),
-            row(tr("Źródło"), catalog?.kind == .folder ? tr("Folder na tym Macu") : catalog?.source),
+            row(tr("Źródło"), catalog.flatMap(AIToolsCatalogText.source(of:))),
             row(tr("Katalog z dnia"), catalogDate),
             row(tr("Zakres"), scopeValue(plugin)),
             row(tr("Stan"), plugin.isEnabled.map { $0 ? tr("Włączony") : tr("Wyłączony") }),

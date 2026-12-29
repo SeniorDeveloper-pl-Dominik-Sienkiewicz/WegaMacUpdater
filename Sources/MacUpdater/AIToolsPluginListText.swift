@@ -50,13 +50,13 @@ enum AIToolsPluginListText {
     /// `nil` when the entries differ in version: the chip already says it is not determined.
     static func version(of plugin: AIToolsPlugin) -> AIToolsRowVersion? {
         if plugin.comparison == .noData(.entriesDifferInVersion) { return nil }
-        let installed = plugin.installedVersion ?? plugin.installedRevision.map(short) ?? tr("bez wersji")
+        let installed = plugin.installedVersion ?? plugin.installedRevision.map(AIToolsDetailsText.short) ?? tr("bez wersji")
         guard plugin.isNewer, let offered = plugin.evidence.offered else {
             return AIToolsRowVersion(installed: installed, newer: nil)
         }
         switch offered {
         case .version(let text):  return AIToolsRowVersion(installed: installed, newer: text)
-        case .revision(let text): return AIToolsRowVersion(installed: installed, newer: short(text))
+        case .revision(let text): return AIToolsRowVersion(installed: installed, newer: AIToolsDetailsText.short(text))
         }
     }
 
@@ -105,10 +105,6 @@ enum AIToolsPluginListText {
 
     private static func detailParts(of plugin: AIToolsPlugin) -> [String] {
         [plugin.catalogName, plugin.isEnabled == false ? tr("wyłączony") : nil].compactMap { $0 }
-    }
-
-    private static func short(_ revision: String) -> String {
-        String(revision.prefix(12))
     }
 }
 

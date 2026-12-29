@@ -147,6 +147,7 @@ enum AIToolsSectionText {
 extension AIToolsStore {
     /// What the catalog card and the details panel need to know about refreshing.
     var refreshContext: AIToolsRefreshContext {
-        AIToolsRefreshContext(commandFound: isCommandFound, isCurrent: age == .current, refreshes: refreshes)
+        AIToolsRefreshContext(commandFound: isCommandFound, isCurrent: age == .current, refreshes: refreshes,
+                              resultDate: result?.checkedAt)
     }
 }

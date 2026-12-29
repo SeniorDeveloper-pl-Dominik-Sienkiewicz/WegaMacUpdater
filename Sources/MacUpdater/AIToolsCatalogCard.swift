@@ -40,6 +40,7 @@ struct AIToolsCatalogCard: View {
 
     private func row(_ catalog: AIToolsCatalog) -> some View {
         let control = AIToolsCatalogText.control(for: catalog, in: context, now: now)
+        let source = AIToolsCatalogText.sourceLine(for: catalog)
         return HStack(spacing: 10) {
             Image(systemName: "shippingbox")
                 .foregroundStyle(.secondary)
@@ -49,13 +50,11 @@ struct AIToolsCatalogCard: View {
                     .font(.wega(.body, weight: .semibold))
                     .lineLimit(1)
                     .help(catalog.name)
-                if let source = AIToolsCatalogText.source(of: catalog) {
-                    Text(source)
-                        .font(.wega(.caption))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .help(source)
-                }
+                Text(source)
+                    .font(.wega(.caption))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .help(source)
                 HStack(spacing: 6) {
                     if control.action == .stop {
                         ProgressView()
@@ -69,8 +68,7 @@ struct AIToolsCatalogCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            AIToolsRefreshButton(catalog: catalog, context: context, now: now, onRefresh: onRefresh, onStop: onStop,
-                                 previousResultDate: result.checkedAt)
+            AIToolsRefreshButton(catalog: catalog, control: control, onRefresh: onRefresh, onStop: onStop)
         }
         .padding(.horizontal, WegaLayout.cardPadding)
         .padding(.vertical, 9)

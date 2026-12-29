@@ -153,4 +153,37 @@ struct MenuBarPanelTests {
             #expect(fitting(MenuBarPanel(agent: off)).height > withoutNext, "a window run adds its stop button")
         }
     }
+
+    /// The plugins row is a card under the updates: with two newer plugins the panel is taller
+    /// than with none, and it keeps its width in both languages.
+    @Test func thePanelIsTallerWithTwoNewerPluginsAndAsWideInBothLanguages() {
+        let (agent, teardown) = agent("menubar-panel-plugins-row")
+        defer { teardown() }
+        for language in [AppLanguage.pl, .en] {
+            withLanguage(language) {
+                let none = fitting(MenuBarPanel(agent: agent))
+                let two = fitting(MenuBarPanel(agent: agent, newerPlugins: 2))
+                #expect(two.height > none.height, "\(language): the row adds its card")
+                #expect(none.width == WegaLayout.menuBarPanelWidth && two.width == WegaLayout.menuBarPanelWidth,
+                        "\(language): the row keeps the panel's width")
+            }
+        }
+    }
+
+    /// The row belongs to the updates: a check or an update run in their place hides it with them.
+    @Test func theRowIsHiddenWhileACheckOrAnUpdateRunTakesThePlaceOfTheUpdates() {
+        let (agent, teardown) = agent("menubar-panel-plugins-row-busy")
+        defer { teardown() }
+        withLanguage(.pl) {
+            #expect(fitting(MenuBarPanel(agent: agent, newerPlugins: 2)).height > fitting(MenuBarPanel(agent: agent)).height,
+                    "the row shows while the updates show")
+            agent.setWindowScanRunning(true)
+            #expect(fitting(MenuBarPanel(agent: agent, newerPlugins: 2)).height == fitting(MenuBarPanel(agent: agent)).height,
+                    "a window check hides the row")
+            agent.setWindowScanRunning(false)
+            agent.windowRun = WindowRunStatus(completedUnits: 1, totalUnits: 4, isStopping: false)
+            #expect(fitting(MenuBarPanel(agent: agent, newerPlugins: 2)).height == fitting(MenuBarPanel(agent: agent)).height,
+                    "an update run hides the row")
+        }
+    }
 }

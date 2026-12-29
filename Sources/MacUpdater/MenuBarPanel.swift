@@ -7,6 +7,10 @@ import MacUpdaterCore
 /// same things the old menu did; „Otwórz Wegę”, a row and „Sprawdź teraz” then close it.
 struct MenuBarPanel: View {
     @ObservedObject var agent: MenuBarAgent
+    /// How many plugins have a newer version than the one installed; zero draws no row.
+    var newerPlugins: Int = 0
+    /// Opens the „Narzędzia AI” section in the window; the row calls it, then the panel closes.
+    var openPlugins: () -> Void = {}
     /// UXP-17 — the check button names the background updates a check may start.
     @ObservedObject private var consents = BackgroundUpdateOptInStore.shared
     /// Redraws the day words at midnight, after a clock change and after sleep.
@@ -118,6 +122,37 @@ struct MenuBarPanel: View {
             }
             .buttonStyle(.borderless)
         }
+        if newerPlugins > 0 { pluginsRow }
+    }
+
+    /// A card of its own under the updates: it opens the „Narzędzia AI” section, as the rows above
+    /// open the window, and starts no check.
+    private var pluginsRow: some View {
+        WegaCard {
+            Button {
+                openPlugins()
+                dismiss()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "puzzlepiece.extension")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 20)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(trp("%@ pluginów z nowszą wersją", newerPlugins))
+                            .font(.wega(.body, weight: .semibold))
+                        Text(tr("Narzędzia AI · Claude Code"))
+                            .font(.wega(.footnote))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     /// Side by side when both fit, stacked when the consent-aware check title is long.
@@ -228,7 +263,7 @@ struct MenuBarPanel: View {
             count: agent.updateCount, isChecking: agent.isChecking, failed: agent.lastCheckFailed,
             incomplete: agent.lastCheckIncomplete, lastCheck: agent.lastCheck, run: agent.windowRun,
             securityCount: agent.outdatedEntries.filter(\.possibleSecurityFix).count,
-            windowScanning: agent.windowScanRunning
+            windowScanning: agent.windowScanRunning, newerPlugins: newerPlugins
         )
     }
 

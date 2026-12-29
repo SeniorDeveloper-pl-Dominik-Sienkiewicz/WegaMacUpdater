@@ -183,6 +183,29 @@ public struct AIToolsPlugin: Identifiable, Equatable, Sendable, Codable {
             contents: values.decode(AIToolsContents.self, forKey: .contents)
         )
     }
+
+    public var displayName: String {
+        switch id {
+        case .plugin(let identity): identity.name
+        case .incomplete(let text, _): text
+        }
+    }
+
+    public var catalogName: String? {
+        guard case .plugin(let identity) = id else { return nil }
+        return identity.catalog
+    }
+
+    public var isNewer: Bool { comparison == .newer }
+
+    /// An incomplete entry always does; otherwise what cannot be judged. An older catalog does not.
+    public var needsAttention: Bool {
+        if case .incomplete = id { return true }
+        switch comparison {
+        case .notComparable, .noData: return true
+        case .equal, .newer, .older: return false
+        }
+    }
 }
 
 public enum AIToolsCatalogKind: Equatable, Sendable, Codable {
@@ -263,6 +286,14 @@ public struct AIToolsCheckResult: Equatable, Sendable, Codable {
         self.isCatalogListReadable = isCatalogListReadable
         self.otherScopeCount = otherScopeCount
         self.otherScopesAreProjectsOnly = otherScopesAreProjectsOnly
+    }
+
+    public var newerCount: Int { plugins.count(where: \.isNewer) }
+
+    public var attentionCount: Int { plugins.count(where: \.needsAttention) }
+
+    public var incompleteCount: Int {
+        plugins.count { if case .incomplete = $0.id { true } else { false } }
     }
 }
 

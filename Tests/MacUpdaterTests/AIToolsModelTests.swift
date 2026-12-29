@@ -113,6 +113,60 @@ struct AIToolsModelTests {
         }
     }
 
+    // MARK: - counts
+
+    @Test func onlyNewerIsCountedAndOlderNeedsNoAttention() {
+        // Given: the result and whether the plugin is on. Then: newer and needing attention.
+        let cases: [(given: (AIToolsComparison, Bool?), then: (Bool, Bool))] = [
+            ((.newer, true), (true, false)),
+            ((.newer, false), (true, false)),
+            ((.newer, nil), (true, false)),
+            ((.equal, true), (false, false)),
+            ((.older, true), (false, false)),
+            ((.notComparable(.versionAgainstRevision), true), (false, true)),
+            ((.noData(.catalogUnknown), false), (false, true)),
+        ]
+        for row in cases {
+            let plugin = Self.plugin(comparison: row.given.0, isEnabled: row.given.1)
+            #expect(plugin.isNewer == row.then.0, "\(row.given)")
+            #expect(plugin.needsAttention == row.then.1, "\(row.given)")
+        }
+
+        let incomplete = Self.plugin(id: .incomplete(text: "lost", position: 3), comparison: .noData(.incompleteEntry))
+        let result = AIToolsCheckResult(
+            checkedAt: Date(timeIntervalSince1970: 0),
+            plugins: cases.map { Self.plugin(comparison: $0.given.0, isEnabled: $0.given.1) } + [incomplete],
+            catalogs: [],
+            isCatalogListReadable: true,
+            otherScopeCount: 0,
+            otherScopesAreProjectsOnly: true
+        )
+        #expect(result.newerCount == 3)
+        #expect(result.attentionCount == 3)
+        #expect(result.incompleteCount == 1)
+    }
+
+    // MARK: - writable
+
+    @Test func onlyAFullIdentityMayBeWritten() throws {
+        let full = Self.plugin()
+        let incomplete = Self.plugin(id: .incomplete(text: "lost@", position: 0), comparison: .equal)
+
+        #expect(full.mayBeWritten)
+        #expect(full.displayName == "tool")
+        #expect(full.catalogName == "alpha")
+        #expect(!incomplete.mayBeWritten)
+        #expect(incomplete.displayName == "lost@")
+        #expect(incomplete.catalogName == nil)
+        #expect(incomplete.needsAttention)
+
+        let saved = try JSONEncoder().encode([full, incomplete])
+        #expect(try JSONDecoder().decode([AIToolsPlugin].self, from: saved) == [full, incomplete])
+        let forged = String(decoding: saved, as: UTF8.self).replacingOccurrences(of: "{\"", with: "{\"mayBeWritten\":true,\"")
+        let read = try JSONDecoder().decode([AIToolsPlugin].self, from: Data(forged.utf8))
+        #expect(read.map(\.mayBeWritten) == [true, false])
+    }
+
     // MARK: - catalog names
 
     @Test func catalogNameIsAcceptedOnlyWhenItIsPlain() {
@@ -135,5 +189,23 @@ struct AIToolsModelTests {
         for row in cases {
             #expect(AIToolsCatalogName.isAccepted(row.name) == row.accepted, "\(row.name)")
         }
+    }
+
+    // MARK: - helpers
+
+    private static func plugin(
+        id: AIToolsPluginID? = nil,
+        comparison: AIToolsComparison = .equal,
+        isEnabled: Bool? = true
+    ) -> AIToolsPlugin {
+        AIToolsPlugin(
+            id: id ?? .plugin(AIToolsPluginIdentity(key: "tool@alpha", scope: .user)!),
+            installedVersion: "1.0.0",
+            installedRevision: nil,
+            isEnabled: isEnabled,
+            comparison: comparison,
+            evidence: AIToolsEvidence(source: nil, offered: nil, catalogDate: nil, comparedBy: nil),
+            contents: .unknown
+        )
     }
 }

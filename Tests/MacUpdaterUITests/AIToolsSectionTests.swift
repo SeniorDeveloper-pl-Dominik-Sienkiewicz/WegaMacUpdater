@@ -1,4 +1,6 @@
+import AppKit
 import MacUpdaterCore
+import SwiftUI
 import Testing
 @testable import WegaMacUpdater
 
@@ -195,6 +197,25 @@ struct AIToolsSectionTests {
             #expect(announcement(nil, .running).said == nil)
             #expect(announcement(.running, .running).said == nil)
             #expect(announcement(.ended(.done), .ended(.done)).said == nil)
+        }
+    }
+
+    @Test(arguments: [AppLanguage.pl, .en])
+    func aVeryLongNameFitsTheNarrowestDetailColumn(language: AppLanguage) async {
+        let name = "quarterly-release-notes-and-changelog-assistant-for-every-team-and-repository"
+        let plugin = AIToolsSamples.plugin(
+            name: name, catalog: name, comparison: .notComparable(.versionsWithoutOrder))
+        let fixture = AIToolsStoreFixture()
+        defer { fixture.tearDown() }
+        await fixture.check(.result(AIToolsSamples.result(
+            plugins: [plugin], catalogs: [AIToolsSamples.catalog(name: name)], otherScopeCount: 3)))
+
+        withLanguage(language) {
+            let view = AIToolsView(store: fixture.store, selection: .constant(plugin.id),
+                                   onRefresh: { _ in }, onStop: {}, onOpenSettings: {})
+            let width = MinimumWindowFitTests.detailWidth
+            let taken = NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: width, height: 588)).width
+            #expect(taken <= width, "\(taken) pt in \(width) pt")
         }
     }
 }

@@ -3,16 +3,18 @@ import Foundation
 /// Keeps the last Claude Code plugin check in a file of its own, beside `last-scan.json`.
 ///
 /// The app scan's file, its `ScanSnapshot` and that schema are not touched. A missing, damaged
-/// or other-version file reads as no result, without a message.
+/// or other-version file reads as no result, without a message; a failed save is reported once.
 public struct AIToolsSavedResult: AIToolsResultStoring {
     /// The only schema this build writes and reads. Another version is ignored, not migrated.
     public static let schemaVersion = 1
     public static let fileName = "ai-tools-last-check.json"
 
     private let io: any ScanSnapshotIO
+    private let report: (String) -> Void
 
-    public init(io: any ScanSnapshotIO) {
+    public init(io: any ScanSnapshotIO, report: @escaping (String) -> Void = { WegaLog.error(.app, $0) }) {
         self.io = io
+        self.report = report
     }
 
     public static func live() -> AIToolsSavedResult {
@@ -21,6 +23,12 @@ public struct AIToolsSavedResult: AIToolsResultStoring {
 
     public static func fileURL(beside scanFile: URL) -> URL {
         scanFile.deletingLastPathComponent().appendingPathComponent(fileName)
+    }
+
+    /// One log line for a failed save. The kind of error is its domain and code; its text can hold a path.
+    public static func failureLine(for error: any Error) -> String {
+        let nsError = error as NSError
+        return "Zapis ostatniego wyniku Claude Code nie powiódł się: \(nsError.domain), kod \(nsError.code)"
     }
 
     public func load() -> AIToolsCheckResult? {
@@ -32,10 +40,12 @@ public struct AIToolsSavedResult: AIToolsResultStoring {
     }
 
     public func save(_ result: AIToolsCheckResult?) {
-        guard let data = try? JSONEncoder().encode(Envelope(schemaVersion: Self.schemaVersion, result: result)) else {
-            return
+        do {
+            let data = try JSONEncoder().encode(Envelope(schemaVersion: Self.schemaVersion, result: result))
+            try io.write(data)
+        } catch {
+            report(Self.failureLine(for: error))
         }
-        try? io.write(data)
     }
 
     private struct Envelope: Codable {

@@ -79,6 +79,17 @@ struct AIToolsSavedResultTests {
         #expect(!text.contains(".claude"))
     }
 
+    @Test func aFailedSaveThrowsNothingAndIsReportedOnce() throws {
+        let lines = LineRecorder()
+        let store = AIToolsSavedResult(io: FailingScanIO(), report: { lines.add($0) })
+
+        store.save(try sampleResult())
+
+        let expected = AIToolsSavedResult.failureLine(for: SavedResultWriteError.denied)
+        #expect(lines.values == [expected])
+        #expect(!expected.contains("/"))
+    }
+
     @Test func anAppScanSavedInThePresentFormatStillOpensBesideThePluginFile() throws {
         let fixture = try ClaudeProfileFixture("saved-result-app-scan")
         defer { fixture.tearDown() }
@@ -141,5 +152,22 @@ struct AIToolsSavedResultTests {
             otherScopeCount: 0,
             otherScopesAreProjectsOnly: true
         )
+    }
+}
+
+private enum SavedResultWriteError: Error {
+    case denied
+}
+
+private struct FailingScanIO: ScanSnapshotIO {
+    func read() throws -> Data? { nil }
+    func write(_ data: Data) throws { throw SavedResultWriteError.denied }
+}
+
+private final class LineRecorder {
+    private(set) var values: [String] = []
+
+    func add(_ line: String) {
+        values.append(line)
     }
 }

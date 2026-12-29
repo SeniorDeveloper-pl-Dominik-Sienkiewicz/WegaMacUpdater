@@ -22,7 +22,7 @@ enum SidebarTab: String, Identifiable {
     case logs      = "logs"
 
     var id: String { rawValue }
-    var supportsInspector: Bool { self == .update || self == .inventory }
+    var supportsInspector: Bool { self == .update || self == .inventory || self == .aiTools }
 
     /// The screens with a `.searchable` field of their own, which ⌘F focuses — on Updates the one
     /// `UpdatesSearchField` carries. Elsewhere ⌘F is greyed out rather than taking the user
@@ -164,7 +164,8 @@ struct ContentView: View {
     /// `HiddenSectionRedirect` has corrected the stored selection.
     private var destination: SidebarSelection { selection.reachable(aiToolsVisible: aiTools.isVisible) }
 
-    private var inspectorVisible: Bool { showInspector && selection.tab.supportsInspector }
+    private var inspectorOffered: Bool { destination.offersInspector(aiToolsHasList: aiTools.hasList) }
+    private var inspectorVisible: Bool { showInspector && inspectorOffered }
 
     var body: some View {
         NavigationSplitView(columnVisibility: Binding(
@@ -213,6 +214,7 @@ struct ContentView: View {
                 rollbackBadge:     $rollbackBadge,
                 brewInstalled:     $brewInstalled,
                 showInspector:     $showInspector,
+                inspectorOffered:  inspectorOffered,
                 onNavigate:        { selection = $0 }
             )
             .navigationTitle(destination.label)
@@ -240,6 +242,7 @@ struct ContentView: View {
                     .help(tr("Panel szczegółów"))
                     .accessibilityLabel(tr("Panel szczegółów"))
                     .disabled(!selection.tab.supportsInspector)
+                    .disabled(!inspectorOffered)
                     // UX-16 — hidden outside inspector destinations. Faded rather than removed so
                     // the toolbar item keeps its width: a toolbar whose geometry changes can
                     // invalidate the window's safe area (`ScanControlLayoutTests` replays that crash).
@@ -262,7 +265,7 @@ struct ContentView: View {
             columns.adapt(compact: compactWindow, inspectorVisible: visible)
         }
         // UXP-23 — ⌥⌘I, under the toolbar button's own gate.
-        .focusedSceneValue(\.toggleInspectorAction, WegaMenuAction(isEnabled: selection.tab.supportsInspector, run: { showInspector.toggle() }))
+        .focusedSceneValue(\.toggleInspectorAction, WegaMenuAction(isEnabled: selection.tab.supportsInspector && inspectorOffered, run: { showInspector.toggle() }))
         .onChange(of: selection) { _, new in wegaState = .forTab(new.tab) }
         .task { migrateLegacyTab() }
         .onPreferenceChange(WegaDetailPortraitKey.self) { portraitLocation = $0 }

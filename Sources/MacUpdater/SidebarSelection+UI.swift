@@ -101,11 +101,16 @@ extension SidebarSelection {
     }
 }
 
-/// „Narzędzia AI” is the one destination that can be hidden. Whether it is comes in as a value, because
-/// a destination knows no store.
+/// „Narzędzia AI” is the one destination that can be hidden, and the one whose side panel depends on
+/// what the screen shows. Both come in as values, because a destination knows no store.
 extension SidebarSelection {
     /// Where the window goes with this selection: a hidden section gives way to the first screen.
     func reachable(aiToolsVisible: Bool) -> SidebarSelection {
         self == .aiTools && !aiToolsVisible ? .initial : self
+    }
+
+    /// Whether the side panel can be opened here.
+    func offersInspector(aiToolsHasList: Bool) -> Bool {
+        tab.supportsInspector && (self != .aiTools || aiToolsHasList)
     }
 }

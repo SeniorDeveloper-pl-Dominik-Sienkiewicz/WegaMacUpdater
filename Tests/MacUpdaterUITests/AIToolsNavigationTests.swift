@@ -7,7 +7,8 @@ import Testing
 import WegaTestSupport
 @testable import WegaMacUpdater
 
-/// Requirements 33, 34, 43, 44, 48, 53 and 55: how „Narzędzia AI” is reached, and when it is hidden.
+/// Requirements 33, 34, 43, 44, 48, 53 and 55: how „Narzędzia AI” is reached, when it is hidden,
+/// and when its side panel opens.
 @Suite("AI Tools in the window") @MainActor
 struct AIToolsNavigationTests {
     private struct Situation {
@@ -23,6 +24,12 @@ struct AIToolsNavigationTests {
         Situation(setting: nil, probe: .nothing, isVisible: false),
         Situation(setting: false, probe: .nothing, isVisible: false),
     ]
+
+    private static let twoNewer = AIToolsSamples.result(plugins: [
+        AIToolsSamples.plugin(name: "formatter", comparison: .newer),
+        AIToolsSamples.plugin(name: "reviewer", comparison: .newer),
+        AIToolsSamples.plugin(name: "notes"),
+    ])
 
     @Test func aHiddenSectionLeavesTheSidebarTheMenuKeyAndThePaletteTogether() {
         for situation in Self.situations {
@@ -101,6 +108,34 @@ struct AIToolsNavigationTests {
             .updates(.all), .migration, .inventory, .rollback, .uninstall, .cleanup, .logs, .history, .rules, .schedule,
         ])
         #expect(WegaMenuNavigation.shiftedZero == .sources)
+    }
+
+    @Test func theSidePanelNeedsAListAndEveryClickOnARowOpensIt() async {
+        let wega = AIToolsStoreFixture()
+        defer { wega.tearDown() }
+        #expect(!SidebarSelection.aiTools.offersInspector(aiToolsHasList: AIToolsWindowFacts(wega.store).hasList))
+        await wega.check(.result(Self.twoNewer))
+        #expect(SidebarSelection.aiTools.offersInspector(aiToolsHasList: AIToolsWindowFacts(wega.store).hasList))
+
+        for hasList in [false, true] {
+            #expect(SidebarSelection.updates(.cli).offersInspector(aiToolsHasList: hasList))
+            #expect(SidebarSelection.inventory.offersInspector(aiToolsHasList: hasList))
+            #expect(!SidebarSelection.logs.offersInspector(aiToolsHasList: hasList))
+        }
+
+        var chosen: AIToolsPluginID?
+        var isPanelOpen = false
+        let rows = Binding { chosen } set: { chosen = $0 }
+            .opening(Binding { isPanelOpen } set: { isPanelOpen = $0 })
+        let plugin = Self.twoNewer.plugins[0].id
+        rows.wrappedValue = plugin
+        #expect(chosen == plugin && isPanelOpen)
+        isPanelOpen = false
+        rows.wrappedValue = plugin
+        #expect(isPanelOpen, "a click on the row already chosen opens a closed panel again")
+        isPanelOpen = false
+        rows.wrappedValue = nil
+        #expect(chosen == nil && !isPanelOpen, "a plugin that is gone opens nothing")
     }
 }
 

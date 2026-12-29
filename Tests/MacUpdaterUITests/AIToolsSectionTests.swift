@@ -173,4 +173,28 @@ struct AIToolsSectionTests {
         #expect(AIToolsSectionText.keptSelection(gone.id, section: .list, result: result) == nil)
         #expect(AIToolsSectionText.keptSelection(plugin.id, section: .off, result: result) == nil)
     }
+
+    @Test func theEndOfARefreshIsAnnouncedOnceWithTheTextAtTheCatalog() {
+        let catalog = AIToolsSamples.catalog()
+        func announcement(_ before: AIToolsRefreshState?, _ after: AIToolsRefreshState?) -> (said: String?, shown: String) {
+            let context = AIToolsRefreshContext(
+                commandFound: true, isCurrent: true, refreshes: after.map { [catalog.name: $0] } ?? [:])
+            let said = AIToolsSectionText.announcement(
+                from: before.map { [catalog.name: $0] } ?? [:], in: context, catalogs: [catalog], now: Self.nextDay)
+            return (said, AIToolsCatalogText.control(for: catalog, in: context, now: Self.nextDay).text)
+        }
+        withLanguage(.pl) {
+            for outcome in AIToolsRefreshOutcome.allCases where outcome != .stopped {
+                let end = announcement(.running, .ended(outcome))
+                #expect(end.said == end.shown, "\(outcome)")
+            }
+            #expect(announcement(.running, .ended(.unreachable)).said?
+                .hasPrefix("Nie udało się odświeżyć katalogu.") == true)
+            #expect(announcement(.running, .ended(.stopped)).said == nil)
+            #expect(announcement(.running, nil).said == nil)
+            #expect(announcement(nil, .running).said == nil)
+            #expect(announcement(.running, .running).said == nil)
+            #expect(announcement(.ended(.done), .ended(.done)).said == nil)
+        }
+    }
 }

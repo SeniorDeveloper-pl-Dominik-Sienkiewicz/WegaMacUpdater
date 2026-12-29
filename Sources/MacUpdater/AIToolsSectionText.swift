@@ -118,6 +118,21 @@ enum AIToolsSectionText {
         return selection
     }
 
+    /// What VoiceOver hears when a refresh ends: the text at its catalog. A stopped one says
+    /// nothing, and neither does a state that only disappears.
+    static func announcement(
+        from before: [String: AIToolsRefreshState], in context: AIToolsRefreshContext, catalogs: [AIToolsCatalog],
+        now: Date
+    ) -> String? {
+        let ended = catalogs.first { catalog in
+            guard before[catalog.name] == .running, case .ended(let outcome) = context.refreshes[catalog.name] else {
+                return false
+            }
+            return outcome != .stopped
+        }
+        return ended.map { AIToolsCatalogText.control(for: $0, in: context, now: now).text }
+    }
+
     /// The same sentence on the screen of the cause and in the warning over a previous result.
     private static func cause(_ failure: AIToolsCheckFailure) -> String {
         switch failure {

@@ -27,6 +27,7 @@ struct SidebarLayoutTests {
         }
         #expect(SidebarSelection.updates(.cli).sidebarGroup == .library)
         #expect(SidebarSelection.inventory.sidebarGroup == .library)
+        #expect(SidebarSelection.aiTools.sidebarGroup == .library)
         #expect(SidebarSelection.history.sidebarGroup == .library)
         #expect(SidebarSelection.sources.sidebarGroup == .diagnostics)
         #expect(SidebarSelection.logs.sidebarGroup == .diagnostics)
@@ -64,7 +65,7 @@ struct SidebarLayoutTests {
 
     @Test func readingOrderAndKeyboardNumbersAreIndependent() {
         let rows = SidebarFocusPolicy.orderedSelections.filter { $0 == $0.sidebarRow }
-        #expect(rows == [.updates(.all), .inventory, .history, .rollback, .migration, .uninstall, .cleanup, .rules, .schedule, .logs, .sources])
+        #expect(rows == [.updates(.all), .inventory, .aiTools, .history, .rollback, .migration, .uninstall, .cleanup, .rules, .schedule, .logs, .sources])
         #expect(WegaMenuNavigation.numberedDestinations == [
             .updates(.all), .migration, .inventory, .rollback, .uninstall, .cleanup, .logs, .history, .rules, .schedule,
         ])

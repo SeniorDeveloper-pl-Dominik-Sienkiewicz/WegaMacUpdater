@@ -39,10 +39,12 @@ enum PaletteCommand: Hashable {
         }
     }()
 
-    static func matches(_ query: String) -> [Self] {
+    /// A hidden „Narzędzia AI” is left out, whatever the query.
+    static func matches(_ query: String, aiToolsVisible: Bool = false) -> [Self] {
         let tokens = normalized(query).split(whereSeparator: \.isWhitespace)
         return catalog.compactMap { entry in
-            tokens.allSatisfy { entry.keywords.contains($0) } ? entry.command : nil
+            guard aiToolsVisible || entry.command != .show(.aiTools) else { return nil }
+            return tokens.allSatisfy { entry.keywords.contains($0) } ? entry.command : nil
         }
     }
 
@@ -53,14 +55,21 @@ enum PaletteCommand: Hashable {
 }
 
 struct PaletteCursor {
+    private let aiToolsVisible: Bool
     var query = "" {
         didSet {
-            results = PaletteCommand.matches(query)
+            results = PaletteCommand.matches(query, aiToolsVisible: aiToolsVisible)
             index = 0
         }
     }
-    private(set) var results = PaletteCommand.matches("")
+    private(set) var results: [PaletteCommand]
     private var index = 0
+
+    init(aiToolsVisible: Bool = false) {
+        self.aiToolsVisible = aiToolsVisible
+        results = PaletteCommand.matches("", aiToolsVisible: aiToolsVisible)
+    }
+
     var selected: PaletteCommand? { results.isEmpty ? nil : results[index] }
 
     mutating func move(by offset: Int) {

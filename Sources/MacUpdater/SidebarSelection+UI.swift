@@ -11,6 +11,7 @@ extension SidebarSelection {
         case .updates:   return .update
         case .migration: return .migration
         case .inventory: return .inventory
+        case .aiTools:   return .aiTools
         case .history:   return .history
         case .rollback:  return .rollback
         case .uninstall: return .uninstall
@@ -28,6 +29,7 @@ extension SidebarSelection {
         case .updates:            return tr("Aktualizacje")
         case .migration:          return tr("Do Homebrew")
         case .inventory:          return tr("Spis aplikacji")
+        case .aiTools:            return tr("Narzędzia AI")
         case .history:            return tr("Historia")
         case .rollback:           return tr("Cofnij aktualizacje")
         case .uninstall:          return tr("Odinstaluj aplikacje")
@@ -51,6 +53,7 @@ extension SidebarSelection {
         case .updates(.attention): return "exclamationmark.triangle"
         case .migration:          return "arrow.right.doc.on.clipboard"
         case .inventory:          return "tablecells"
+        case .aiTools:            return "puzzlepiece.extension"
         case .history:            return "clock.arrow.circlepath"
         case .rollback:           return "arrow.uturn.backward.circle"
         case .uninstall:          return "trash"
@@ -72,6 +75,7 @@ extension SidebarSelection {
         case .cleanup:   return .cleanup
         case .migration: return .migration
         case .inventory: return .inventory
+        case .aiTools:   return .aiTools
         case .rules:     return .rules
         case .schedule:  return .schedule
         case .sources:   return .sources
@@ -94,5 +98,19 @@ extension SidebarSelection {
     func applyingSidebarPick(_ pick: SidebarSelection) -> SidebarSelection {
         if case .updates = pick, case .updates = self { return self }
         return pick
+    }
+}
+
+/// „Narzędzia AI” is the one destination that can be hidden, and the one whose side panel depends on
+/// what the screen shows. Both come in as values, because a destination knows no store.
+extension SidebarSelection {
+    /// Where the window goes with this selection: a hidden section gives way to the first screen.
+    func reachable(aiToolsVisible: Bool) -> SidebarSelection {
+        self == .aiTools && !aiToolsVisible ? .initial : self
+    }
+
+    /// Whether the side panel can be opened here.
+    func offersInspector(aiToolsHasList: Bool) -> Bool {
+        tab.supportsInspector && (self != .aiTools || aiToolsHasList)
     }
 }

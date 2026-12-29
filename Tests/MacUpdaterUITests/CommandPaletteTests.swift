@@ -30,6 +30,18 @@ struct CommandPaletteTests {
         #expect(cursor.selected == .show(.rules))
     }
 
+    /// „Narzędzia AI” can be hidden. The first list, before any input, follows that as well.
+    @Test(arguments: [AppLanguage.pl, .en])
+    func aHiddenSectionIsNeitherListedNorFound(_ language: AppLanguage) {
+        LocalizedStrings.withScopedLanguage(language) {
+            #expect(PaletteCommand.matches("AI Tools", aiToolsVisible: true) == [.show(.aiTools)])
+            #expect(PaletteCommand.matches("AI Tools", aiToolsVisible: false).isEmpty)
+            let everything = PaletteCursor(aiToolsVisible: true).results
+            #expect(everything.contains(.show(.aiTools)))
+            #expect(PaletteCursor(aiToolsVisible: false).results == everything.filter { $0 != .show(.aiTools) })
+        }
+    }
+
     @Test func pendingReviewAndBusyCleanupBlockOnlyTheAffectedCommands() {
         let blocked = PaletteAvailability(canStartCheck: true, reviewPending: true, cleanupIdle: false)
         #expect(!blocked.allows(.scan))

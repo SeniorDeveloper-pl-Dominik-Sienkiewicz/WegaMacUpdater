@@ -31,6 +31,10 @@ struct WegaMacUpdaterApp: App {
     /// switch does not close a panel the user opened. `@State` on the scene — never persisted —
     /// keeps every launch starting closed, which `ContentView.showsInspectorAtLaunch` demands.
     @State private var showInspector: Bool = ContentView.showsInspectorAtLaunch
+    /// The plugins of Claude Code, one store for every scene. It looks for Claude Code while it is
+    /// created, so the first frame already knows whether „Narzędzia AI” is visible.
+    @State private var aiTools = AIToolsStore.shared
+    private var plugins: AIToolsWindowFacts { AIToolsWindowFacts(aiTools) }
 
     // Deliberately no `init()`. The askpass helper and the sudo shim used to be written into
     // Application Support here, on every launch, before the user had authorised anything.
@@ -39,9 +43,10 @@ struct WegaMacUpdaterApp: App {
 
     var body: some Scene {
         WindowGroup(id: "main") {
-            ContentView(showInspector: $showInspector)
+            ContentView(showInspector: $showInspector, aiTools: plugins)
                 .environmentObject(model)
                 .environment(localization)
+                .environment(aiTools)
                 .environmentObject(policies)
                 .environmentObject(scan)
                 .environmentObject(inventory)
@@ -72,7 +77,7 @@ struct WegaMacUpdaterApp: App {
         // The menu itself is `WegaCommands`; it reads `@FocusedValue`s the view tree publishes,
         // which a `Commands` conformer can do and this `.commands` closure cannot.
         .commands {
-            WegaCommands(commandCenter: commandCenter)
+            WegaCommands(commandCenter: commandCenter, aiToolsVisible: plugins.isVisible)
         }
 
         Settings {
@@ -80,6 +85,7 @@ struct WegaMacUpdaterApp: App {
                 .environmentObject(scan)
                 .environmentObject(model)
                 .environment(localization)
+                .environment(aiTools)
                 .environmentObject(policies)
                 .id(localization.language)
                 .tint(Color.wegaHoney)
@@ -94,7 +100,7 @@ struct WegaMacUpdaterApp: App {
         .windowResizability(.contentSize)
 
         MenuBarExtra {
-            MenuBarPanel(agent: menuBar)
+            MenuBarPanel(agent: menuBar, newerPlugins: plugins.newerPlugins, openPlugins: NotificationRouter.shared.openAITools)
                 .id(localization.language)
                 .environment(localization)
                 .wegaAppearance()
@@ -103,7 +109,7 @@ struct WegaMacUpdaterApp: App {
                 count: menuBar.updateCount, isChecking: menuBar.isChecking, failed: menuBar.lastCheckFailed,
                 incomplete: menuBar.lastCheckIncomplete, lastCheck: menuBar.lastCheck, run: menuBar.windowRun,
                 securityCount: menuBar.outdatedEntries.filter(\.possibleSecurityFix).count,
-                windowScanning: menuBar.windowScanRunning
+                windowScanning: menuBar.windowScanRunning, newerPlugins: plugins.newerPlugins
             ))
         }
         .menuBarExtraStyle(.window)
@@ -136,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // is set is dropped, not queued, so a late install loses the very click it exists for.
         NotificationRouter.install()
         registerMutationSources()
+        startPluginChecks()
         // LT-01 — settle whatever a crash, kill or power loss left mid-upgrade *before*
         // the background agent starts scheduling new rounds over an unknown disk state.
         // The agent's start is deferred until recovery is done; a typical launch has
@@ -201,6 +208,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MutationGuard.shared.addProbe(tr("aktualizacja Homebrew")) { UpgradeMutex.shared.isBusy }
     }
 
+    /// One plugin check now, then one beside every app check, in the window or in the background. The
+    /// connection is made here and not in `MenuBarAgent`, so an agent built by a test reads no profile.
+    /// It waits for neither a window nor the first-run guide, because it only reads files.
+    private func startPluginChecks() {
+        let agent = MenuBarAgent.shared
+        AIToolsStore.shared.start(following: [
+            agent.$isChecking.eraseToAnyPublisher(),
+            agent.$windowScanRunning.eraseToAnyPublisher(),
+        ])
+    }
+
     /// Every branch has to end in a reply — a `.terminateLater` that never answers is a
     /// log-out that hangs until macOS force-quits the app.
     private func resolveQuitDuringMutation() {
@@ -250,4 +268,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             WegaLog.debug(.app, "app-catalog refresh: \(String(describing: outcome))")
         }
     }
+}
+
+extension NotificationRouter {
+    /// The plugins row of the menu bar panel: brings the window to „Narzędzia AI”.
+    @MainActor
+    func openAITools() { route(to: .aiTools) }
 }

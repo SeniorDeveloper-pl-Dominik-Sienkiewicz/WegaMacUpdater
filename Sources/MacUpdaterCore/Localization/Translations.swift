@@ -35,6 +35,7 @@ public enum Translations {
         ("runDecisions", runDecisions),
         ("inspectorCard", inspectorCard),
         ("reviewSummary", reviewSummary),
+        ("aiTools", aiTools),
         ("updateTable", updateTable),
         ("updateChrome", updateChrome),
         ("operations", operations),

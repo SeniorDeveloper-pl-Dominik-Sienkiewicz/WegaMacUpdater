@@ -7,7 +7,7 @@ import Observation
 /// menu bar.
 ///
 /// A plugin check runs beside the app check and shares nothing with it, so neither can delay or
-/// fail the other. Checks may overtake each other. Every
+/// fail the other. Checks may overtake each other, and the switch may be moved at any moment. Every
 /// start therefore takes the next number, and so does everything that ends a check early; what
 /// comes back under an older number is dropped, in memory and on disk.
 @MainActor
@@ -26,10 +26,15 @@ final class AIToolsStore {
         case afterFailure(AIToolsCheckFailure)
     }
 
+    private static let settingKey = "wega.aiTools.claudeCode.v1"
+
     private(set) var result: AIToolsCheckResult?
     private(set) var age = Age.current
     /// The running refresh and the last outcomes, by the name of the catalog.
     private(set) var refreshes: [String: AIToolsRefreshState] = [:]
+    /// What the user chose, or `nil` while the switch was never moved. The switch is then drawn
+    /// from detection, which is not a choice and is not stored.
+    private(set) var setting: Bool?
     /// The newest check while it runs; a replaced one is no longer here, even if it has not ended.
     private(set) var runningCheck: Task<Void, Never>?
 
@@ -65,10 +70,12 @@ final class AIToolsStore {
         self.defaults = defaults
         self.now = now
         let probe = prober.probe()
+        let setting = defaults.object(forKey: Self.settingKey) as? Bool
         self.probe = probe
+        self.setting = setting
         awaitsCheckAfterNotFound = !probe.isFound
         guard let saved = results.load() else { return }
-        if probe.isFound {
+        if probe.isFound, setting != false {
             result = saved
             age = .restored
         } else {
@@ -80,6 +87,7 @@ final class AIToolsStore {
 
     var section: Section {
         guard isClaudeCodeFound else { return .notFound }
+        if setting == false { return .off }
         if let result, !result.plugins.isEmpty { return .list }
         // Before the empty result: a list that cannot be read is never shown as zero plugins.
         switch age {
@@ -100,7 +108,11 @@ final class AIToolsStore {
     /// The one number for the sidebar and the menu bar. A previous result gives none.
     var newerCount: Int { age == .current ? result?.newerCount ?? 0 : 0 }
 
+    var isSectionVisible: Bool { setting == true || isClaudeCodeFound }
+
     var hasList: Bool { section == .list }
+
+    var isSwitchOn: Bool { setting ?? isClaudeCodeFound }
 
     // MARK: - Triggers
 
@@ -119,6 +131,18 @@ final class AIToolsStore {
 
     func checkAgain() { startCheck() }
 
+    func setSwitch(_ on: Bool) {
+        defaults.set(on, forKey: Self.settingKey)
+        setting = on
+        if on {
+            startCheck()
+        } else {
+            replaceRunningCheck()
+            forgetResult()
+            results.save(nil)
+        }
+    }
+
     /// Looks for Claude Code without reading its plugins.
     func probeAgain() {
         probe = prober.probe()
@@ -129,7 +153,7 @@ final class AIToolsStore {
 
     private func startCheck() {
         probeAgain()
-        guard isClaudeCodeFound else { return }
+        guard isClaudeCodeFound, setting != false else { return }
         let run = replaceRunningCheck()
         let commandFound = isCommandFound
         let time = now()

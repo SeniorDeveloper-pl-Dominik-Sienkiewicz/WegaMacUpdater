@@ -8,7 +8,7 @@ import WegaTestSupport
 @Suite("Settings cards on the Wega card")
 struct SettingsCardsOnWegaCardTests {
     private static let cardFiles = [
-        "AIToolsSettingsCard", "BackgroundUpdateConsentSettingsCard","CleanupProjectRootsSettingsCard", "CleanupTCCMapSettingsCard",
+        "AIToolsSettingsCard", "BackgroundUpdateConsentSettingsCard", "CleanupProjectRootsSettingsCard", "CleanupTCCMapSettingsCard",
         "CrashReportingSettingsCard", "LaunchAtLoginSettingsCard", "LaunchSmokeTestSettingsCard",
         "NotificationsSettingsCard", "ResourceGateSettingsCard", "ScanDirectoriesSettingsCard",
         "TrustSettingsCard", "ReadinessCard",

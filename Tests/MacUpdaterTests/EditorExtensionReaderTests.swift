@@ -89,6 +89,19 @@ struct EditorExtensionReaderTests {
         #expect(list.areProfilesReadable)
     }
 
+    @Test func aProfileRecordedTwiceIsReadOnce() async throws {
+        let home = try CleanupTempHome()
+        let tool = entry("acme.tool", "1.0.0", folder: "acme.tool-1.0.0")
+        try install(in: home, ".vscode", [tool])
+        try storage(in: home, profiles: [Profile("own", "Work"), Profile("own", "Play")])
+        try home.file("\(Self.code)/profiles/own/extensions.json", text: array([tool]))
+
+        let list = try await list(of: .vsCode, in: home)
+
+        #expect(list.profiles.map(\.id) == ["own"])
+        #expect(Set(list.extensions.map(\.item)).count == list.extensions.count)
+    }
+
     @Test func aProfileThatCannotBeNamedToTheEditorBlocksADirectChange() async throws {
         let home = try CleanupTempHome()
         let tool = entry("acme.tool", "1.0.0", folder: "acme.tool-1.0.0")

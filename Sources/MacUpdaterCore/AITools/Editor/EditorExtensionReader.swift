@@ -56,7 +56,9 @@ public struct EditorExtensionReader: Sendable {
             if present.contains("extensions.json") {
                 try list.add(files.read("extensions.json", in: folder), profile: nil, block: block)
             }
-            let profiles = (storage?.profiles ?? []).map { profile in
+            // Two records of one folder would give its extensions the same keys.
+            var recorded: Set<String> = []
+            let profiles = (storage?.profiles ?? []).filter { recorded.insert($0.location).inserted }.map { profile in
                 EditorExtensionProfile(
                     id: profile.location,
                     name: profile.name?.value,

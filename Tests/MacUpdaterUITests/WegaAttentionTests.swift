@@ -49,6 +49,8 @@ struct WegaAttentionTests {
         ("MigrationView", ".wegaAttention(confirmingApp != nil || migration.duplicateConfirmation != nil || migration.pendingForceTermination != nil || errorMessage != nil || banner?.variant == .danger)"),
         // Final review I2 — clearing the logs is a removal confirmation (owner's Q4).
         ("LogsView", ".wegaAttention(confirmingClear)"),
+        // The catalog refresh asks before it starts, in the section and in the details panel alike.
+        ("AIToolsRefreshButton", ".wegaAttention(isConfirming)"),
     ]
 
     @Test func everyScreenReportsWhatIsOpenOnIt() throws {

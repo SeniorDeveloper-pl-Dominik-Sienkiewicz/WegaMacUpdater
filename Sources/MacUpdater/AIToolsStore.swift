@@ -44,12 +44,14 @@ final class AIToolsStore {
     /// between, no check runs yet, so the section must not announce a first read.
     private var awaitsCheckAfterNotFound: Bool
 
-    @ObservationIgnored private var newestRun = 0
+    @ObservationIgnored private(set) var newestRun = 0
     /// The newest confirmed refresh, which ends together with its command. A stopped one stays here,
     /// because the next refresh waits for it.
     @ObservationIgnored var refreshTask: Task<Void, Never>?
     /// How the refresh ended, until the check that follows it has read the new date.
     @ObservationIgnored var endedRefresh: AIToolsRefreshEnd?
+    /// The number taken when the switch was last turned off; a refresh confirmed before it is dropped.
+    @ObservationIgnored private(set) var switchedOffRun = 0
     @ObservationIgnored private var subscriptions: [AnyCancellable] = []
 
     private let reader: any AIToolsReading
@@ -143,7 +145,9 @@ final class AIToolsStore {
         if on {
             startCheck()
         } else {
-            replaceRunningCheck()
+            switchedOffRun = replaceRunningCheck()
+            stopRefresh()
+            refreshes = [:]
             forgetResult()
             results.save(nil)
         }

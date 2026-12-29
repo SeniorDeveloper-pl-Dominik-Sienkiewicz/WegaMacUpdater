@@ -166,6 +166,65 @@ struct AIToolsStoreRefreshTests {
         #expect(readingAgain.store.refreshes == [Self.other: .running], "the outcome that was stopped is nobody's")
     }
 
+    @Test func switchingOffStopsTheRefreshAndDropsWhateverEndsLater() async throws {
+        let wega = try await RefreshFixture.withCurrentResult()
+        defer { wega.tearDown() }
+        try await wega.refresh(Self.other, endingWith: .ended(.unreachable))
+        let running = try await wega.beginRefresh(Self.catalog)
+        wega.store.setSwitch(false)
+        #expect(wega.store.refreshes.isEmpty, "the earlier outcome goes too")
+        wega.command.finish(2, with: .ended(.unreachable))
+        await running.value
+        #expect(wega.command.cancelled == [2])
+        wega.store.refreshCatalog(Self.catalog)
+        #expect(wega.store.refreshes.isEmpty)
+        #expect(wega.reader.started == 2, "switched off, nothing is checked")
+
+        let onAgain = try await RefreshFixture.withCurrentResult()
+        defer { onAgain.tearDown() }
+        let dropped = try await onAgain.beginRefresh(Self.catalog)
+        onAgain.store.setSwitch(false)
+        onAgain.store.setSwitch(true)
+        try await onAgain.endCheck(2, with: .result(Self.found))
+        onAgain.store.refreshCatalog(Self.other)
+        let next = try #require(onAgain.store.refreshTask)
+        await Self.letOtherWorkRun()
+        #expect(onAgain.command.begun == [Self.catalog], "the dropped command is still ending")
+        onAgain.command.finish(1, with: .ended(.unreachable))
+        await dropped.value
+        #expect(onAgain.reader.started == 2, "it was dropped, also when the switch is on again")
+        #expect(onAgain.store.refreshes == [Self.other: .running])
+        onAgain.command.finish(2, with: .ended(.done))
+        await next.value
+        try await onAgain.endCheck(3, with: .result(Self.found))
+        #expect(onAgain.store.refreshes == [Self.other: .ended(.done)])
+
+        let offWhileWaiting = try await RefreshFixture.withCurrentResult()
+        defer { offWhileWaiting.tearDown() }
+        _ = try await offWhileWaiting.beginRefresh(Self.catalog)
+        offWhileWaiting.store.stopRefresh()
+        offWhileWaiting.store.refreshCatalog(Self.other)
+        let waiting = try #require(offWhileWaiting.store.refreshTask)
+        offWhileWaiting.store.setSwitch(false)
+        offWhileWaiting.command.finish(1, with: .ended(.stopped))
+        offWhileWaiting.command.finish(2, with: .ended(.done))
+        await waiting.value
+        #expect(offWhileWaiting.command.begun == [Self.catalog])
+        #expect(offWhileWaiting.reader.started == 1)
+        #expect(offWhileWaiting.store.refreshes.isEmpty)
+
+        let offWhileReading = try await RefreshFixture.withCurrentResult()
+        defer { offWhileReading.tearDown() }
+        let ended = try await offWhileReading.beginRefresh(Self.catalog)
+        offWhileReading.command.finish(1, with: .ended(.unreachable))
+        await ended.value
+        let check = try #require(offWhileReading.store.runningCheck)
+        offWhileReading.store.setSwitch(false)
+        offWhileReading.reader.finish(2, with: .result(Self.found))
+        await check.value
+        #expect(offWhileReading.store.refreshes.isEmpty)
+    }
+
     @Test func aRefreshThatWasNotStartedClosesWithoutATextAndIsFollowedByACheck() async throws {
         for end in [AIToolsRefreshEnd.notStarted, .ended(.stopped)] {
             let wega = try await RefreshFixture.withCurrentResult()

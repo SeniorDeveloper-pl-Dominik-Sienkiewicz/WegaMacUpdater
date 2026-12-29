@@ -18,6 +18,7 @@ extension AIToolsStore {
         }
         refreshes[name] = .running
         let earlier = refreshTask
+        let run = newestRun
         refreshTask = Task { [weak self, refresher] in
             // Every refresh rewrites the same list of catalogs, so a stopped command ends first.
             await earlier?.value
@@ -27,7 +28,7 @@ extension AIToolsStore {
             } else {
                 end = .notStarted
             }
-            self?.finishRefresh(with: Task.isCancelled ? nil : end)
+            self?.finishRefresh(confirmedAfter: run, with: Task.isCancelled ? nil : end)
         }
     }
 
@@ -57,8 +58,9 @@ extension AIToolsStore {
     /// The catalog whose row shows a running refresh.
     private var refreshingCatalog: String? { refreshes.first { $0.value == .running }?.key }
 
-    /// `end` is `nil` for a stopped refresh.
-    private func finishRefresh(with end: AIToolsRefreshEnd?) {
+    /// `end` is `nil` for a stopped refresh. `run` was the newest run number at the confirmation.
+    private func finishRefresh(confirmedAfter run: Int, with end: AIToolsRefreshEnd?) {
+        guard switchedOffRun <= run else { return }
         endedRefresh = end
         startCheck()
     }

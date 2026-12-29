@@ -33,12 +33,14 @@ public struct ClaudeKnownCatalogs: Equatable, Sendable {
         let url: ClaudeTolerant<String>?
     }
 
-    /// `nil` when the list itself is damaged. A damaged catalog stays listed under its name.
+    /// `nil` when the list itself is damaged. A damaged catalog stays listed under its name; one whose
+    /// name is a path is left out, because no plugin can belong to it.
     public static func decode(_ data: Data) -> Self? {
         guard let records = try? JSONDecoder().decode([String: ClaudeTolerant<Record>].self, from: data) else {
             return nil
         }
-        return Self(entries: records.sorted { $0.key < $1.key }.map { entry(name: $0.key, record: $0.value.value) })
+        let named = records.filter { !AIToolsPathText.isPath($0.key) }.sorted { $0.key < $1.key }
+        return Self(entries: named.map { entry(name: $0.key, record: $0.value.value) })
     }
 
     private static func entry(name: String, record: Record?) -> Entry {

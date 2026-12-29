@@ -95,9 +95,12 @@ The command is needed only for a refresh. Without it the plugins are listed as u
 ### Identity and scope
 
 - **Identity.** The key of an install is `name@catalog`, as the CLI shows it in its `id`. It is split at its last `@`.
-  The key has no `@`, an empty part, or a `scope` that is missing or not text: the entry is incomplete. It is listed under
-  the text that could be read, is marked as needing attention and can never be written to. It is not counted among the
-  other scopes.
+  The key has no `@`, an empty part, a part that is a path, or a `scope` that is missing or not text: the entry is
+  incomplete. It is listed under the text that could be read, is marked as needing attention and can never be written to.
+  It is not counted among the other scopes.
+- **Paths in names and versions.** A text that begins with `/`, `~` or `file:` (any letter case) is a path, and Wega
+  neither shows nor saves it. A key that is a path is listed under its last component, a path after an `@` is cut off, a
+  catalog whose name is a path is left out of the catalogs, and a version that is a path states nothing.
 - **Scope.** Only the scope `user` becomes a row. Every other scope is only counted, one per entry.
 - **Scopes seen** in the CLI list: `user`, `project`, `local` and `synced`. The `project` and `local` installs carry the
   project folder as `projectPath`. The `synced` items are managed by claude.ai.
@@ -141,7 +144,7 @@ proves only that the catalog changed.
 
 ### How Wega compares an install with its catalog
 
-- Wega takes the install's version from `version`, unless it is empty, `unknown` or a revision. It takes the install's
+- Wega takes the install's version from `version`, unless it is empty, `unknown`, a path or a revision. It takes the install's
   revision from `version` when that is a revision, otherwise from `gitCommitSha` when that is one. A revision is exactly 12
   or 40 hexadecimal characters.
 - The catalog gives its answer from the first source that answers: the plugin's `plugin.json`, then the entry's

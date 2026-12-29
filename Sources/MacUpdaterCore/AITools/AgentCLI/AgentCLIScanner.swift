@@ -3,7 +3,7 @@ import Foundation
 /// Finds the copies of the agent commands and who owns each. It reads links and the version files
 /// next to a copy; it runs nothing and changes nothing.
 public struct AgentCLIScanner: Sendable {
-    private struct Command {
+    struct Command {
         let agent: AIToolsAgent
         let name: String
         let npmPackage: String
@@ -11,7 +11,7 @@ public struct AgentCLIScanner: Sendable {
         let casks: Set<String>
     }
 
-    private static let commands = [
+    static let commands = [
         Command(
             agent: .claudeCode, name: "claude", npmPackage: "@anthropic-ai/claude-code",
             formulas: [], casks: ["claude-code"]

@@ -625,7 +625,8 @@ struct RunReportStoreTests {
         }
         let updating = executableSource(try source("Sources/MacUpdater/ScanStore+Updating.swift"))
         let opens = try #require(updating.range(of: "func report(run: UpdateRunOutcome, planned:"))
-        #expect(updating[opens.upperBound...].prefix(900).contains("setRunReport(report)"), "the report opens it")
+        let reportEnd = updating.range(of: "\n    }\n", range: opens.upperBound..<updating.endIndex)?.lowerBound ?? opens.upperBound
+        #expect(updating[opens.upperBound..<reportEnd].contains("setRunReport(report)"), "the report opens it")
     }
 
     /// Final review C1 — the failure log's headline and per-item lines come from the report, so

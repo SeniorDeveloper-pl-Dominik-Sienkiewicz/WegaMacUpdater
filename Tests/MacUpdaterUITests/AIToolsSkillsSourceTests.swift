@@ -105,6 +105,16 @@ struct AIToolsSkillsSourceTests {
         }
     }
 
+    @Test func aSkillOfACodexPluginOffersNoPluginOfClaudeCode() throws {
+        let plugin = try #require(AIToolsPluginIdentity(key: "review@market", scope: .user))
+        let skill = AIToolsSkill(name: "check", agent: .codex, origin: .plugin(plugin), folder: "/nowhere/check", isLink: false)
+
+        let entry = Self.entries(AIToolsSkillsText.page(for: AIToolsSkillsFindings(skills: [.init(skill: skill)]))).first
+
+        #expect(entry?.name == "check")
+        #expect(entry?.action == nil)
+    }
+
     @Test func aLockThatCannotBeReadIsANote() async throws {
         let fixture = try ClaudeProfileFixture("page-lock")
         defer { fixture.tearDown() }

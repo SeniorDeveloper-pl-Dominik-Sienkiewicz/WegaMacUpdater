@@ -32,6 +32,15 @@ struct AgentCLIUpdateCheckTests {
     }
 
     @Test
+    func onlyThePackagesOfAgentCommandsAreLookedAt() {
+        let agents = [("codex", OutdatedItem.Kind.formula), ("claude-code", .cask), ("@google/gemini-cli", .npm)]
+        #expect(agents.allSatisfy { AgentCLIScanner.isAgentPackage(key: UpdatePlanner.key(name: $0.0, kind: $0.1)) })
+        // The app and the command share a name, not a package.
+        let others = [("claude", OutdatedItem.Kind.cask), ("claude-code", .formula), ("codex", .npm), ("wget", .formula)]
+        #expect(!others.contains { AgentCLIScanner.isAgentPackage(key: UpdatePlanner.key(name: $0.0, kind: $0.1)) })
+    }
+
+    @Test
     func theActiveCopyAtTheNewVersionIsTheOnlyFullSuccess() {
         #expect(check([formula("0.180.0")]) == check([formula("0.181.0")]))
         #expect(check([formula("0.180.0")])?.outcome == .updated)

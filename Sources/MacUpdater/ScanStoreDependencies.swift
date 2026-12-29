@@ -93,6 +93,9 @@ struct ScanStoreDependencies {
     var resourceDecision: @MainActor (
         [String], [String: DownloadSizeProbeResult], [String: URL]
     ) async -> DownloadGate.Decision = { await DownloadResourcePreflight.decision(tokens: $0, downloadSizes: $1, appPaths: $2) }
+    /// Which copy of an agent's command Terminal runs, looked at around a run that updates such a
+    /// package. `nil` looks at nothing.
+    var agentCommands: AgentCommandCheck?
 
     static let live = ScanStoreDependencies(
         operations: .shared,
@@ -118,6 +121,7 @@ struct ScanStoreDependencies {
         },
         catalogStamp: .defaults(.standard),
         reportWindowScanRunning: { MenuBarAgent.shared.setWindowScanRunning($0) },
-        sudoPolicyDistrust: { SudoPasswordPromptGate.shared.check() }
+        sudoPolicyDistrust: { SudoPasswordPromptGate.shared.check() },
+        agentCommands: .live
     )
 }

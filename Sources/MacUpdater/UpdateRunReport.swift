@@ -30,6 +30,8 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
     var wasHeldForPassword = false
     var wasHeldForSafety = false
     var appStoreHandoff: AppStoreHandoff?
+    /// Which copy Terminal runs after the update of an agent's package; `nil` for every other row.
+    var agentCommand: AgentCLIUpdateCheck.Outcome?
     /// `.publisherChanged` only: what the check after the run said about it. `.confirmed` for
     /// every other verdict (Core's `applyRescan` already folded the check into those).
     let checkAnswer: UpdateRunCheckAnswer
@@ -46,7 +48,7 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
         guard let verdict else { return .notStarted }
         switch verdict {
         case .succeeded:
-            return .updated
+            return runsAnotherCopy ? .notConfirmed : .updated
         case .publisherChanged:
             switch checkAnswer {
             case .confirmed:   return .publisherReview
@@ -63,6 +65,11 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
              .executionFailedWithPublisherChange, .rollbackFailed:
             return .failed
         }
+    }
+
+    /// The package was updated, but Terminal starts another copy of the command, or an older one.
+    var runsAnotherCopy: Bool {
+        verdict == .succeeded && (agentCommand == .anotherCopyActive || agentCommand == .activeStillOld)
     }
 
     /// A changed publisher needs attention even when the check confirmed the new version.
@@ -170,6 +177,16 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
     }
 
     private func updatedNote(undo: UndoableUpdate?) -> String {
+        switch agentCommand {
+        case .anotherCopyActive?:
+            return tr("zaktualizowano, ale Terminal uruchamia inną kopię — zobacz „Programy” w Narzędziach AI")
+        case .activeStillOld?:
+            return tr("zaktualizowano, ale Terminal nadal uruchamia starą wersję — zobacz „Programy” w Narzędziach AI")
+        case .unknown?:
+            return tr("zaktualizowano, ale nie wiem, którą kopię uruchamia Terminal")
+        case .updated?, nil:
+            break
+        }
         if let undo { return trf("kopia do %@", undo.expiresAt.formatted(date: .abbreviated, time: .omitted)) }
         if kind == .cask, DockerDesktopMutationGate.isDocker(token: name) {
             return tr("Pakiety zainstalowane. Gotowość silnika Docker nie była sprawdzana.")
@@ -199,6 +216,7 @@ struct UpdateRunReport: Equatable, Sendable {
     static func make(planned: [OutdatedItem], summary: UpdateRunSummary,
                      skippedKeys: Set<String> = [], heldForPasswordKeys: Set<String> = [],
                      heldForSafetyKeys: Set<String> = [], appStoreHandoffs: [String: AppStoreHandoff] = [:],
+                     agentCommands: [String: AgentCLIUpdateCheck.Outcome] = [:],
                      wasStopped: Bool = false,
                      startedAt: Date? = nil, finishedAt: Date,
                      caskOperationID: UUID? = nil, caskAppPaths: [String: URL] = [:],
@@ -216,6 +234,7 @@ struct UpdateRunReport: Equatable, Sendable {
                 wasHeldForPassword: heldForPasswordKeys.contains(item.key),
                 wasHeldForSafety: heldForSafetyKeys.contains(item.key),
                 appStoreHandoff: appStoreHandoffs[item.key],
+                agentCommand: agentCommands[item.key],
                 checkAnswer: checkAnswer(for: verdict, key: item.key,
                                          stillOutdatedKeys: stillOutdatedKeys, confirmed: confirmed),
                 appPath: item.kind == .cask ? caskAppPaths[item.name] : nil,
@@ -272,6 +291,7 @@ struct UpdateRunReport: Equatable, Sendable {
                     : entry.wasSkipped ? "zatrzymano przed startem" : "nie uruchomiono — żaden etap aktualizacji nie objął tej pozycji"
                 return "\(entry.name): \(reason)"
             }
+            if entry.runsAnotherCopy { return "\(entry.name): zaktualizowano, ale Terminal uruchamia inną lub starszą kopię" }
             guard case .publisherChanged = verdict, entry.result != .publisherReview else { return nil }
             let check = entry.checkAnswer == .stillListed
                 ? "nadal widnieje jako nieaktualne po skanie kontrolnym"
@@ -286,6 +306,12 @@ struct UpdateRunReport: Equatable, Sendable {
         status == .incomplete && count(.publisherReview) > 0 && count(.publisherReview) + updatedCount == plannedCount
     }
 
+    /// Every package was updated, but Terminal runs another or an older copy of an agent's command.
+    var agentCommandReviewOnly: Bool {
+        status == .incomplete && entries.contains(where: \.runsAnotherCopy)
+            && entries.allSatisfy { $0.runsAnotherCopy || $0.result == .updated }
+    }
+
     var onlyAppStoreHandoffsRemain: Bool {
         !wasStopped && entries.contains { $0.appStoreHandoff != nil }
             && entries.allSatisfy { $0.appStoreHandoff != nil || $0.result == .updated }
@@ -296,6 +322,7 @@ struct UpdateRunReport: Equatable, Sendable {
         if publisherReviewOnly {
             return unsettledPublisherChanges.isEmpty ? tr("Zaufano nowemu podpisowi") : tr("Sprawdź wydawcę")
         }
+        if agentCommandReviewOnly { return tr("Sprawdź, co uruchamia Terminal") }
         switch status {
         case .finished:   return trp("Zaktualizowano %@ pakietów", updatedCount)
         case .incomplete: return tr("Aktualizacja niekompletna")
@@ -307,7 +334,7 @@ struct UpdateRunReport: Equatable, Sendable {
     /// says when the run ends. The summary shows this one, not Wega's current line, which a
     /// sidebar click or the check after an undo replaces while the summary stays open.
     var wegaLine: String {
-        if publisherReviewOnly || onlyAppStoreHandoffsRemain { return statusTitle }
+        if publisherReviewOnly || onlyAppStoreHandoffsRemain || agentCommandReviewOnly { return statusTitle }
         switch status {
         case .finished:   return trp("Gotowe! %@ pakietów odświeżonych.", updatedCount)
         case .incomplete: return tr("Część pakietów się nie zaktualizowała.")

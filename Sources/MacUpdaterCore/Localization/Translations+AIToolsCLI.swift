@@ -35,5 +35,11 @@ extension Translations {
         "instalator producenta": "vendor installer",
         "kopia w aplikacji %@": "copy inside %@",
         "nieustalone pochodzenie": "origin unknown",
+        "zaktualizowano, ale Terminal uruchamia inną kopię — zobacz „Programy” w Narzędziach AI":
+            "updated, but Terminal runs another copy — see “Programs” in AI Tools",
+        "zaktualizowano, ale Terminal nadal uruchamia starą wersję — zobacz „Programy” w Narzędziach AI":
+            "updated, but Terminal still runs the old version — see “Programs” in AI Tools",
+        "zaktualizowano, ale nie wiem, którą kopię uruchamia Terminal": "updated, but I don't know which copy Terminal runs",
+        "Sprawdź, co uruchamia Terminal": "Check what Terminal runs",
     ]
 }

@@ -10,6 +10,7 @@ extension AIToolsSourcesStore {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let providers: [any AIToolsSourceProviding] = [
             AIToolsSkillsSource(home: home),
+            AIToolsAgentCLISource.live(),
             AIToolsCodexSource(home: home),
             AIToolsEditorSource(home: home),
             AIToolsMCPSource.live(home: home),

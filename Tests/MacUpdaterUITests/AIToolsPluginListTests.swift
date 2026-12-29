@@ -128,4 +128,57 @@ struct AIToolsPluginListTests {
             #expect(Text.spoken(equal) == "notes-sync, example-tools, Matches the catalog, 1.2.0")
         }
     }
+
+    @Test("The sentence about scopes counts the others and names them projects only when all are")
+    func scopes() {
+        func result(_ count: Int, projectsOnly: Bool = true) -> AIToolsCheckResult {
+            AIToolsSamples.result(otherScopeCount: count, otherScopesAreProjectsOnly: projectsOnly)
+        }
+        withLanguage(.pl) {
+            #expect(Text.scopeSentence(result(0)) == "Pokazuję pluginy zainstalowane dla Ciebie.")
+            #expect(Text.scopeSentence(result(3))
+                == "Pokazuję pluginy zainstalowane dla Ciebie. 3 inne należą do projektów, więc ich tu nie ma.")
+            #expect(Text.scopeSentence(result(3, projectsOnly: false))
+                == "Pokazuję pluginy zainstalowane dla Ciebie. 3 inne mają inny zakres, więc ich tu nie ma.")
+            #expect(Text.otherScopes(result(0), withoutList: false) == nil)
+            #expect(Text.otherScopes(result(0), withoutList: true) == nil)
+            #expect(Text.otherScopes(result(1), withoutList: true)
+                == "1 inny należy do projektu, więc go tu nie pokazuję.")
+            #expect(Text.otherScopes(result(5, projectsOnly: false), withoutList: true)
+                == "5 innych ma inny zakres, więc ich tu nie pokazuję.")
+        }
+        withLanguage(.en) {
+            #expect(Text.scopeSentence(result(1))
+                == "I show the plugins installed for you. 1 other belongs to a project, so it is not here.")
+        }
+    }
+
+    @Test("A filter without rows says why, and the whole list never does")
+    func emptyFilter() {
+        withLanguage(.pl) {
+            #expect(AIToolsFilter.allCases.map(Text.emptyText) == [
+                "Żaden plugin nie ma nowszej wersji w katalogu.", "Żaden plugin nie wymaga uwagi.", nil,
+            ])
+        }
+        withLanguage(.en) {
+            #expect(AIToolsFilter.allCases.map(Text.emptyText) == [
+                "No plugin has a newer version in the catalog.", "No plugin needs attention.", nil,
+            ])
+        }
+    }
+
+    @Test("The line above the list says when the files were read, in Wega's language")
+    func checkedLine() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Warsaw"))
+        let date = AIToolsSamples.checkedAt
+        withLanguage(.pl) {
+            #expect(Text.checkedLine(date, now: date, calendar: calendar)
+                == "Sprawdzono dziś, 11:14 · z plików Claude Code na tym Macu, bez połączenia z siecią")
+        }
+        withLanguage(.en) {
+            #expect(Text.checkedLine(date, now: date, calendar: calendar)
+                == "Checked today, 11:14\u{202F}AM · from Claude Code's files on this Mac, without a network connection")
+        }
+    }
 }

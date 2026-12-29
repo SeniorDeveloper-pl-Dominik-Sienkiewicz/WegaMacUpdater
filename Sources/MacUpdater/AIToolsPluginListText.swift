@@ -69,6 +69,40 @@ enum AIToolsPluginListText {
         return parts.joined(separator: ", ")
     }
 
+    /// `nil` for „Wszystkie”: a list without plugins is a screen of its own.
+    static func emptyText(_ filter: AIToolsFilter) -> String? {
+        switch filter {
+        case .available: return tr("Żaden plugin nie ma nowszej wersji w katalogu.")
+        case .attention: return tr("Żaden plugin nie wymaga uwagi.")
+        case .all:       return nil
+        }
+    }
+
+    /// How many installs of other scopes are left out, or `nil` when there are none. The screen
+    /// without plugins (`withoutList`) words it its own way.
+    static func otherScopes(_ result: AIToolsCheckResult, withoutList: Bool) -> String? {
+        let count = result.otherScopeCount
+        guard count > 0 else { return nil }
+        switch (result.otherScopesAreProjectsOnly, withoutList) {
+        case (true, false):  return trp("%@ innych należy do projektów, więc ich tu nie ma.", count)
+        case (false, false): return trp("%@ innych ma inny zakres, więc ich tu nie ma.", count)
+        case (true, true):   return trp("%@ innych należy do projektów, więc ich tu nie pokazuję.", count)
+        case (false, true):  return trp("%@ innych ma inny zakres, więc ich tu nie pokazuję.", count)
+        }
+    }
+
+    /// The sentence below the list.
+    static func scopeSentence(_ result: AIToolsCheckResult) -> String {
+        [tr("Pokazuję pluginy zainstalowane dla Ciebie."), otherScopes(result, withoutList: false)]
+            .compactMap { $0 }
+            .joined(separator: " ")
+    }
+
+    static func checkedLine(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        trf("Sprawdzono %@ · z plików Claude Code na tym Macu, bez połączenia z siecią",
+            AIToolsDates.moment(date, now: now, calendar: calendar))
+    }
+
     private static func detailParts(of plugin: AIToolsPlugin) -> [String] {
         [plugin.catalogName, plugin.isEnabled == false ? tr("wyłączony") : nil].compactMap { $0 }
     }

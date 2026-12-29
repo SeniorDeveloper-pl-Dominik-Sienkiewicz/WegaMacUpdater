@@ -129,6 +129,8 @@ struct AIToolsAdmissionRuleTests {
         try #require(files.contains { $0.lastPathComponent == "AIToolsAdmissionRule.swift" })
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
+            // It recognises the option in a configuration somebody else wrote, and starts nothing.
+            if file.lastPathComponent == "MCPConfigEntry.swift", !text.contains("ProcessRequest") { continue }
             for option in ["\"-y\"", "--yes", "--accept-command"] {
                 #expect(!text.contains(option), "\(file.lastPathComponent) holds \(option)")
             }

@@ -6,7 +6,8 @@ public enum AIToolsItem: Hashable, Sendable {
     /// `agent` is the one whose folder really holds the skill, `nil` for the folder agents share.
     case skill(name: String, agent: AIToolsAgent?)
     case agentCLI(AIToolsAgent)
-    case mcpServer(name: String, agent: AIToolsAgent, scope: AIToolsScope)
+    /// `plugin` is the one that brings the server, `nil` for a server the user configured.
+    case mcpServer(name: String, agent: AIToolsAgent, scope: AIToolsScope, plugin: AIToolsPluginIdentity? = nil)
     /// `profile` is the editor's own identifier of a profile, `nil` for its default one.
     case editorExtension(id: String, editor: AIToolsAgent, profile: String?)
     case model(name: String)
@@ -18,7 +19,8 @@ public enum AIToolsItem: Hashable, Sendable {
             ["plugin", agent.rawValue, identity.scope.name, identity.claudeKey]
         case .skill(let name, let agent): ["skill", agent?.rawValue ?? "shared", name]
         case .agentCLI(let agent): ["cli", agent.rawValue]
-        case .mcpServer(let name, let agent, let scope): ["mcp", agent.rawValue, scope.name, name]
+        case .mcpServer(let name, let agent, let scope, let plugin):
+            ["mcp", agent.rawValue, scope.name, name] + (plugin.map { [$0.claudeKey] } ?? [])
         case .editorExtension(let id, let editor, let profile):
             ["extension", editor.rawValue, profile ?? "", id.lowercased()]
         case .model(let name): ["model", name]

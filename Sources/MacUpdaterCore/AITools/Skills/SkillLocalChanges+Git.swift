@@ -82,13 +82,14 @@ extension AIToolsSkillLocalChanges {
     }
 
     private func answer(_ git: URL, _ repository: String, _ command: [String]) async throws -> String {
+        let options = [
+            "--no-optional-locks", "--no-pager",
+            "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
+            "-C", repository
+        ]
         var request = ProcessRequest(
             executableURL: git,
-            arguments: [
-                "--no-optional-locks", "--no-pager",
-                "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
-                "-C", repository
-            ] + command,
+            arguments: options + command,
             environment: Self.environment(repository: repository),
             inheritParentEnvironment: false,
             timeout: Self.timeLimit,

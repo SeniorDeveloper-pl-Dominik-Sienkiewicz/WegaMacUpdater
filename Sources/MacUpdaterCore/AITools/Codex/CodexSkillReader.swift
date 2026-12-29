@@ -15,16 +15,6 @@ public struct AIToolsCodexSkills: Equatable, Sendable {
 public struct CodexSkillReader: Sendable {
     private static let clientFolders = [".system", "synced"]
 
-    private struct Lock: Decodable {
-        struct Entry: Decodable {
-            let source: String?
-            let skillFolderHash: String?
-        }
-
-        let version: Int
-        let skills: [String: Entry]
-    }
-
     private struct Place {
         let name: String
         let folder: ClaudeProfileFiles.Folder
@@ -164,30 +154,28 @@ public struct CodexSkillReader: Sendable {
     // MARK: - origin
 
     /// `nil` when the lock is there and cannot be read in its known form.
-    private func lock() -> [String: Lock.Entry]? {
+    private func lock() -> SkillLock? {
         do throws(ClaudeProfileFiles.Refusal) {
             let agents = try files.folder(at: home.appending(path: ".agents").path)
             let data = try files.read(".skill-lock.json", in: agents)
-            guard let lock = try? JSONDecoder().decode(Lock.self, from: data), lock.version == 3 else { return nil }
-            return lock.skills
+            return SkillLock(data, kind: .shared)
         } catch {
-            return error == .missing ? [:] : nil
+            return error == .missing ? .empty : nil
         }
     }
 
     private func origin(
         of skill: Place,
-        lock: [String: Lock.Entry]?,
+        lock: SkillLock?,
         shared: ClaudeProfileFiles.Folder?
     ) -> AIToolsSkillOrigin? {
         guard let lock else { return nil }
         let folder = URL(filePath: skill.folder.path)
-        let entry = lock[folder.lastPathComponent]
-        if let entry, folder.deletingLastPathComponent().path == shared?.path {
-            return .skillsCLI(source: Self.shown(entry.source), folderHash: entry.skillFolderHash)
-        }
+        let isShared = folder.deletingLastPathComponent().path == shared?.path
+        let recorded = lock.entries(forFolder: folder.lastPathComponent)
+        if isShared, recorded.count == 1 { return recorded[0].origin }
         // The lock names this skill, but not this folder: whether the CLI copied it here is not recorded.
-        if lock[skill.name] != nil { return nil }
+        if !recorded.isEmpty || !lock.entries(forFolder: skill.name).isEmpty { return nil }
         var place = folder
         let homePath = (try? files.folder(at: home.path))?.path
         while place.path != homePath, place.path != "/" {
@@ -196,11 +184,7 @@ public struct CodexSkillReader: Sendable {
             }
             place.deleteLastPathComponent()
         }
-        return .copiedFolder
-    }
-
-    /// Only `owner/repository`: another form may carry an address or a token.
-    private static func shown(_ source: String?) -> String? {
-        source?.range(of: #"\A[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+\z"#, options: .regularExpression) == nil ? nil : source
+        // Installers fill the shared folder, so an entry the lock does not name tells nothing there.
+        return isShared || skill.isLink ? nil : .copiedFolder
     }
 }

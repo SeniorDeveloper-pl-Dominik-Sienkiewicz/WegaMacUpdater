@@ -9,6 +9,8 @@ public struct AIToolsMCPServer: Equatable, Sendable {
     /// `nil` when the configuration does not say how the server starts.
     public let launch: AIToolsMCPLaunch?
 
+    public var item: AIToolsItem { .mcpServer(name: name, agent: client, scope: scope, plugin: plugin) }
+
     public init(
         name: String,
         client: AIToolsAgent,

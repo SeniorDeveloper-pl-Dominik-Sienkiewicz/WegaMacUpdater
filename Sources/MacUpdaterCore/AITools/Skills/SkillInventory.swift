@@ -50,7 +50,7 @@ public struct SkillInventory: Sendable {
         guard let root = Self.root(of: files, at: home, into: &listing) else { return listing }
         let plugins = installedPlugins(into: &listing)
         var scan = Scan(files: files, root: root, plugins: plugins)
-        scan.lock = Self.lock(".agents/.skill-lock.json", version: 3, in: root, files: files, into: &listing)
+        scan.lock = Self.lock(".agents/.skill-lock.json", kind: .shared, in: root, files: files, into: &listing)
         try scan.folders(into: &listing)
         for plugin in plugins {
             try Task.checkCancellation()
@@ -65,7 +65,7 @@ public struct SkillInventory: Sendable {
         let files = ClaudeProfileFiles(root: folder)
         guard let root = Self.root(of: files, at: folder, into: &listing) else { return listing }
         var scan = Scan(files: files, root: root, plugins: [])
-        scan.lock = Self.lock("skills-lock.json", version: 2, in: root, files: files, into: &listing)
+        scan.lock = Self.lock("skills-lock.json", kind: .project, in: root, files: files, into: &listing)
         try scan.folders(into: &listing)
         return listing
     }
@@ -138,7 +138,8 @@ public struct SkillInventory: Sendable {
         let files: ClaudeProfileFiles
         let root: ClaudeProfileFiles.Folder
         let plugins: [Plugin]
-        var lock: Lock = .entries([:])
+        /// `nil` when it is there and cannot be understood.
+        var lock: SkillLock? = .empty
         private var shared: String?
         private var claude: String?
 
@@ -248,21 +249,17 @@ public struct SkillInventory: Sendable {
             let parent = url.deletingLastPathComponent().path
             let isShared = parent == shared
             let isOwnOfClaude = !isShared && parent == claude
-            if case .entries(let entries) = lock, isShared || isOwnOfClaude {
-                let matching = entries.filter { SkillInventory.folderName(of: $0.key) == url.lastPathComponent }
-                    .map(\.value)
-                    .filter { isShared || $0.isCopy }
+            if let lock, isShared || isOwnOfClaude {
+                let matching = lock.entries(forFolder: url.lastPathComponent).filter { isShared || $0.isCopy }
                 if matching.count > 1 { return nil }
-                if let entry = matching.first {
-                    return .skillsCLI(source: entry.source, folderHash: entry.folderHash)
-                }
+                if let entry = matching.first { return entry.origin }
             }
             if let repository = repository(holding: folder.path) {
                 return .gitCopy(repository: repository)
             }
             // The shared folder is filled by installers, so an entry no lock names tells nothing there;
             // neither does a folder reached through a link from elsewhere, or a plugin kept as a skill.
-            guard isOwnOfClaude, case .entries = lock,
+            guard isOwnOfClaude, lock != nil,
                   !FileManager.default.fileExists(atPath: folder.path + "/.claude-plugin/plugin.json") else {
                 return nil
             }
@@ -284,21 +281,10 @@ public struct SkillInventory: Sendable {
 
     // MARK: - lock
 
-    private struct LockEntry {
-        let source: String?
-        let folderHash: String?
-        let isCopy: Bool
-    }
-
-    private enum Lock {
-        case entries([String: LockEntry])
-        case unreadable
-    }
-
     private static func lock(
-        _ relative: String, version: Int, in root: ClaudeProfileFiles.Folder,
+        _ relative: String, kind: SkillLock.Kind, in root: ClaudeProfileFiles.Folder,
         files: ClaudeProfileFiles, into listing: inout Listing
-    ) -> Lock {
+    ) -> SkillLock? {
         let data: Data
         do throws(ClaudeProfileFiles.Refusal) {
             data = try files.read(relative, in: root)
@@ -308,49 +294,15 @@ public struct SkillInventory: Sendable {
             } else if isLink(root.path + "/" + relative) {
                 listing.problems.append(Problem(place: .lock, reason: .brokenLink))
             } else {
-                return .entries([:])
+                return .empty
             }
-            return .unreadable
+            return nil
         }
-        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              object["version"] as? Int == version,
-              let skills = object["skills"] as? [String: [String: Any]] else {
+        guard let lock = SkillLock(data, kind: kind) else {
             listing.problems.append(Problem(place: .lock, reason: .unknownFormat))
-            return .unreadable
+            return nil
         }
-        return .entries(skills.mapValues(lockEntry))
-    }
-
-    private static func lockEntry(_ fields: [String: Any]) -> LockEntry {
-        // A project lock may hash `SKILL.md` alone, which says nothing about the folder.
-        let hash = fields["computedHashScope"] as? String == "skill-file"
-            ? nil
-            : (fields["skillFolderHash"] ?? fields["computedHash"]) as? String
-        return LockEntry(
-            source: fields["sourceType"] as? String == "github"
-                ? (fields["source"] as? String).flatMap(gitHubAddress)
-                : nil,
-            folderHash: hash?.isEmpty == false ? hash : nil,
-            isCopy: fields["installMode"] as? String == "copy"
-        )
-    }
-
-    /// Only a plain `owner/repository` is shown: any other source may hold a password, a token or a
-    /// path of this Mac.
-    private static func gitHubAddress(_ source: String) -> String? {
-        let parts = source.split(separator: "/", omittingEmptySubsequences: false)
-        let isPlain = parts.count == 2 && parts.allSatisfy { part in
-            !part.isEmpty && part.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-._".contains($0)) }
-        }
-        return isPlain ? "github.com/\(source)" : nil
-    }
-
-    /// The folder the Skills CLI gives a skill of this name. Its rule for names that are not ASCII is
-    /// not known here, so such a name matches only a folder of the same spelling.
-    private static func folderName(of key: String) -> String {
-        guard key.allSatisfy(\.isASCII) else { return key }
-        let replaced = key.lowercased().replacing(/[^a-z0-9._]+/, with: "-")
-        return String(replaced.trimmingCharacters(in: CharacterSet(charactersIn: ".-")).prefix(255))
+        return lock
     }
 
     // MARK: - files

@@ -21,7 +21,7 @@ struct CodexSkillReaderTests {
 
         #expect(read.standalone.map(\.name) == ["copied", "duplicated", "managed", "own"])
         #expect(read.standalone.map(\.origin) == [
-            .copiedFolder, nil, .skillsCLI(source: "owner/repository", folderHash: "abc123"),
+            .copiedFolder, nil, .skillsCLI(source: "github.com/owner/repository", folderHash: "abc123"),
             .gitCopy(repository: home.url("work").path),
         ])
         #expect(read.standalone.map(\.folder) == [
@@ -30,6 +30,23 @@ struct CodexSkillReaderTests {
         ])
         #expect(read.standalone.map(\.isLink) == [false, false, true, true])
         #expect(read.standalone.allSatisfy { $0.agent == .codex })
+    }
+
+    @Test func aSharedSkillHasTheOriginTheInventoryOfSharedSkillsGivesIt() async throws {
+        let home = try CleanupTempHome()
+        try Self.lock(home, version: 3, names: ["Managed Skill"])
+        for name in ["managed-skill", "unlisted"] {
+            try home.file(".agents/skills/\(name)/SKILL.md", text: name)
+            try home.symlink("\(Self.skills)/\(name)", to: home.url(".agents/skills/\(name)").path)
+        }
+
+        let shared = try await SkillInventory(home: home.home).global().skills
+        let read = await Self.read(home)
+
+        #expect(shared.map(\.origin) == [
+            .skillsCLI(source: "github.com/owner/repository", folderHash: "abc123"), nil,
+        ])
+        #expect(read.standalone.map(\.origin) == shared.map(\.origin))
     }
 
     @Test func aLockInAnUnknownFormatTellsNoOrigin() async throws {

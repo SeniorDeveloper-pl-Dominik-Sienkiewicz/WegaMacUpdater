@@ -144,6 +144,8 @@ extension ContentComparison {
         private var found: [AIToolsContentChange] = []
         private var unchanged: [Unchanged] = []
 
+        var unchangedHooks: Set<String> { Set(unchanged.filter { $0.part == .hook }.map(\.name)) }
+
         static func compare(
             _ installed: ClaudeProfileFiles.Folder,
             new target: ClaudeProfileFiles.Folder,

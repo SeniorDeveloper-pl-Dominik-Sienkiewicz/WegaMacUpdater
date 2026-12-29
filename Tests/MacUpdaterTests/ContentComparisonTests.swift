@@ -83,6 +83,22 @@ struct ContentComparisonTests {
         ])
     }
 
+    @Test func aHookIsChangedWhenCodeItMayReachIndirectlyIsNewOrChanged() throws {
+        let hooks = [
+            "hooks/hooks.json": #"{"hooks":{"Stop":[{"hooks":[{"command":"node ${CLAUDE_PLUGIN_ROOT}/dist/main.js"}]}]}}"#,
+            "dist/main.js": "require('./part')",
+            Self.skill: "---\nhooks:\n  Stop:\n    - command: ./start.sh\n---\nReview.",
+        ]
+        let changed = try Fixture(both: hooks, installed: ["dist/part.js": "1"], target: ["dist/part.js": "2"])
+        let documented = try Fixture(both: hooks, installed: ["README.md": "1"], target: ["README.md": "2"])
+
+        #expect(try changed.compare().changes.filter { $0.part == .hook } == [
+            Change(part: .hook, kind: .changed, name: "Stop"),
+            Change(part: .hook, kind: .changed, name: Self.skill),
+        ])
+        #expect(try documented.compare().changes.map(\.part) == [.instruction])
+    }
+
     @Test func theManifestsOwnPlacesAndInlinePartsAreCompared() throws {
         let fixture = try Fixture(
             both: [Self.skill: "Review."],

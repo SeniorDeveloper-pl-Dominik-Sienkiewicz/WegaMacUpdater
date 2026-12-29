@@ -137,6 +137,7 @@ struct MenuBarPanel: View {
                     Image(systemName: "puzzlepiece.extension")
                         .foregroundStyle(.secondary)
                         .frame(width: 20)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(trp("%@ pluginów z nowszą wersją", newerPlugins))
                             .font(.wega(.body, weight: .semibold))
@@ -146,6 +147,7 @@ struct MenuBarPanel: View {
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 5)

@@ -141,13 +141,6 @@ public struct AIToolsPlugin: Identifiable, Equatable, Sendable, Codable {
     public let comparison: AIToolsComparison
     public let evidence: AIToolsEvidence
     public let contents: AIToolsContents
-    /// Whether a later stage may ever change this install: only with a full identity.
-    public let mayBeWritten: Bool
-
-    /// `mayBeWritten` follows from `id`, so it is neither saved nor read back.
-    private enum CodingKeys: String, CodingKey {
-        case id, installedVersion, installedRevision, isEnabled, comparison, evidence, contents
-    }
 
     public init(
         id: AIToolsPluginID,
@@ -165,24 +158,11 @@ public struct AIToolsPlugin: Identifiable, Equatable, Sendable, Codable {
         self.comparison = comparison
         self.evidence = evidence
         self.contents = contents
-        if case .plugin = id {
-            mayBeWritten = true
-        } else {
-            mayBeWritten = false
-        }
     }
 
-    public init(from decoder: any Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        try self.init(
-            id: values.decode(AIToolsPluginID.self, forKey: .id),
-            installedVersion: values.decodeIfPresent(String.self, forKey: .installedVersion),
-            installedRevision: values.decodeIfPresent(String.self, forKey: .installedRevision),
-            isEnabled: values.decodeIfPresent(Bool.self, forKey: .isEnabled),
-            comparison: values.decode(AIToolsComparison.self, forKey: .comparison),
-            evidence: values.decode(AIToolsEvidence.self, forKey: .evidence),
-            contents: values.decode(AIToolsContents.self, forKey: .contents)
-        )
+    /// Whether a later stage may ever change this install: only with a full identity.
+    public var mayBeWritten: Bool {
+        if case .plugin = id { true } else { false }
     }
 
     public var displayName: String {

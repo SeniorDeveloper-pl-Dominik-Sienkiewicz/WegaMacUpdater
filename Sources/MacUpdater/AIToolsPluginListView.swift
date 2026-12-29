@@ -18,7 +18,7 @@ struct AIToolsPluginListView: View {
     @State private var isNarrow = false
 
     /// Under this width the three columns do not fit and the version moves under the name.
-    private static let narrowWidth: CGFloat = 520
+    private nonisolated static let narrowWidth: CGFloat = 520
     private static let chipWidth: CGFloat = 172
     private static let versionWidth: CGFloat = 128
     private static let rowInset: CGFloat = 12

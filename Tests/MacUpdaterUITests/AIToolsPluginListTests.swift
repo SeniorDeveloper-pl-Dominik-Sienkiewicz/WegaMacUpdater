@@ -67,4 +67,65 @@ struct AIToolsPluginListTests {
             "alpha@sample-tools", "beta@sample-tools",
         ])
     }
+
+    @Test("A row shows both versions when newer, otherwise what is installed")
+    func rowVersion() {
+        let revision = "a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0"
+        func version(
+            _ installed: String?,
+            revision: String? = nil,
+            _ comparison: AIToolsComparison,
+            offered: AIToolsFact? = .version("1.9.0"),
+            comparedBy: AIToolsComparedBy? = .version
+        ) -> AIToolsRowVersion? {
+            Text.version(of: AIToolsSamples.plugin(
+                installedVersion: installed, installedRevision: revision, comparison: comparison,
+                evidence: AIToolsSamples.evidence(offered: offered, comparedBy: comparedBy)))
+        }
+        withLanguage(.pl) {
+            #expect(version("3.1.0", .newer, offered: .version("3.2.0"))
+                == AIToolsRowVersion(installed: "3.1.0", newer: "3.2.0"))
+            #expect(version("1.9.0", .equal) == AIToolsRowVersion(installed: "1.9.0", newer: nil))
+            #expect(version(nil, revision: revision, .notComparable(.revisionAgainstVersion))
+                == AIToolsRowVersion(installed: "a1b2c3d4e5f6", newer: nil))
+            #expect(version(nil, .noData(.noVersionOnEitherSide), offered: nil)
+                == AIToolsRowVersion(installed: "bez wersji", newer: nil))
+            #expect(version("1.4.0", revision: revision, .equal, offered: .revision(revision), comparedBy: .revision)
+                == AIToolsRowVersion(installed: "1.4.0", newer: nil))
+            #expect(version("1.4.0", .noData(.entriesDifferInVersion), offered: nil) == nil)
+        }
+    }
+
+    @Test("Only a plugin that is certainly turned off says so under its name")
+    func turnedOff() {
+        func detail(_ isEnabled: Bool?, id: AIToolsPluginID? = nil) -> String {
+            Text.detail(of: AIToolsSamples.plugin(id: id, isEnabled: isEnabled))
+        }
+        withLanguage(.pl) {
+            #expect(detail(false) == "sample-tools · wyłączony")
+            #expect(detail(true) == "sample-tools")
+            #expect(detail(nil) == "sample-tools")
+            #expect(detail(false, id: .incomplete(text: "half", position: 0)) == "wyłączony")
+        }
+    }
+
+    @Test("VoiceOver reads name, catalog, state and versions, a newer one in words")
+    func spoken() {
+        let newer = AIToolsSamples.plugin(
+            name: "maister", catalog: "maister-plugins", installedVersion: "3.1.0", isEnabled: false,
+            comparison: .newer, evidence: AIToolsSamples.evidence(offered: .version("3.2.0")))
+        let equal = AIToolsSamples.plugin(name: "notes-sync", catalog: "example-tools", installedVersion: "1.2.0")
+        let differing = AIToolsSamples.plugin(comparison: .noData(.entriesDifferInVersion))
+        withLanguage(.pl) {
+            #expect(Text.spoken(newer)
+                == "maister, maister-plugins, wyłączony, Nowsza w katalogu, masz 3.1.0, w katalogu 3.2.0")
+            #expect(Text.spoken(equal) == "notes-sync, example-tools, Zgodna z katalogiem, 1.2.0")
+            #expect(Text.spoken(differing) == "formatter, sample-tools, Nie ustalono")
+        }
+        withLanguage(.en) {
+            #expect(Text.spoken(newer)
+                == "maister, maister-plugins, turned off, Newer in the catalog, you have 3.1.0, the catalog has 3.2.0")
+            #expect(Text.spoken(equal) == "notes-sync, example-tools, Matches the catalog, 1.2.0")
+        }
+    }
 }

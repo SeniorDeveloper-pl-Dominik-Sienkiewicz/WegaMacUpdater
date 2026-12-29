@@ -18,7 +18,7 @@ struct AIToolsSettingsCardTests {
     }
 
     private static let found = "Znalazłam Claude Code. Sprawdzam pluginy przy każdym sprawdzaniu aktualizacji, także w tle. Katalogi odświeżam tylko wtedy, gdy o to poprosisz."
-    private static let turnedOff = "Nie sprawdzam pluginów Claude Code i nie wliczam ich do liczników."
+    private static let turnedOff = "Nie sprawdzam narzędzi AI i nie wliczam ich do liczników."
     private static let notFound = "Nie znalazłam Claude Code na tym Macu. Gdy się pojawi, zacznę sprawdzać jego pluginy."
 
     private static let situations = [
@@ -44,7 +44,7 @@ struct AIToolsSettingsCardTests {
         withLanguage(.en) {
             let wega = AIToolsStoreFixture(setting: false, probe: .commandAndList)
             defer { wega.tearDown() }
-            #expect(AIToolsSettingsCard.sentence(for: wega.store) == "I don't check Claude Code plugins and don't count them.")
+            #expect(AIToolsSettingsCard.sentence(for: wega.store) == "I don't check AI tools and don't count them.")
         }
     }
 

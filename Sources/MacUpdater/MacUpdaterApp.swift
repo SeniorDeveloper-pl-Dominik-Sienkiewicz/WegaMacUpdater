@@ -34,7 +34,9 @@ struct WegaMacUpdaterApp: App {
     /// The plugins of Claude Code, one store for every scene. It looks for Claude Code while it is
     /// created, so the first frame already knows whether „Narzędzia AI” is visible.
     @State private var aiTools = AIToolsStore.shared
-    private var plugins: AIToolsWindowFacts { AIToolsWindowFacts(aiTools) }
+    /// The other sources of „Narzędzia AI”, read only from their own pages.
+    @State private var aiToolsSources = AIToolsSourcesStore.live(beside: AIToolsStore.shared)
+    private var plugins: AIToolsWindowFacts { AIToolsWindowFacts(aiTools, sources: aiToolsSources) }
 
     // Deliberately no `init()`. The askpass helper and the sudo shim used to be written into
     // Application Support here, on every launch, before the user had authorised anything.
@@ -47,6 +49,7 @@ struct WegaMacUpdaterApp: App {
                 .environmentObject(model)
                 .environment(localization)
                 .environment(aiTools)
+                .environment(aiToolsSources)
                 .environmentObject(policies)
                 .environmentObject(scan)
                 .environmentObject(inventory)
@@ -86,6 +89,7 @@ struct WegaMacUpdaterApp: App {
                 .environmentObject(model)
                 .environment(localization)
                 .environment(aiTools)
+                .environment(aiToolsSources)
                 .environmentObject(policies)
                 .id(localization.language)
                 .tint(Color.wegaHoney)

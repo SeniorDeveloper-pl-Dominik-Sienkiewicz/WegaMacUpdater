@@ -153,19 +153,18 @@ extension Translations {
         "Nie umiem odczytać danych Claude Code": "I can't read Claude Code data",
         "Lista pluginów jest uszkodzona albo zapisana w formacie, którego nie znam. Niczego w niej nie zmieniłam.":
             "The plugin list is damaged or saved in a format I don't know. I changed nothing in it.",
-        "Nie sprawdzam pluginów": "I'm not checking plugins",
-        "Sprawdzanie pluginów Claude Code jest wyłączone w ustawieniach. Nic stąd nie wlicza się do liczników.":
-            "Checking Claude Code plugins is turned off in Settings. Nothing from here is counted.",
+        "Nie sprawdzam narzędzi AI": "I'm not checking AI tools",
+        "Sprawdzanie narzędzi AI jest wyłączone w ustawieniach. Niczego tu nie czytam i nic stąd nie wlicza się do liczników.":
+            "Checking AI tools is turned off in Settings. I read nothing here, and nothing from here is counted.",
         "Otwórz ustawienia": "Open Settings",
 
         // Settings card.
-        "Wega czyta pliki Claude Code na tym Macu i porównuje pluginy z zapisanymi katalogami. Niczego nie instaluje i nie aktualizuje.":
-            "Wega reads Claude Code's files on this Mac and compares the plugins with the saved catalogs. It installs and updates nothing.",
-        "Sprawdzaj pluginy Claude Code": "Check Claude Code plugins",
+        "Wega sprawdza pluginy, skille, programy, rozszerzenia, serwery MCP i modele na tym Macu. Bez Twojej zgody niczego nie instaluje i nie aktualizuje.":
+            "Wega checks the plugins, skills, programs, extensions, MCP servers and models on this Mac. It installs and updates nothing without your consent.",
+        "Sprawdzaj narzędzia AI": "Check AI tools",
         "Znalazłam Claude Code. Sprawdzam pluginy przy każdym sprawdzaniu aktualizacji, także w tle. Katalogi odświeżam tylko wtedy, gdy o to poprosisz.":
             "I found Claude Code. I check the plugins with every update check, also in the background. I refresh catalogs only when you ask me to.",
-        "Nie sprawdzam pluginów Claude Code i nie wliczam ich do liczników.":
-            "I don't check Claude Code plugins and don't count them.",
+        "Nie sprawdzam narzędzi AI i nie wliczam ich do liczników.": "I don't check AI tools and don't count them.",
         "Nie znalazłam Claude Code na tym Macu. Gdy się pojawi, zacznę sprawdzać jego pluginy.":
             "I didn't find Claude Code on this Mac. When it appears, I'll start checking its plugins.",
 

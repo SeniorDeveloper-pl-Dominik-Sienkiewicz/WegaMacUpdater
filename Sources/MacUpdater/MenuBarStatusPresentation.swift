@@ -16,6 +16,8 @@ struct MenuBarStatusPresentation: Equatable {
     var securityCount: Int = 0
     /// The window is scanning; the menu's own check stands down meanwhile.
     var windowScanning = false
+    /// Plugins with a newer version; they change the all-clear wording only.
+    var newerPlugins: Int = 0
 
     /// The count, then the incomplete-check note, then the security nuance — the band's order.
     var showsResults: Bool { run == nil && !isChecking && !windowScanning }
@@ -33,7 +35,7 @@ struct MenuBarStatusPresentation: Equatable {
         }
         if incomplete { return tr("skan niepełny") }
         if lastCheck == nil { return tr("Jeszcze nie sprawdzano") }
-        return tr("Wszystko aktualne")
+        return newerPlugins > 0 ? tr("Aplikacje są aktualne") : tr("Wszystko aktualne")
     }
 
     var accessibilityLabel: String { statusText }

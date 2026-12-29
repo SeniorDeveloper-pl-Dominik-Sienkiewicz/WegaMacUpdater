@@ -92,6 +92,8 @@ flowchart LR
     apps[("Installed apps<br/>/Applications, ~/Applications, JDKs")]
     updaters["Vendor updaters<br/>the app itself, Toolbox,<br/>Creative Cloud, MAU"]
     support[("Application Support<br/>last scan, operation journal,<br/>rollback clones")]
+    claude[("Claude Code files<br/>~/.claude: plugins, catalogs, settings")]
+    claudeCLI["claude CLI<br/>plugin marketplace update"]
 
     user -->|"Scan, Update, Cleanup"| app
     app -->|"Swift calls"| core
@@ -104,13 +106,16 @@ flowchart LR
     helper -->|"writes as root"| apps
     core <-->|"JSON files"| support
     app --->|"LaunchServices: open"| updaters
+    core -->|"reads JSON and catalog files, read-only"| claude
+    core -->|"Process: one catalog refresh, after a confirmed click"| claudeCLI
 ```
 
 The privileged helper is registered only when the user turns it on in Settings. Without it,
 Wega still scans and runs Homebrew; the helper adds a root fallback for restoring a bundle,
 a headless install of Wega's own `.pkg`, moving a root-owned app to the Trash and the Touch ID
 setting for `sudo`. The shim and the password dialog are used only while Touch ID for `sudo`
-is off. Logs and the JSONL diagnostic traces live in `~/Library/Logs/WegaMacUpdater/`.
+is off. Logs and the JSONL diagnostic traces live in `~/Library/Logs/WegaMacUpdater/`. The Claude Code
+plugin check only reads `~/.claude`; its one command is the catalog refresh that you confirm.
 
 ### How the code is split
 
@@ -160,6 +165,7 @@ matching app is installed. The logos only identify the services.
 | <img src="https://cdn.simpleicons.org/zedindustries" alt="Zed" height="16"> Zed | Stable and Preview versions | REST `cloud.zed.dev/releases` | When installed |
 | Parallels | Parallels Desktop version | XML feed on `update.parallels.com` | When installed |
 | <img src="https://cdn.simpleicons.org/synology" alt="Synology" height="16"> Synology | Synology Drive Client build | REST `synology.com/api/releaseNote/findChangeLog` | When installed |
+| Claude Code | Plugins installed for you and the catalog copies they come from; a catalog refresh only after you confirm it | Reads `~/.claude` (`plugins/installed_plugins.json`, `plugins/known_marketplaces.json`, `settings.json` and the catalog folders) read-only; looks for `claude` at fixed paths without running it; runs `claude plugin marketplace update <name> --json` only for a confirmed refresh | When Claude Code is found on this Mac; without it the section is not shown |
 | <img src="https://cdn.simpleicons.org/docker" alt="Docker" height="16"> Docker Desktop | Confirmed shutdown and restart around a Homebrew replacement | Docker's bundled CLI: `desktop stop`, `desktop start`, `info` | When Docker Desktop is installed; excluded from bulk and background updates |
 | <img src="https://cdn.simpleicons.org/githubactions" alt="GitHub Actions" height="16"> GitHub Actions | CI on pushes and pull requests to `main`; releases on `v*` tags | Workflows in [`.github/workflows/`](.github/workflows/) | On |
 | <img src="https://cdn.simpleicons.org/apple/000000/ffffff" alt="Apple" height="16"> Apple notary service | Notarizes and staples the `.pkg` and `.dmg` | `xcrun notarytool`, `xcrun stapler` in `release.yml` | When the Developer ID and notary secrets are set; otherwise the release is a prerelease |
@@ -449,6 +455,19 @@ asset and opens the official releases list, while App Store copies retain the Ap
 separately and opens the installed app's updater. Cask channel checks also guard migration candidates
 and inherited update policies. Opening an updater alone never confirms
 that the installed version changed.
+
+## Claude Code plugins
+
+Wega lists the Claude Code plugins installed for you and shows which have a newer version in the catalog
+copy saved on this Mac. The **AI Tools** section (⇧⌘9) reads Claude Code's files under `~/.claude` and
+installs, updates, enables, disables and removes nothing. Its one command is a catalog refresh,
+`claude plugin marketplace update <name> --json`, which starts only after you click **Refresh catalog…**
+and confirm. The comparison uses the catalog copy on this Mac, so an old copy can hide a newer version
+until it is refreshed. Quitting Wega does not stop a refresh that is already running. The switch
+**Check Claude Code plugins** in Settings → **Checking & Background** turns the checks and their counts
+off. Without Claude Code the section is not shown, and the app's own update counts never include plugins.
+Details are in [AI Tools](docs/features/ai-tools.md) and the
+[Claude Code plugin contract](docs/architecture/claude-code-plugin-contract.md).
 
 ## Diagnostics
 

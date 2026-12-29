@@ -134,6 +134,11 @@ enum WegaPalette {
         lightIncreasedContrast: 0x374F5F, darkIncreasedContrast: 0x8AC7F0
     )
 
+    static let neutral = WegaAdaptiveColor(
+        light: 0x696970, dark: 0xA5A5AD,
+        lightIncreasedContrast: 0x4A4A50, darkIncreasedContrast: 0xC3C3CB
+    )
+
     /// Fill role: the background of a prominent button or a filled shape whose label is
     /// `wegaInk`. It cannot follow the foreground role down into the dark end of the scale,
     /// or the dark ink on top of it would stop reading; instead the light appearance stops
@@ -247,6 +252,7 @@ enum WegaPalette {
         ("wegaSuccess", success),
         ("wegaDanger", danger),
         ("wegaInfo", info),
+        ("wegaNeutral", neutral),
     ]
 }
 
@@ -265,6 +271,7 @@ extension Color {
     static let wegaSuccess  = WegaPalette.success.color
     static let wegaDanger   = WegaPalette.danger.color
     static let wegaInfo     = WegaPalette.info.color
+    static let wegaNeutral  = WegaPalette.neutral.color
     static let wegaHoneyFill = WegaPalette.honeyFill.color
     static let wegaSelectionFill    = WegaPalette.selectionFill.color
     static let wegaSelectionOutline = WegaPalette.selectionOutline.color
@@ -418,6 +425,7 @@ struct WegaState: Equatable {
         case .cleanup:   return WegaState(pose: .idle,  line: tr("Posprzątam po aktualizacjach."))
         case .migration: return WegaState(pose: .idle,  line: tr("Pójdę zwęszyć /Applications."))
         case .inventory: return WegaState(pose: .idle,  line: tr("Obejdę wszystkie kąty."))
+        case .aiTools:   return WegaState(pose: .sniff, line: tr("Obwąchuję pluginy Claude Code."))
         case .sources:   return WegaState(pose: .sniff, line: tr("Stan źródeł"))
         case .logs:      return WegaState(pose: .sniff, line: tr("Co się ostatnio działo?"))
         }

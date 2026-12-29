@@ -23,4 +23,36 @@ struct ClaudeCodeProbeTests {
         #expect(locator.locateClaude() == first)
         #expect(BinaryLocator(claudeCandidates: [home.url("gone/claude")]).locateClaude() == nil)
     }
+
+    @Test func theCommandAloneOrTheListAloneIsEnoughButABareProfileFolderIsNot() throws {
+        let commandOnly = try CleanupTempHome()
+        let command = try commandOnly.file(".local/bin/claude", executable: true)
+        let foundByCommand = ClaudeCodeProbe(home: commandOnly.home).probe()
+        #expect(foundByCommand == AIToolsProbe(command: command, listExists: false))
+        #expect(foundByCommand.isFound)
+
+        let listOnly = try CleanupTempHome()
+        try listOnly.file(".claude/plugins/installed_plugins.json", text: "{}")
+        let foundByList = ClaudeCodeProbe(home: listOnly.home, claudeCandidates: []).probe()
+        #expect(foundByList == AIToolsProbe(command: nil, listExists: true))
+        #expect(foundByList.isFound)
+
+        let bare = try CleanupTempHome()
+        try bare.file(".claude/settings.json", text: "{}")
+        try bare.file(".claude/plugins/known_marketplaces.json", text: "{}")
+        let notFound = ClaudeCodeProbe(home: bare.home, claudeCandidates: []).probe()
+        #expect(notFound == AIToolsProbe(command: nil, listExists: false))
+        #expect(!notFound.isFound)
+    }
+
+    @Test(arguments: [".claude/plugins/installed_plugins.json", ".claude/plugins", ".claude"])
+    func aListThatMayNotBeReadCountsAsThere(closed: String) throws {
+        let home = try CleanupTempHome()
+        try home.file(".claude/plugins/installed_plugins.json", text: "{}")
+        let probe = ClaudeCodeProbe(home: home.home, claudeCandidates: [])
+
+        try home.withoutPermission(at: closed) {
+            #expect(probe.probe().listExists)
+        }
+    }
 }

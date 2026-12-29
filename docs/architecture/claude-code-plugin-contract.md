@@ -209,6 +209,15 @@ local Git server.
 - A refresh goes on and succeeds after the script that started it has ended and nobody reads its answer. The parent
   ended 2.5 seconds after it started the command; the command ended about 15 seconds later, with the new version and a
   new date in the catalog. The parent was a script that started the command in its own session.
+- A refresh started through `Process` also goes on after the app that started it has quit. Setup: Claude Code 2.1.358,
+  a throwaway profile, and a local Git server with smart HTTP that delayed the download by 6 seconds. A small
+  command-line program used Wega's own `ClaudeCatalogRefresh` and `ProcessRunner`, which start the command through
+  Foundation's `Process`. `LANG` was not set, as is common for an app started from the Dock. It was not the Wega app
+  itself. The program quit (exit code 0) 2.5 seconds after the start. The command and its git processes ran on and
+  ended by themselves about 16 seconds later. The catalog copy then held the new version and a new date; the plugin
+  list and `settings.json` were byte for byte the same.
+- Stopping such a refresh 2.5 seconds after the start, through the same code, gave the outcome "stopped", with no
+  process left right after the stop. Five seconds later the catalog copy and its date were unchanged.
 - Two refreshes of two different catalogs at once both succeeded, in one run: both answered `ok`, and both new dates
   were kept.
 - A failed refresh of an unreachable source left the profile identical. An unknown catalog answered `not_configured`.
@@ -225,7 +234,6 @@ local Git server.
 - A refresh from GitHub.
 - A download of the official catalog with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`.
 - A refresh ended at the moment when the new copy replaces the old one.
-- Whether a refresh also goes on when an app started it through `Process`, the way Wega starts its own commands.
 - Whether two refreshes at once can lose one of the two dates.
 - `metadata.pluginRoot` of a catalog file.
 - The `managed` scope.

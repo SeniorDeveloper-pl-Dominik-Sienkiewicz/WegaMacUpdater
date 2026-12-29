@@ -187,6 +187,49 @@ struct AIToolsComparatorTests {
         #expect(Self.compare([], with: .nothing).comparison == .noData(.noVersionOnEitherSide))
     }
 
+    // MARK: - several entries
+
+    @Test func severalEntriesThatDisagreeDoNotSettleAVersion() {
+        let one = Self.installed("1.4.0", Self.revision)
+        let offers: [AIToolsCatalogOffer] = [Self.version("1.5.0"), .nothing, .unavailable(.catalogDamaged)]
+        for offer in offers {
+            for second in [Self.installed("1.5.0", Self.revision), Self.installed(nil, Self.revision)] {
+                for entries in [[one, second], [second, one]] {
+                    let result = Self.compare(entries, with: offer)
+                    #expect(result.comparison == .noData(.entriesDifferInVersion), "\(offer)")
+                    #expect(result.installedVersion == nil, "\(offer)")
+                    #expect(result.installedRevision == Self.revision, "\(offer)")
+                }
+            }
+        }
+
+        // One version, revisions that differ: in one entry only counts too.
+        for second in [Self.installed("1.4.0", Self.otherRevision), Self.installed("1.4.0")] {
+            for entries in [[one, second], [second, one]] {
+                let byVersion = Self.compare(entries, with: Self.version("1.5.0"))
+                #expect(byVersion.comparison == .newer)
+                #expect(byVersion.installedVersion == "1.4.0")
+                #expect(byVersion.installedRevision == nil)
+                for offer in [Self.revision(Self.revision), .nothing, .unavailable(.catalogDamaged)] {
+                    let result = Self.compare(entries, with: offer)
+                    #expect(result.comparison == .noData(.entriesDifferInRevision), "\(offer)")
+                    #expect(result.installedVersion == "1.4.0", "\(offer)")
+                    #expect(result.installedRevision == nil, "\(offer)")
+                }
+            }
+        }
+
+        let versionless = [Self.installed(Self.revision), Self.installed(Self.otherRevision)]
+        #expect(Self.compare(versionless, with: Self.version("1.5.0")).comparison == .noData(.entriesDifferInRevision))
+
+        // The same revision written short and long is no difference.
+        let long = Self.revision + String(repeating: "c", count: 28)
+        let agreeing = [Self.installed("1.4.0", Self.revision), Self.installed("1.4.0", long)]
+        let agreed = Self.compare(agreeing, with: Self.revision(long))
+        #expect(agreed.comparison == .equal)
+        #expect(agreed.installedRevision == long)
+    }
+
     // MARK: - evidence
 
     @Test func evidenceNamesTheSourceTheOfferedValueTheDateAndWhatWasCompared() {

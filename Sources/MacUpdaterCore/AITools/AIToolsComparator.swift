@@ -9,14 +9,16 @@ public struct AIToolsComparedInstall: Equatable, Sendable {
 }
 
 public enum AIToolsComparator {
-    /// `entries` are the installs of one identity.
+    /// `entries` are the installs of one identity. Those that disagree about what is installed
+    /// are not compared, whatever the catalog answers.
     public static func compare(
         _ entries: [AIToolsInstalledFacts],
         with offer: AIToolsCatalogOffer,
         catalogDate: Date?
     ) -> AIToolsComparedInstall {
-        let version = entries.first?.version
-        let revision = entries.first?.revision
+        let versionsDiffer = Set(entries.map(\.version)).count > 1
+        let version = versionsDiffer ? nil : entries.first?.version
+        let revision = agreedRevision(entries.map(\.revision))
 
         var source: AIToolsEvidenceSource?
         var offered: AIToolsFact?
@@ -25,14 +27,31 @@ public enum AIToolsComparator {
             offered = fact
         }
 
-        let (comparison, comparedBy) = judge(version: version, revision: revision, against: offer)
+        // Revisions that differ do not matter when the versions decide.
+        let comparesVersions = if case .version = offered { version != nil } else { false }
+
+        let (comparison, comparedBy): (AIToolsComparison, AIToolsComparedBy?) = if versionsDiffer {
+            (.noData(.entriesDifferInVersion), nil)
+        } else if revision.differs && !comparesVersions {
+            (.noData(.entriesDifferInRevision), nil)
+        } else {
+            judge(version: version, revision: revision.value, against: offer)
+        }
 
         return AIToolsComparedInstall(
             installedVersion: version,
-            installedRevision: revision,
+            installedRevision: revision.value,
             comparison: comparison,
             evidence: AIToolsEvidence(source: source, offered: offered, catalogDate: catalogDate, comparedBy: comparedBy)
         )
+    }
+
+    /// The revision all entries state, in its longest form. A missing one is a difference too.
+    private static func agreedRevision(_ revisions: [String?]) -> (value: String?, differs: Bool) {
+        let stated = revisions.compactMap { $0 }
+        guard let longest = stated.max(by: { $0.count < $1.count }) else { return (nil, false) }
+        let agree = stated.count == revisions.count && stated.allSatisfy { AIToolsRevision.same($0, longest) }
+        return agree ? (longest, false) : (nil, true)
     }
 
     private static func judge(

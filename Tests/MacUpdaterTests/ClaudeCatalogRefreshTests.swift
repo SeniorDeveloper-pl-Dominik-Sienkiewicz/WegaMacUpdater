@@ -158,17 +158,17 @@ struct ClaudeCatalogRefreshTests {
     @MainActor
     @Test func neitherTheAnswerTextNorTheErrorOutputReachesTheLog() async {
         let secret = "https://git.example.com/private-token.git"
-        func answer(_ outcome: String, _ failureCode: String = "error_unknown", exit: Int32) -> FakeRefreshRunner {
-            FakeRefreshRunner(
+        func answer(_ outcome: String, _ failureCode: String = "error_unknown", exit: Int32) -> ClaudeCatalogRefresh {
+            refresh(FakeRefreshRunner(
                 answering: #"{"outcome":"\#(outcome)","failureCode":"\#(failureCode)","message":"\#(secret)"}"#,
                 exitCode: exit, stderr: secret
-            )
+            ))
         }
-        let cases: [(AIToolsRefreshOutcome, FakeRefreshRunner)] = [
+        let cases: [(AIToolsRefreshOutcome, ClaudeCatalogRefresh)] = [
             (.done, answer("ok", exit: 0)),
-            (.stopped, FakeRefreshRunner(throwing: ProcessRunnerError.cancelled)),
-            (.tooLong, FakeRefreshRunner(throwing: ProcessRunnerError.timedOut(seconds: 110))),
-            (.noCommand, FakeRefreshRunner(throwing: SecretError(text: secret))),
+            (.stopped, refresh(FakeRefreshRunner(throwing: ProcessRunnerError.cancelled))),
+            (.tooLong, refresh(FakeRefreshRunner(throwing: ProcessRunnerError.timedOut(seconds: 110)))),
+            (.noCommand, refresh(FakeRefreshRunner(answering: Self.ok), command: nil)),
             (.unexpectedAnswer, answer("ok", exit: 1)),
             (.unknownCatalog, answer("failed", "not_configured", exit: 1)),
             (.unreachable, answer("failed", exit: 1)),
@@ -176,10 +176,10 @@ struct ClaudeCatalogRefreshTests {
         #expect(cases.map(\.0) == AIToolsRefreshOutcome.allCases)
         #expect(Set(AIToolsRefreshOutcome.allCases.map(ClaudeCatalogRefresh.logLine)).count == cases.count)
 
-        for (outcome, runner) in cases {
+        for (outcome, refresher) in cases {
             let seen = Set(LogStore.shared.entries.map(\.id))
 
-            let end = await refresh(runner).refresh(catalog: "sample-tools")
+            let end = await refresher.refresh(catalog: "sample-tools")
             await Task.yield()
 
             let added = LogStore.shared.entries.filter { !seen.contains($0.id) }
@@ -189,6 +189,26 @@ struct ClaudeCatalogRefreshTests {
             #expect(added.filter { $0.message == line && $0.category == .process }.count == 1, "\(outcome)")
             #expect(!added.contains { $0.fileText.contains(secret) }, "\(outcome)")
         }
+    }
+
+    @MainActor
+    @Test func aCommandThatCannotBeStartedIsLoggedOnceWithTheDomainAndCodeOfItsError() async {
+        let path = "/private/sample/claude"
+        let text = "The sample command is broken"
+        let error = NSError(
+            domain: NSPOSIXErrorDomain, code: 13,
+            userInfo: [NSFilePathErrorKey: path, NSLocalizedDescriptionKey: text]
+        )
+        let seen = Set(LogStore.shared.entries.map(\.id))
+
+        let end = await refresh(FakeRefreshRunner(throwing: error)).refresh(catalog: "sample-tools")
+        await Task.yield()
+
+        let added = LogStore.shared.entries.filter { !seen.contains($0.id) }
+        let lines = added.map(\.message).filter { $0.hasPrefix("Claude Code catalog refresh") }
+        #expect(end == .ended(.noCommand))
+        #expect(lines == ["Claude Code catalog refresh: command could not be started: NSPOSIXErrorDomain, code 13"])
+        #expect(!added.contains { $0.fileText.contains(path) || $0.fileText.contains(text) })
     }
 
     @Test func outputIsNotLoggedAndNoDiagnosticsTraceCoversTheCommand() async throws {
@@ -239,11 +259,6 @@ private struct Row {
         self.runner = runner
         self.expected = expected
     }
-}
-
-private struct SecretError: LocalizedError {
-    let text: String
-    var errorDescription: String? { text }
 }
 
 private final class FakeRefreshRunner: ProcessRunning, Sendable {

@@ -45,7 +45,8 @@ final class AIToolsStore {
     private var awaitsCheckAfterNotFound: Bool
 
     @ObservationIgnored private var newestRun = 0
-    /// The newest confirmed refresh, which ends together with its command.
+    /// The newest confirmed refresh, which ends together with its command. A stopped one stays here,
+    /// because the next refresh waits for it.
     @ObservationIgnored var refreshTask: Task<Void, Never>?
     /// How the refresh ended, until the check that follows it has read the new date.
     @ObservationIgnored var endedRefresh: AIToolsRefreshEnd?

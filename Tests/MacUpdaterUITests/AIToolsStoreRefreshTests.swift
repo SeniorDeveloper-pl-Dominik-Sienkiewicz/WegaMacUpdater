@@ -107,6 +107,65 @@ struct AIToolsStoreRefreshTests {
         }
     }
 
+    @Test func stoppingFreesTheRowAtOnceAndTheNextRefreshWaitsForTheStoppedCommand() async throws {
+        // The command may also have answered just before it was stopped.
+        let crossings: [(next: String, lateEnd: AIToolsRefreshEnd)] = [
+            (Self.other, .ended(.stopped)), (Self.catalog, .ended(.unreachable)),
+        ]
+        for (next, lateEnd) in crossings {
+            let wega = try await RefreshFixture.withCurrentResult()
+            defer { wega.tearDown() }
+            let stopped = try await wega.beginRefresh(Self.catalog)
+            wega.store.stopRefresh()
+            #expect(wega.store.refreshes.isEmpty)
+            #expect(wega.reader.started == 1, "the command may still write")
+
+            wega.store.refreshCatalog(next)
+            let waiting = try #require(wega.store.refreshTask)
+            await Self.letOtherWorkRun()
+            #expect(wega.store.refreshes == [next: .running])
+            #expect(wega.command.begun == [Self.catalog])
+
+            wega.command.finish(1, with: lateEnd)
+            await stopped.value
+            #expect(wega.command.cancelled == [1])
+            try await wega.endCheck(2, with: .result(Self.found))
+            #expect(wega.store.refreshes == [next: .running], "the row belongs to the next refresh")
+
+            #expect(await wega.command.nextBeginning() == next)
+            wega.command.finish(2, with: .ended(.done))
+            await waiting.value
+            try await wega.endCheck(3, with: .result(Self.found))
+            #expect(wega.store.refreshes == [next: .ended(.done)])
+        }
+
+        let wega = try await RefreshFixture.withCurrentResult()
+        defer { wega.tearDown() }
+        _ = try await wega.beginRefresh(Self.catalog)
+        wega.store.stopRefresh()
+        wega.store.refreshCatalog(Self.other)
+        let waiting = try #require(wega.store.refreshTask)
+        wega.store.stopRefresh()
+        #expect(wega.store.refreshes.isEmpty)
+        wega.command.finish(1, with: .ended(.stopped))
+        wega.command.finish(2, with: .ended(.done))
+        await waiting.value
+        #expect(wega.command.begun == [Self.catalog], "stopped before its turn")
+        try await wega.endCheck(wega.reader.started, with: .result(Self.found))
+        #expect(wega.store.refreshes.isEmpty)
+
+        let readingAgain = try await RefreshFixture.withCurrentResult()
+        defer { readingAgain.tearDown() }
+        let refresh = try await readingAgain.beginRefresh(Self.catalog)
+        readingAgain.command.finish(1, with: .ended(.unreachable))
+        await refresh.value
+        readingAgain.store.stopRefresh()
+        #expect(readingAgain.store.refreshes.isEmpty)
+        readingAgain.store.refreshCatalog(Self.other)
+        try await readingAgain.endCheck(2, with: .result(Self.found))
+        #expect(readingAgain.store.refreshes == [Self.other: .running], "the outcome that was stopped is nobody's")
+    }
+
     @Test func aRefreshThatWasNotStartedClosesWithoutATextAndIsFollowedByACheck() async throws {
         for end in [AIToolsRefreshEnd.notStarted, .ended(.stopped)] {
             let wega = try await RefreshFixture.withCurrentResult()
@@ -134,6 +193,21 @@ struct AIToolsStoreRefreshTests {
             try await wega.endCheck(nextCheck, with: .result(Self.found))
             #expect(wega.command.begun.isEmpty)
         }
+
+        let turnedOld = try await RefreshFixture.withCurrentResult()
+        defer { turnedOld.tearDown() }
+        _ = try await turnedOld.beginRefresh(Self.catalog)
+        turnedOld.store.stopRefresh()
+        turnedOld.store.refreshCatalog(Self.other)
+        let waiting = try #require(turnedOld.store.refreshTask)
+        turnedOld.store.checkAgain()
+        try await turnedOld.endCheck(2, with: .failed(.damagedData))
+        turnedOld.command.finish(1, with: .ended(.stopped))
+        turnedOld.command.finish(2, with: .ended(.done))
+        await waiting.value
+        #expect(turnedOld.command.begun == [Self.catalog], "the result turned old before its turn")
+        try await turnedOld.endCheck(turnedOld.reader.started, with: .result(Self.found))
+        #expect(turnedOld.store.refreshes.isEmpty)
     }
 
     @Test func anOutcomeStaysAtItsCatalogUntilTheNextRefreshOfThatCatalog() async throws {
@@ -161,6 +235,8 @@ struct AIToolsStoreRefreshTests {
 
         _ = try await wega.beginRefresh(Self.catalog)
         #expect(wega.store.refreshes == [Self.catalog: .running, Self.other: .ended(.done)])
+        wega.store.stopRefresh()
+        #expect(wega.store.refreshes == [Self.other: .ended(.done)])
     }
 
     // MARK: - Private
@@ -177,6 +253,12 @@ struct AIToolsStoreRefreshTests {
     /// The same plugins, read after a refresh.
     private static let readAgain = AIToolsSamples.result(
         checkedAt: AIToolsSamples.checkedAt.addingTimeInterval(300), plugins: found.plugins)
+
+    /// Gives work that must not have started the chance to start. Correct code passes however
+    /// little this runs; it can only miss a mistake.
+    private static func letOtherWorkRun() async {
+        for _ in 0..<200 { await Task.yield() }
+    }
 }
 
 /// The refresher of the other store tests, which also tells when a command has begun.
@@ -187,6 +269,8 @@ private final class FakeCatalogCommand: AIToolsRefreshing {
 
     /// The catalog of every command that has begun.
     var begun: [String] { names.withLock { $0 } }
+
+    var cancelled: Set<Int> { ends.cancelled }
 
     func finish(_ number: Int, with end: AIToolsRefreshEnd) { ends.finish(number, with: end) }
 

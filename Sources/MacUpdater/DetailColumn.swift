@@ -326,19 +326,18 @@ struct AIToolsDetailsPanel: View {
                 AIToolsInspector(
                     result: result, isCurrent: store.age == .current, selection: selection, now: context.date,
                     chip: { AIToolsChip($0.comparison) },
-                    refreshArea: { refreshArea($0, checkedAt: result.checkedAt, now: context.date) }
+                    refreshArea: { refreshArea($0, now: context.date) }
                 )
             }
         }
         .frame(maxHeight: .infinity, alignment: selection == nil ? .center : .top)
     }
 
-    private func refreshArea(_ catalog: AIToolsCatalog, checkedAt: Date, now: Date) -> some View {
+    private func refreshArea(_ catalog: AIToolsCatalog, now: Date) -> some View {
         let control = AIToolsCatalogText.control(for: catalog, in: store.refreshContext, now: now)
         return VStack(alignment: .leading, spacing: 6) {
-            AIToolsRefreshButton(catalog: catalog, context: store.refreshContext, now: now,
-                                 onRefresh: { store.refreshCatalog($0) }, onStop: { store.stopRefresh() },
-                                 previousResultDate: checkedAt)
+            AIToolsRefreshButton(catalog: catalog, control: control,
+                                 onRefresh: { store.refreshCatalog($0) }, onStop: { store.stopRefresh() })
             Text(control.text)
                 .font(.wega(.caption))
                 .foregroundStyle(control.isProblem ? AnyShapeStyle(Color.wegaDanger) : AnyShapeStyle(.secondary))

@@ -1,13 +1,13 @@
 # Install progress design
 
-What the window shows **while an update is being installed**. Today the answer is: a spinner
-inside the button, a stop button, and a live brew log. Nothing says how much of the batch is
-done or how much is left.
+Historical design record for the batch update progress indicator. See
+[Running the update](docs/features/updates.md#running-the-update) for current behavior in the
+update band.
 
-The scan already solved this problem honestly — `ScanPhase` / `ScanProgress`
-([`Sources/MacUpdaterCore/ScanPhase.swift`](Sources/MacUpdaterCore/ScanPhase.swift)) drive a
-determinate bar whose value is *work finished*, not work guessed. This document extends the
-same idea to the upgrade run.
+Before this change, the window showed a spinner inside the button, a stop button, and a
+live brew log. The scan already used a determinate bar driven by `ScanPhase` / `ScanProgress`
+([`Sources/MacUpdaterCore/ScanPhase.swift`](Sources/MacUpdaterCore/ScanPhase.swift)). The
+design applies the same principle to batch updates and measures completed work.
 
 ---
 

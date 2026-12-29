@@ -288,6 +288,36 @@ struct ClaudePluginReaderTests {
         #expect(result.isCatalogListReadable)
     }
 
+    @Test func onlyACopyWithAGitFolderCountsAsAGitClone() async throws {
+        let fixture = try ClaudeProfileFixture("clone")
+        defer { fixture.tearDown() }
+        let listed = #"{ "plugins": [] }"#
+        for name in ["cloned", "stamped", "file", "linked"] {
+            try Self.catalog(fixture, name, listed)
+        }
+        try Self.catalog(fixture, "broken", "{ ")
+        for name in ["cloned", "broken"] {
+            try fixture.write("ref: refs/heads/main", to: "\(Self.marketplaces)/\(name)/.git/HEAD")
+        }
+        try fixture.write("0123456789012345678901234567890123456789", to: "\(Self.marketplaces)/stamped/.gcs-sha")
+        try fixture.write("gitdir: elsewhere", to: "\(Self.marketplaces)/file/.git")
+        try fixture.write("ref: refs/heads/main", to: "elsewhere/.git/HEAD")
+        try fixture.link("\(Self.marketplaces)/linked/.git", to: fixture.home.appendingPathComponent("elsewhere/.git"))
+        var folders: [String: String?] = [
+            "away": fixture.home.appendingPathComponent("elsewhere").path, "nowhere": nil,
+            "missing": Self.folder(fixture, "missing"),
+        ]
+        for name in ["broken", "cloned", "file", "linked", "stamped"] {
+            folders[name] = Self.folder(fixture, name)
+        }
+        try Self.catalogList(fixture, folders)
+
+        let catalogs = try await Self.result(fixture).catalogs
+
+        #expect(catalogs.map(\.name) == ["away", "broken", "cloned", "file", "linked", "missing", "nowhere", "stamped"])
+        #expect(catalogs.filter(\.isCopyGitClone).map(\.name) == ["broken", "cloned"])
+    }
+
     // MARK: - helpers
 
     private static func reader(_ fixture: ClaudeProfileFixture) -> ClaudePluginReader {

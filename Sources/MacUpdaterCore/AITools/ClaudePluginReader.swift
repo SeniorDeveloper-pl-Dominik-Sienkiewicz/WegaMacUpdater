@@ -13,6 +13,7 @@ public struct ClaudePluginReader: AIToolsReading {
 
         let entry: ClaudeKnownCatalogs.Entry
         let copy: Copy
+        var isGitClone = false
     }
 
     private let files: ClaudeProfileFiles
@@ -55,7 +56,7 @@ public struct ClaudePluginReader: AIToolsReading {
         var catalogs: [Catalog] = []
         for entry in list?.entries ?? [] {
             try Task.checkCancellation()
-            catalogs.append(Catalog(entry: entry, copy: copy(of: entry)))
+            catalogs.append(catalog(of: entry))
         }
         let byName = list.map { _ in Dictionary(uniqueKeysWithValues: catalogs.map { ($0.entry.name, $0) }) }
 
@@ -110,14 +111,20 @@ public struct ClaudePluginReader: AIToolsReading {
         }
     }
 
-    private func copy(of entry: ClaudeKnownCatalogs.Entry) -> Catalog.Copy {
+    private func catalog(of entry: ClaudeKnownCatalogs.Entry) -> Catalog {
         // Without a full path the record is damaged; that says nothing about where the copy lies.
-        guard let path = entry.folderPath, CleanupPathText.isAbsolute(path) else { return .damaged }
+        guard let path = entry.folderPath, CleanupPathText.isAbsolute(path) else {
+            return Catalog(entry: entry, copy: .damaged)
+        }
         do throws(ClaudeProfileFiles.Refusal) {
             let folder = try files.folder(at: path)
-            return ClaudeCatalogCopy.open(folder, files: files).map(Catalog.Copy.opened) ?? .damaged
+            return Catalog(
+                entry: entry,
+                copy: ClaudeCatalogCopy.open(folder, files: files).map(Catalog.Copy.opened) ?? .damaged,
+                isGitClone: ClaudeCatalogCopy.isGitClone(folder, files: files)
+            )
         } catch {
-            return error == .outside ? .outsideProfile : .damaged
+            return Catalog(entry: entry, copy: error == .outside ? .outsideProfile : .damaged)
         }
     }
 
@@ -171,7 +178,8 @@ public struct ClaudePluginReader: AIToolsReading {
             copiedAt: catalog.entry.copiedAt,
             autoUpdate: settings.autoUpdate(catalog: catalog.entry.name, recorded: catalog.entry.autoUpdate),
             isReadable: isReadable,
-            refreshBlock: catalog.entry.refreshBlock
+            refreshBlock: catalog.entry.refreshBlock,
+            isCopyGitClone: catalog.isGitClone
         )
     }
 }

@@ -33,6 +33,11 @@ struct ClaudeCatalogCopy: Sendable {
     private let folder: ClaudeProfileFiles.Folder
     private let files: ClaudeProfileFiles
 
+    /// Whether a `.git` folder is seen in `folder`, whatever state the catalog file is in.
+    static func isGitClone(_ folder: ClaudeProfileFiles.Folder, files: ClaudeProfileFiles) -> Bool {
+        (try? files.folder(".git", in: folder)) != nil
+    }
+
     /// `nil` when the catalog file is missing or damaged.
     static func open(_ folder: ClaudeProfileFiles.Folder, files: ClaudeProfileFiles) -> Self? {
         guard let catalog = try? files.object(at: ".claude-plugin/marketplace.json", in: folder),

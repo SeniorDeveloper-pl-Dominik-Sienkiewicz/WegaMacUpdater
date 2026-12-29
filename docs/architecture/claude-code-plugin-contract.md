@@ -243,7 +243,8 @@ refresh of the official catalog used the real network; it is the last item of th
   `~/.claude.json`, and the refresh created that file and a backup of it in `~/.claude/backups/`.
 - The address that the official catalog was downloaded from was not established. The catalog list names GitHub as its
   source, but the copy has a `.gcs-sha` and no `.git`, so it is not a Git clone. The addresses that the command contacted
-  were not established either.
+  were not established either. For that reason the refresh confirmation names an address only when the saved copy has a
+  `.git` folder.
 
 ## Not measured
 

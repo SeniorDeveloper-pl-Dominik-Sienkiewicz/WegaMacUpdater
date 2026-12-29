@@ -1,6 +1,12 @@
 import Foundation
 import MacUpdaterCore
 
+/// One labelled value of the details panel.
+struct AIToolsDetailsRow: Equatable {
+    let label: String
+    let value: String
+}
+
 /// What the details panel says about a plugin. A value the check result does not hold is never guessed.
 enum AIToolsDetailsText {
     /// The one sentence under the chip. Over a previous result it starts with the time of that result.
@@ -141,5 +147,56 @@ enum AIToolsDetailsText {
         case .revision(let revision): short(revision)
         case nil: nil
         }
+    }
+}
+
+// MARK: - Rows and refresh area
+
+extension AIToolsDetailsText {
+    /// The rows under the sentence, all nine of them for every plugin.
+    static func rows(for plugin: AIToolsPlugin, catalog: AIToolsCatalog?, checkedAt: Date, now: Date,
+                     calendar: Calendar = .current) -> [AIToolsDetailsRow] {
+        let catalogDate = plugin.evidence.catalogDate.map { AIToolsDates.withAge($0, now: now, calendar: calendar) }
+        return [
+            row(tr("Zainstalowana"), installedValue(plugin)),
+            row(tr("W katalogu"), offeredValue(plugin)),
+            row(tr("Katalog"), plugin.catalogName),
+            row(tr("Źródło"), catalog?.kind == .folder ? tr("Folder na tym Macu") : catalog?.source),
+            row(tr("Katalog z dnia"), catalogDate),
+            row(tr("Zakres"), scopeValue(plugin)),
+            row(tr("Stan"), plugin.isEnabled.map { $0 ? tr("Włączony") : tr("Wyłączony") }),
+            row(tr("Auto-aktualizacja"), catalog?.autoUpdate.map { $0 ? tr("Włączona") : tr("Wyłączona") }),
+            row(tr("Sprawdzono"), AIToolsDates.moment(checkedAt, now: now, calendar: calendar)),
+        ]
+    }
+
+    static func contents(_ contents: AIToolsContents) -> [AIToolsDetailsRow] {
+        [
+            row(tr("Skille"), contents.skills.map(String.init)),
+            row(tr("Agenci"), contents.agents.map(String.init)),
+            row(tr("Hooki"), contents.hooks.map(String.init)),
+        ]
+    }
+
+    /// The plugin's catalog in the list just read; without it there is nothing to refresh.
+    static func catalog(of plugin: AIToolsPlugin, in result: AIToolsCheckResult) -> AIToolsCatalog? {
+        result.catalogs.first { $0.name == plugin.catalogName }
+    }
+
+    private static func row(_ label: String, _ value: String?) -> AIToolsDetailsRow {
+        AIToolsDetailsRow(label: label, value: value ?? unknownValue)
+    }
+
+    /// A comparison by revision shows the revision beside the version.
+    private static func installedValue(_ plugin: AIToolsPlugin) -> String? {
+        let revision = plugin.installedRevision.map(short)
+        guard let version = plugin.installedVersion else { return revision }
+        guard plugin.evidence.comparedBy == .revision, let revision else { return version }
+        return "\(version) (\(revision))"
+    }
+
+    private static func scopeValue(_ plugin: AIToolsPlugin) -> String? {
+        guard case .plugin(let identity) = plugin.id, identity.scope == .user else { return nil }
+        return tr("Dla Ciebie, we wszystkich projektach")
     }
 }

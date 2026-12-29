@@ -196,3 +196,76 @@ struct AIToolsDetailsTests {
         }
     }
 }
+
+// MARK: - Rows and refresh area
+
+extension AIToolsDetailsTests {
+    private static func rows(_ plugin: AIToolsPlugin, catalog: AIToolsCatalog?) -> [AIToolsDetailsRow] {
+        AIToolsDetailsText.rows(for: plugin, catalog: catalog, checkedAt: now, now: now, calendar: utc)
+    }
+
+    @Test("The two version rows show what was compared, a revision with 12 characters")
+    func versionRows() {
+        let plugins = [
+            Self.plugin(installed: "3.1.0", installedRevision: Self.revision, comparison: .newer,
+                        offered: .version("3.2.0")),
+            Self.plugin(installedRevision: Self.revision, comparison: .equal, offered: .revision(Self.revision),
+                        comparedBy: .revision),
+            Self.anotherRevision(installed: nil, coversWholeCatalog: false),
+        ]
+        withLanguage(.pl) {
+            #expect(plugins.map { Self.rows($0, catalog: nil).prefix(2).map(\.value) } == [
+                ["3.1.0", "3.2.0"],
+                ["1.4.0 (a1b2c3d4e5f6)", "a1b2c3d4e5f6"],
+                ["a1b2c3d4e5f6", "9f8e7d6c5b4a"],
+            ])
+        }
+    }
+
+    @Test("An unknown value says so in its row, and no row is left out")
+    func unknownValues() {
+        let known = Self.plugin(installed: "3.1.0", comparison: .newer, offered: .version("3.2.0"))
+        let unknown = AIToolsSamples.plugin(
+            id: .incomplete(text: "broken", position: 0), installedVersion: nil, isEnabled: nil,
+            comparison: .noData(.incompleteEntry),
+            evidence: AIToolsSamples.evidence(source: nil, offered: nil, catalogDate: nil, comparedBy: nil),
+            contents: .unknown)
+        withLanguage(.pl) {
+            let labels = ["Zainstalowana", "W katalogu", "Katalog", "Źródło", "Katalog z dnia", "Zakres", "Stan",
+                          "Auto-aktualizacja", "Sprawdzono"]
+            let full = Self.rows(known, catalog: AIToolsSamples.catalog(name: "example-tools", autoUpdate: false))
+            #expect(full.map(\.label) == labels)
+            #expect(full.map(\.value) == [
+                "3.1.0", "3.2.0", "example-tools", "github.com/example/sample-tools", "11 gru 2026, 18 dni temu",
+                "Dla Ciebie, we wszystkich projektach", "Włączony", "Wyłączona", "dziś, 10:14",
+            ])
+            let empty = Self.rows(unknown, catalog: nil)
+            #expect(empty.map(\.label) == labels)
+            #expect(empty.map(\.value) == Array(repeating: "Nie ustalono", count: 8) + ["dziś, 10:14"])
+
+            let folder = AIToolsSamples.catalog(source: nil, kind: .folder, autoUpdate: nil)
+            let folderValues = Self.rows(known, catalog: folder).map(\.value)
+            #expect(folderValues.dropFirst(3).first == "Folder na tym Macu")
+            #expect(folderValues.dropFirst(7).first == "Nie ustalono")
+
+            #expect(AIToolsDetailsText.contents(AIToolsContents(skills: 24, agents: 0, hooks: nil)) == [
+                AIToolsDetailsRow(label: "Skille", value: "24"),
+                AIToolsDetailsRow(label: "Agenci", value: "0"),
+                AIToolsDetailsRow(label: "Hooki", value: "Nie ustalono"),
+            ])
+        }
+    }
+
+    @Test("The refresh area needs the plugin's catalog in the list just read")
+    func refreshNeedsListedCatalog() {
+        let catalog = AIToolsSamples.catalog(name: "example-tools")
+        let result = AIToolsSamples.result(catalogs: [AIToolsSamples.catalog(), catalog])
+        let listed = Self.plugin(comparison: .equal)
+        let unlisted = AIToolsSamples.plugin(catalog: "gone-tools")
+        let incomplete = AIToolsSamples.plugin(id: .incomplete(text: "broken", position: 0))
+
+        #expect(AIToolsDetailsText.catalog(of: listed, in: result) == catalog)
+        #expect(AIToolsDetailsText.catalog(of: unlisted, in: result) == nil)
+        #expect(AIToolsDetailsText.catalog(of: incomplete, in: result) == nil)
+    }
+}

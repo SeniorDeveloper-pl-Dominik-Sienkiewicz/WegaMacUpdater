@@ -154,13 +154,13 @@ struct AIToolsPluginListView: View {
             return .handled
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(AIToolsPluginListText.spoken(plugin))
+        .accessibilityLabel(AIToolsPluginListText.spoken(plugin, rules: rules))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { selection = plugin.id }
     }
 
     private func identity(_ plugin: AIToolsPlugin) -> some View {
-        let detail = AIToolsPluginListText.detail(of: plugin)
+        let detail = AIToolsPluginListText.detail(of: plugin, rules: rules)
         return HStack(spacing: 10) {
             PackageLetterIcon(name: plugin.displayName)
             VStack(alignment: .leading, spacing: 1) {

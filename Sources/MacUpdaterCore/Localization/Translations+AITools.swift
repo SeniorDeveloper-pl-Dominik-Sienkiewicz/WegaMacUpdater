@@ -11,6 +11,7 @@ extension Translations {
         "Czytam dane Claude Code…": "Reading Claude Code data…",
         "Sprawdzono %@ · z plików Claude Code na tym Macu, bez połączenia z siecią":
             "Checked %@ · from Claude Code's files on this Mac, without a network connection",
+        "reguła ukrywa aktualizację": "a rule hides the update",
         "Obwąchuję Twoje narzędzia AI.": "Sniffing around your AI tools.",
         "aktualizacja programów lub pluginów": "update of apps, packages or plugins",
 

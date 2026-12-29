@@ -449,11 +449,10 @@ it always did.
 
 ### Claude Code plugins
 
-If you use Claude Code, Wega can list the plugins installed for you and show which of them have a newer
-version in the catalog copy saved on this Mac. Open the section with **⇧⌘9**, or from the sidebar, under
-**Inventory** in the **Library** group. It is shown only when Claude Code is found on this Mac, or when you
-have turned its checks on in Settings. Wega reads Claude Code's files and installs, updates, enables,
-disables and removes no plugin.
+If you use Claude Code, Wega can list the plugins installed for you, show which of them have a newer
+version in the catalog copy saved on this Mac, and update them. Open **AI Tools** with **⇧⌘9**, or from the
+sidebar, under **Inventory** in the **Library** group. The section is shown when Claude Code or another AI
+tool is found on this Mac, or when you have turned its checks on in Settings.
 
 - **Check again** runs the check once more. A plugin with a newer version is counted in the band's summary
   and marked **Newer in the catalog**. Select a plugin and press **⌥⌘I** to see its details.
@@ -466,10 +465,30 @@ disables and removes no plugin.
 - Quitting Wega does not stop a refresh that is running. The command runs to its end, and the next start
   shows the catalog as it is then.
 
+To update a plugin, choose **Update…** in its details, or tick several plugins and choose **Update selected**:
+
+- Wega first shows what will change: hooks, MCP servers, scripts, tools, instructions and access. Nothing
+  starts until you confirm, and new or changed hooks need a separate tick.
+- If Wega can't compare the versions, or can't tell whether the plugin's files were edited, it says so and
+  updates that plugin only on its own, after a separate consent. If it finds edits, it does not update the
+  plugin.
+- Claude Code downloads the newest version it finds, which may be newer than the one shown. Wega has no way
+  back to the previous version.
+- Plugins are updated one after another, never beside another update in Wega. **Stop** leaves the rest
+  untouched, and the result lists what was updated, what was not started and what to check.
+- Open Claude Code sessions need `/reload-plugins` or a new session to see the change.
+- **Undo updates** lists finished plugin updates. A plugin whose update rule hides a version stays in the
+  list, without the offer.
+
+#### Other AI tools
+
+The picker at the top of **AI Tools** also opens pages for skills, agent programs, Codex plugins, editor
+extensions, MCP servers and Ollama models. A page appears when Wega finds that kind of tool, and is read when
+you open it. Wega installs, updates and removes nothing there.
+
 To turn the checks off, open **Settings** (**⌘,**), go to **Checking & Background** and switch off
-**Check Claude Code plugins**. Turning it off stops a running refresh, removes the plugin counts from the
-menu-bar panel and shows nothing from the plugins until you turn it on again. Turning it on starts a check
-at once.
+**Check AI tools**. Turning it off stops a running refresh, removes the plugin counts from the menu-bar
+panel and shows nothing from AI Tools until you turn it on again. Turning it on starts a plugin check at once.
 
 ---
 
@@ -789,7 +808,7 @@ Commands that are unavailable during a scan, update or review cannot be used to 
 | **⌘9** | Update Rules. |
 | **⌘0** | Schedule. |
 | **⇧⌘0** | Source Status. |
-| **⇧⌘9** | AI Tools — the Claude Code plugins section. It is listed only when the section is shown (see [Claude Code plugins](#claude-code-plugins)). |
+| **⇧⌘9** | AI Tools — Claude Code plugins and other AI tools. It is listed only when the section is shown (see [Claude Code plugins](#claude-code-plugins)). |
 
 ### When something fails
 

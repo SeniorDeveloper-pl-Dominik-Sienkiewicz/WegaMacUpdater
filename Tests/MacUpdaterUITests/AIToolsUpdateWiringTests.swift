@@ -84,5 +84,18 @@ struct AIToolsUpdateWiringTests {
             #expect(AIToolsPluginListText.plugins([plugin], in: .all, rules: rules(policy)).count == 1, "\(policy)")
         }
         #expect(plugin.updateOffer(rules: rules(.skipped(version: "1.9.5"))) != nil)
+
+        withLanguage(.pl) {
+            func band(_ rules: [String: UpdatePolicyEntry]) -> String? {
+                AIToolsSectionText.band(
+                    .list, result: AIToolsSamples.result(plugins: [plugin], catalogs: [], otherScopeCount: 0),
+                    age: .current, isChecking: false, now: AIToolsSamples.checkedAt, rules: rules
+                )?.summary
+            }
+            #expect(band([:])?.contains("nowszą") == true)
+            #expect(band(rules(.ignored))?.contains("nowszą") == false)
+            #expect(AIToolsPluginListText.detail(of: plugin, rules: rules(.ignored)).contains("reguła"))
+            #expect(!AIToolsPluginListText.detail(of: plugin, rules: [:]).contains("reguła"))
+        }
     }
 }

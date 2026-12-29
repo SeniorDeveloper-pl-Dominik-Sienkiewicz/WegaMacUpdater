@@ -52,7 +52,7 @@ enum AIToolsSectionText {
         case .list:
             guard let result else { return nil }
             let line = age == .current
-                ? summary(result)
+                ? summary(result, rules: rules)
                 : trf("Poprzedni wynik z %@ · %@",
                       AIToolsDates.moment(result.checkedAt, now: now, calendar: calendar),
                       trp("%@ pluginów Claude Code", result.plugins.count))

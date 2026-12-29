@@ -14,6 +14,10 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ## [Unreleased]
 
+### Added
+
+- **Claude Code plugins:** The new **AI Tools** section (⇧⌘9) lists the Claude Code plugins installed for you and shows which have a newer version in the catalog copy saved on this Mac. It reads Claude Code's files and installs, updates, enables, disables and removes nothing. Refreshing a catalog runs only after you click **Refresh catalog…** and confirm it, and quitting Wega does not stop a refresh that is already running. The Settings card **Check Claude Code plugins** turns the checks off; without Claude Code the section is not shown.
+
 ### Fixed
 
 - **App Store updates on macOS 27.4:** This macOS doesn't let `mas` 7.0.0 or older install App Store updates, so an update used to sit for 15 minutes and then fail without a reason. Wega now opens the App Store when you confirm the update. Safari extensions go there directly on every supported macOS version. When the entire selection goes to the store, Wega finishes without waiting for another scan.

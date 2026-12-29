@@ -447,6 +447,30 @@ reason is written. A report that Wega repaired an interrupted update always open
 the same reason. A notification left over from an older version simply brings Wega forward, as
 it always did.
 
+### Claude Code plugins
+
+If you use Claude Code, Wega can list the plugins installed for you and show which of them have a newer
+version in the catalog copy saved on this Mac. Open the section with **⇧⌘9**, or from the sidebar, under
+**Inventory** in the **Library** group. It is shown only when Claude Code is found on this Mac, or when you
+have turned its checks on in Settings. Wega reads Claude Code's files and installs, updates, enables,
+disables and removes no plugin.
+
+- **Check again** runs the check once more. A plugin with a newer version is counted in the band's summary
+  and marked **Newer in the catalog**. Select a plugin and press **⌥⌘I** to see its details.
+- Only plugins for you in all projects are listed. Plugins of projects are counted, not listed.
+- The comparison uses the catalog copy on this Mac, so an old copy can hide a newer version. Refresh the
+  catalog to bring its copy up to date.
+- **Refresh catalog…** on a catalog's card asks you first. The refresh runs Claude Code's own command for
+  that one catalog and changes only its saved copy. Later, Claude Code may download newer plugin files by
+  itself and, with automatic updates on, install them. **Stop** ends a refresh that is running.
+- Quitting Wega does not stop a refresh that is running. The command runs to its end, and the next start
+  shows the catalog as it is then.
+
+To turn the checks off, open **Settings** (**⌘,**), go to **Checking & Background** and switch off
+**Check Claude Code plugins**. Turning it off stops a running refresh, removes the plugin counts from the
+menu-bar panel and shows nothing from the plugins until you turn it on again. Turning it on starts a check
+at once. The full list of states and results is in [AI Tools](docs/features/ai-tools.md).
+
 ---
 
 ## 3. Updating your apps
@@ -729,7 +753,7 @@ you click the Updates row again.
 
 | Group | Destinations |
 | --- | --- |
-| Library | Updates, Inventory and History |
+| Library | Updates, Inventory, AI Tools and History |
 | Management | Undo updates, To Homebrew, Uninstall and Cleanup |
 | Automation | Update Rules and Schedule |
 | Diagnostics | Logs and Source Status |
@@ -750,7 +774,7 @@ Commands that are unavailable during a scan, update or review cannot be used to 
 | **⌘↩** | **Review the update plan** — on **Updates** when the queue is ready. Installation starts after confirmation. |
 | **⌘.** | **Cancel Scan**, or, while an update runs, **Stop After Active Installs**. |
 | **⇧⌘A** | **Select All Visible** rows — only on **Updates**. |
-| **⌥⌘I** | **Show Inspector** — opens or closes the details panel in Updates and Inventory. |
+| **⌥⌘I** | **Show Inspector** — opens or closes the details panel in Updates, Inventory and AI Tools. |
 | **⌘K** | **Command palette** — search in English or Polish. Select with ↑ or ↓ and press Return. Escape restores focus. Undo updates opens the rollback list. Duplicate applications opens Cleanup → Tools and reveals duplicate findings from its report, or prompts you to check tools. Neither command changes files. |
 | **⌘F** | **Find on This Screen** — focuses the search field on **Updates** (**Find an app**), **Logs**, **Uninstall**, **Inventory** and **Cleanup** (tools and paths); disabled on the other screens, which have none. |
 | **⇧⌘F** | **Find in inventory** — goes to **Inventory** and focuses its search field, from any screen. |
@@ -765,6 +789,7 @@ Commands that are unavailable during a scan, update or review cannot be used to 
 | **⌘9** | Update Rules. |
 | **⌘0** | Schedule. |
 | **⇧⌘0** | Source Status. |
+| **⇧⌘9** | AI Tools — the Claude Code plugins section. It is listed only when the section is shown (see [Claude Code plugins](#claude-code-plugins)). |
 
 ### When something fails
 

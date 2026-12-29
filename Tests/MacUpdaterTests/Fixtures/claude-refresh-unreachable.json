@@ -1,0 +1,7 @@
+{
+  "command": "marketplace-update",
+  "outcome": "failed",
+  "marketplace": "sample-tools",
+  "failureCode": "error_unknown",
+  "message": "Failed to update marketplace sample-tools: could not reach https://git.example.com/sample/tools.git"
+}

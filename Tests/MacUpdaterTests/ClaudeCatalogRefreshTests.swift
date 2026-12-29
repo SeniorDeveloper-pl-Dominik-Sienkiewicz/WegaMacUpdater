@@ -4,7 +4,8 @@ import Testing
 import WegaTestSupport
 @testable import MacUpdaterCore
 
-@Suite("Refreshing one Claude Code catalog")
+/// Serialized, because one test reads the lines the refresh logs, and they are alike in every test.
+@Suite("Refreshing one Claude Code catalog", .serialized)
 struct ClaudeCatalogRefreshTests {
     private static let command = URL(filePath: "/opt/sample/bin/claude")
     private static let ok = #"{"command":"marketplace-update","outcome":"ok","marketplace":"sample-tools"}"#
@@ -154,6 +155,60 @@ struct ClaudeCatalogRefreshTests {
         }
     }
 
+    @MainActor
+    @Test func neitherTheAnswerTextNorTheErrorOutputReachesTheLog() async {
+        let secret = "https://git.example.com/private-token.git"
+        func answer(_ outcome: String, _ failureCode: String = "error_unknown", exit: Int32) -> FakeRefreshRunner {
+            FakeRefreshRunner(
+                answering: #"{"outcome":"\#(outcome)","failureCode":"\#(failureCode)","message":"\#(secret)"}"#,
+                exitCode: exit, stderr: secret
+            )
+        }
+        let cases: [(AIToolsRefreshOutcome, FakeRefreshRunner)] = [
+            (.done, answer("ok", exit: 0)),
+            (.stopped, FakeRefreshRunner(throwing: ProcessRunnerError.cancelled)),
+            (.tooLong, FakeRefreshRunner(throwing: ProcessRunnerError.timedOut(seconds: 110))),
+            (.noCommand, FakeRefreshRunner(throwing: SecretError(text: secret))),
+            (.unexpectedAnswer, answer("ok", exit: 1)),
+            (.unknownCatalog, answer("failed", "not_configured", exit: 1)),
+            (.unreachable, answer("failed", exit: 1)),
+        ]
+        #expect(cases.map(\.0) == AIToolsRefreshOutcome.allCases)
+        #expect(Set(AIToolsRefreshOutcome.allCases.map(ClaudeCatalogRefresh.logLine)).count == cases.count)
+
+        for (outcome, runner) in cases {
+            let seen = Set(LogStore.shared.entries.map(\.id))
+
+            let end = await refresh(runner).refresh(catalog: "sample-tools")
+            await Task.yield()
+
+            let added = LogStore.shared.entries.filter { !seen.contains($0.id) }
+            let line = ClaudeCatalogRefresh.logLine(for: outcome)
+            #expect(end == .ended(outcome))
+            #expect(!line.isEmpty && !line.contains(secret), "\(outcome)")
+            #expect(added.filter { $0.message == line && $0.category == .process }.count == 1, "\(outcome)")
+            #expect(!added.contains { $0.fileText.contains(secret) }, "\(outcome)")
+        }
+    }
+
+    @Test func outputIsNotLoggedAndNoDiagnosticsTraceCoversTheCommand() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "wega-refresh-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let trace = DiagnosticRun(trigger: "test", subjects: [], store: DiagnosticTraceStore(directory: directory))
+        let traced = Mutex<[Bool]>([])
+        let runner = FakeRefreshRunner { _ in
+            traced.withLock { $0.append(UpdateDiagnostics.current != nil) }
+            return ProcessResult(exitCode: 0, stdout: Self.ok, stderr: "")
+        }
+
+        await UpdateDiagnostics.$current.withValue(trace) {
+            _ = await refresh(runner).refresh(catalog: "sample-tools")
+        }
+
+        #expect(try #require(runner.requests.first).outputLogging == .suppressed)
+        #expect(traced.withLock { $0 } == [false])
+    }
+
     // MARK: Helpers
 
     private func refresh(
@@ -184,6 +239,11 @@ private struct Row {
         self.runner = runner
         self.expected = expected
     }
+}
+
+private struct SecretError: LocalizedError {
+    let text: String
+    var errorDescription: String? { text }
 }
 
 private final class FakeRefreshRunner: ProcessRunning, Sendable {

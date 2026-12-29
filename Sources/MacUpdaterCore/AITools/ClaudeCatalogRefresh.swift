@@ -1,6 +1,7 @@
 import Foundation
 
-/// Refreshes one catalog with Claude Code's own command.
+/// Refreshes one catalog with Claude Code's own command. The answer's free text and the error
+/// output are decoded into no type and reach no outcome and no log line.
 public struct ClaudeCatalogRefresh: AIToolsRefreshing {
     /// The command prints nothing until it ends, so both time limits are the same.
     private static let timeLimit: TimeInterval = 110
@@ -32,7 +33,27 @@ public struct ClaudeCatalogRefresh: AIToolsRefreshing {
     }
 
     public func refresh(catalog: String) async -> AIToolsRefreshEnd {
-        await start(catalog)
+        // A diagnostics trace would record the arguments and the answer.
+        await UpdateDiagnostics.$current.withValue(nil) {
+            let end = await start(catalog)
+            if case .ended(let outcome) = end {
+                WegaLog.info(.process, Self.logLine(for: outcome))
+            }
+            return end
+        }
+    }
+
+    static func logLine(for outcome: AIToolsRefreshOutcome) -> String {
+        let text = switch outcome {
+        case .done: "done"
+        case .stopped: "stopped"
+        case .tooLong: "too long"
+        case .noCommand: "no command"
+        case .unexpectedAnswer: "unexpected answer"
+        case .unknownCatalog: "unknown catalog"
+        case .unreachable: "source unreachable"
+        }
+        return "Claude Code catalog refresh: \(text)"
     }
 
     private func start(_ catalog: String) async -> AIToolsRefreshEnd {

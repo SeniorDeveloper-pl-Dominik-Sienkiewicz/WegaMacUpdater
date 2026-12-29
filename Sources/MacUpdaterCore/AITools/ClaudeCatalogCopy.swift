@@ -97,7 +97,7 @@ struct ClaudeCatalogCopy: Sendable {
 
     /// The revision of the whole catalog: the ref `.git/HEAD` names, loose or packed, or the stamp of
     /// a copy made without Git. Only the named ref was measured, so any other HEAD gives none.
-    private static func revision(ofCatalogIn folder: ClaudeProfileFiles.Folder, files: ClaudeProfileFiles) -> String? {
+    static func revision(ofCatalogIn folder: ClaudeProfileFiles.Folder, files: ClaudeProfileFiles) -> String? {
         let git: ClaudeProfileFiles.Folder
         do throws(ClaudeProfileFiles.Refusal) {
             git = try files.folder(".git", in: folder)

@@ -129,7 +129,7 @@ extension ContentComparison {
         }
 
         /// Manifest keys that describe the plugin and let it do nothing.
-        private static let descriptive: Set<String> = [
+        static let descriptive: Set<String> = [
             "$schema", "author", "category", "description", "displayName", "homepage", "keywords", "license",
             "metadata", "name", "repository", "tags", "version",
         ]

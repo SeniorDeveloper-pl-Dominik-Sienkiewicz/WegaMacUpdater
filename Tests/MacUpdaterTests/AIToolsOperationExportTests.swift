@@ -69,7 +69,7 @@ struct AIToolsOperationExportTests {
         expectNoMarker(in: entries)
     }
 
-    /// `ProcessRunner` writes the command line of a failed command into `wega.log`.
+    /// Earlier versions wrote the whole command line of a failed command into `wega.log`.
     @Test(arguments: [
         "plugin update marker-tool@marker-catalog --scope user --json",
         "plugin marketplace update marker-catalog --json",
@@ -78,7 +78,7 @@ struct AIToolsOperationExportTests {
         let entry = LogEntry(
             date: Self.time, level: .debug, category: .process, message: "claude exited 1",
             detail: ProcessRunner.exitLogDetail(
-                command: "claude " + arguments, exitCode: 1, stderr: "marker-arg", logging: .suppressed
+                command: "claude " + arguments, exitCode: 1, stderr: "", logging: .full
             )
         )
         #expect(entry.fileText.contains("marker-catalog"))

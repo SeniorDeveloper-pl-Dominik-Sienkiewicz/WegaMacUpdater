@@ -54,11 +54,7 @@ extension AIToolsOperationJournal: AIToolsOperationHistoryReading {
 extension AIToolsOperationRecord {
     /// The plugin this operation was for; `nil` when the saved item names none.
     public var plugin: AIToolsPluginIdentity? {
-        let parts = item.split(separator: ":", omittingEmptySubsequences: false).map {
-            $0.replacingOccurrences(of: "%3A", with: ":").replacingOccurrences(of: "%25", with: "%")
-        }
-        guard parts.count == 5, parts[0] == "ai", parts[1] == "plugin",
-              let identity = AIToolsPluginIdentity(key: parts[4], scope: AIToolsScope(name: parts[3])),
+        guard case .plugin(let identity, _) = AIToolsItem(key: item),
               AIToolsCatalogName.isAccepted(identity.name), AIToolsCatalogName.isAccepted(identity.catalog)
         else { return nil }
         return identity

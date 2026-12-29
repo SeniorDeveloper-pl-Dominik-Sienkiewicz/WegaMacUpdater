@@ -142,7 +142,8 @@ struct AIToolsSavedResultTests {
             copiedAt: Date(timeIntervalSince1970: 1_796_947_200),
             autoUpdate: true,
             isReadable: true,
-            refreshBlock: nil
+            refreshBlock: nil,
+            isCopyGitClone: true
         )
         return AIToolsCheckResult(
             checkedAt: Date(timeIntervalSince1970: 1_798_539_240),

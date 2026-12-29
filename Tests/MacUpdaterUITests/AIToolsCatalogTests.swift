@@ -198,6 +198,8 @@ struct AIToolsCatalogTests {
             #expect(known.confirmTitle == "Odśwież katalog")
             let unsourced = AIToolsCatalogText.confirmation(for: AIToolsSamples.catalog(source: nil))
             #expect(unsourced.explanation == "Uruchomię Claude Code, a on pobierze ten katalog z jego źródła.")
+            let notCloned = AIToolsCatalogText.confirmation(for: AIToolsSamples.catalog(isCopyGitClone: false))
+            #expect(notCloned.explanation == "Uruchomię Claude Code, a on pobierze ten katalog z jego źródła.")
         }
     }
 

@@ -89,7 +89,9 @@ enum AIToolsCatalogText {
     }
 
     static func confirmation(for catalog: AIToolsCatalog) -> AIToolsRefreshConfirmation {
-        let download = catalog.source.map { trf("Uruchomię Claude Code, a on pobierze katalog z %@.", $0) }
+        // Only a Git clone is known to come from the listed address.
+        let address = catalog.isCopyGitClone ? catalog.source : nil
+        let download = address.map { trf("Uruchomię Claude Code, a on pobierze katalog z %@.", $0) }
             ?? tr("Uruchomię Claude Code, a on pobierze ten katalog z jego źródła.")
         return AIToolsRefreshConfirmation(
             title: trf("Odświeżyć katalog %@?", catalog.name),

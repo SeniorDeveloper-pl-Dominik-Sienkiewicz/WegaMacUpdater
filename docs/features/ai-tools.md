@@ -37,7 +37,7 @@ Each catalog has a card with its name, its source, the date of its copy and a **
 
 ## Refreshing a catalog
 
-A refresh is started only by your click and your confirmation. The confirmation asks "Refresh the acme-tools catalog?", says that Claude Code will download the catalog from its source, and explains two things: the saved copy of this catalog changes, and no installed plugin changes. It also says that later Claude Code may download files of newer versions by itself and, with automatic updates on, install them too. Confirm with **Refresh catalog**.
+A refresh is started only by your click and your confirmation. The confirmation asks "Refresh the acme-tools catalog?", says that Claude Code will download the catalog from its source, and explains two things: the saved copy of this catalog changes, and no installed plugin changes. It also says that later Claude Code may download files of newer versions by itself and, with automatic updates on, install them too. Confirm with **Refresh catalog**. The confirmation names the catalog's address only when the saved copy is a Git clone; for any other copy, such as that of the official catalog, it says "from its source".
 
 The refresh runs Claude Code's own command, `claude plugin marketplace update <name> --json`, for that one catalog. Wega waits at most 110 seconds for it, because the command prints nothing until it ends. The command, its rating and what it writes are in the [contract page](../architecture/claude-code-plugin-contract.md#commands-and-their-ratings).
 

@@ -48,7 +48,8 @@ enum AIToolsSamples {
         copiedAt: Date? = AIToolsSamples.catalogDate,
         autoUpdate: Bool? = true,
         isReadable: Bool = true,
-        refreshBlock: AIToolsRefreshBlock? = nil
+        refreshBlock: AIToolsRefreshBlock? = nil,
+        isCopyGitClone: Bool = true
     ) -> AIToolsCatalog {
         AIToolsCatalog(
             name: name,
@@ -57,7 +58,8 @@ enum AIToolsSamples {
             copiedAt: copiedAt,
             autoUpdate: autoUpdate,
             isReadable: isReadable,
-            refreshBlock: refreshBlock
+            refreshBlock: refreshBlock,
+            isCopyGitClone: isCopyGitClone
         )
     }
 

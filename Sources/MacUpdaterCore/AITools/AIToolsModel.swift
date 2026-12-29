@@ -229,6 +229,8 @@ public struct AIToolsCatalog: Identifiable, Equatable, Sendable, Codable {
     public let autoUpdate: Bool?
     public let isReadable: Bool
     public let refreshBlock: AIToolsRefreshBlock?
+    /// Whether a `.git` folder was seen in the saved copy; only then is `source` known to be where it came from.
+    public let isCopyGitClone: Bool
 
     public var id: String { name }
 
@@ -239,7 +241,8 @@ public struct AIToolsCatalog: Identifiable, Equatable, Sendable, Codable {
         copiedAt: Date?,
         autoUpdate: Bool?,
         isReadable: Bool,
-        refreshBlock: AIToolsRefreshBlock?
+        refreshBlock: AIToolsRefreshBlock?,
+        isCopyGitClone: Bool
     ) {
         self.name = name
         self.source = source
@@ -248,6 +251,7 @@ public struct AIToolsCatalog: Identifiable, Equatable, Sendable, Codable {
         self.autoUpdate = autoUpdate
         self.isReadable = isReadable
         self.refreshBlock = refreshBlock
+        self.isCopyGitClone = isCopyGitClone
     }
 }
 

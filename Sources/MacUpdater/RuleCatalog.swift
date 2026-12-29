@@ -32,6 +32,7 @@ struct RuleSubject: Equatable {
         if key.hasPrefix("f:") { return tr("Narzędzia Homebrew") }
         if key.hasPrefix("a:") { return "Mac App Store" }
         if key.hasPrefix("n:") { return "npm" }
+        if key.hasPrefix("ai:") { return AIToolsRuleText.source(key) }
         if key.hasPrefix("manual:"), let path = key.split(separator: "|", maxSplits: 1).last, key.contains("|") {
             return tr("U producenta") + " · " + (String(path) as NSString).abbreviatingWithTildeInPath
         }

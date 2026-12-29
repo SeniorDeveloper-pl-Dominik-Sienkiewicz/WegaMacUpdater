@@ -24,6 +24,14 @@ extension ScanStore {
         noteRuleChange(key: key, previous: previous, message: message)
     }
 
+    /// Writes the rule of an AI item, refused during an update run like every other rule.
+    func applyAIToolsRule(_ choice: AIToolsRuleChoice, to item: AIToolsItem) {
+        guard !updating else { return }
+        let previous = policyStore.entries[item.key]
+        policyStore.restore(choice.entry(for: item))
+        noteRuleChange(key: item.key, previous: previous, message: choice.message(for: item))
+    }
+
     func removeRule(_ entry: UpdatePolicyEntry, message: String) {
         guard !updating, policyStore.entries[entry.key] == entry else { return }
         policyStore.remove(key: entry.key)

@@ -5,6 +5,7 @@ import SwiftUI
 /// `AIToolsSectionText` decides; refreshing, stopping and Settings are the caller's.
 struct AIToolsView: View {
     let store: AIToolsStore
+    let updates: AIToolsUpdateAccess?
     @Binding var selection: AIToolsPluginID?
     let onRefresh: (String) -> Void
     let onStop: () -> Void
@@ -14,9 +15,10 @@ struct AIToolsView: View {
 
     private let announcer: any AccessibilityAnnouncing = LiveAccessibilityAnnouncer()
 
-    init(store: AIToolsStore, selection: Binding<AIToolsPluginID?>, onRefresh: @escaping (String) -> Void,
-         onStop: @escaping () -> Void, onOpenSettings: @escaping () -> Void) {
+    init(store: AIToolsStore, updates: AIToolsUpdateAccess? = nil, selection: Binding<AIToolsPluginID?>,
+         onRefresh: @escaping (String) -> Void, onStop: @escaping () -> Void, onOpenSettings: @escaping () -> Void) {
         self.store = store
+        self.updates = updates
         _selection = selection
         self.onRefresh = onRefresh
         self.onStop = onStop
@@ -36,13 +38,23 @@ struct AIToolsView: View {
         .onChange(of: store.result, initial: true) { dropGoneSelection() }
         .onChange(of: store.section) { dropGoneSelection() }
         .onChange(of: store.refreshes) { before, _ in announceEnd(after: before) }
+        .modifier(UpdateSheet(store: updates?.store))
+    }
+
+    private struct UpdateSheet: ViewModifier {
+        let store: AIToolsUpdateStore?
+
+        func body(content: Content) -> some View {
+            if let store { content.aiToolsUpdateSheet(store) } else { content }
+        }
     }
 
     private func content(now: Date) -> some View {
         let section = store.section
         return VStack(spacing: 0) {
             if let band = AIToolsSectionText.band(section, result: store.result, age: store.age,
-                                                  isChecking: store.isChecking, now: now) {
+                                                  isChecking: store.isChecking, now: now,
+                                                  rules: updates?.rules ?? [:]) {
                 toolBand(band, section: section)
             }
             switch section {
@@ -83,7 +95,7 @@ struct AIToolsView: View {
                         .padding(.bottom, 10)
                 }
                 AIToolsPluginListView(result: result, isCurrent: store.age == .current, isDimmed: warning != nil,
-                                      now: now, selection: $selection)
+                                      now: now, updates: updates, selection: $selection)
                 AIToolsCatalogCard(result: result, context: store.refreshContext, now: now,
                                    onRefresh: onRefresh, onStop: onStop)
                     .padding(.horizontal, WegaLayout.listGutter)

@@ -51,6 +51,7 @@ struct WegaAttentionTests {
         ("LogsView", ".wegaAttention(confirmingClear)"),
         // The catalog refresh asks before it starts, in the section and in the details panel alike.
         ("AIToolsRefreshButton", ".wegaAttention(isConfirming)"),
+        ("AIToolsUpdateSheet", ".wegaAttention(isOpen)"),
     ]
 
     @Test func everyScreenReportsWhatIsOpenOnIt() throws {

@@ -120,11 +120,11 @@ struct AIToolsUpdateTextTests {
     }
 
     @Test func onlyAPluginWithSomethingElseInItsCatalogOffersAnUpdate() {
-        #expect(AIToolsSamples.plugin(comparison: .newer).updateOffer != nil)
-        #expect(AIToolsSamples.plugin(comparison: .notComparable(.versionsWithoutOrder)).updateOffer != nil)
-        #expect(AIToolsSamples.plugin(comparison: .equal).updateOffer == nil)
-        #expect(AIToolsSamples.plugin(comparison: .older).updateOffer == nil)
-        #expect(AIToolsSamples.plugin(comparison: .noData(.catalogDamaged)).updateOffer == nil)
-        #expect(AIToolsSamples.plugin(id: .incomplete(text: "x", position: 0), comparison: .newer).updateOffer == nil)
+        #expect(AIToolsSamples.plugin(comparison: .newer).updateOffer(rules: [:]) != nil)
+        #expect(AIToolsSamples.plugin(comparison: .notComparable(.versionsWithoutOrder)).updateOffer(rules: [:]) != nil)
+        #expect(AIToolsSamples.plugin(comparison: .equal).updateOffer(rules: [:]) == nil)
+        #expect(AIToolsSamples.plugin(comparison: .older).updateOffer(rules: [:]) == nil)
+        #expect(AIToolsSamples.plugin(comparison: .noData(.catalogDamaged)).updateOffer(rules: [:]) == nil)
+        #expect(AIToolsSamples.plugin(id: .incomplete(text: "x", position: 0), comparison: .newer).updateOffer(rules: [:]) == nil)
     }
 }

@@ -9,7 +9,7 @@ struct AgentCommandCheck: Sendable {
     let checkedNpmPrefix: @Sendable () async -> String?
 
     static let live = AgentCommandCheck(
-        isOn: { AIToolsStore.shared.setting != false },
+        isOn: { !AIToolsStore.isSwitchedOff(in: .standard) },
         scan: AIToolsAgentCLISource.liveScan,
         checkedNpmPrefix: { await AgentCLIPackageLink.checkedNpmPrefix() }
     )

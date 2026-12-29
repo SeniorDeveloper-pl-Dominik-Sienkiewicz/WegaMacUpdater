@@ -22,14 +22,16 @@ enum AIToolsPluginListText {
 
     /// The plugins of a filter: newer first, then those needing attention, then the rest, each by
     /// name and then by catalog.
-    static func plugins(_ plugins: [AIToolsPlugin], in filter: AIToolsFilter) -> [AIToolsPlugin] {
+    static func plugins(
+        _ plugins: [AIToolsPlugin], in filter: AIToolsFilter, rules: [String: UpdatePolicyEntry] = [:]
+    ) -> [AIToolsPlugin] {
         func rank(_ plugin: AIToolsPlugin) -> Int {
-            plugin.isNewer ? 0 : plugin.needsAttention ? 1 : 2
+            plugin.isNewer(after: rules) ? 0 : plugin.needsAttention ? 1 : 2
         }
         return plugins
             .filter { plugin in
                 switch filter {
-                case .available: plugin.isNewer
+                case .available: plugin.isNewer(after: rules)
                 case .attention: plugin.needsAttention
                 case .all:       true
                 }

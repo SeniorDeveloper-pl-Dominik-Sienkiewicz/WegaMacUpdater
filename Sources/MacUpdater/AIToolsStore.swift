@@ -116,6 +116,11 @@ final class AIToolsStore {
     /// The one number for the sidebar and the menu bar. A previous result gives none.
     var newerCount: Int { age == .current ? result?.newerCount ?? 0 : 0 }
 
+    /// The saved switch, for a part of Wega that has no store.
+    static func isSwitchedOff(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: settingKey) as? Bool == false
+    }
+
     var isSectionVisible: Bool { setting == true || isClaudeCodeFound }
 
     var hasList: Bool { section == .list }

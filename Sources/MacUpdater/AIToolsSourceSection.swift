@@ -5,6 +5,7 @@ import SwiftUI
 struct AIToolsSourceSection: View {
     let plugins: AIToolsStore
     let sources: AIToolsSourcesStore
+    let updates: AIToolsUpdateAccess?
     @Binding var pluginSelection: AIToolsPluginID?
     @Binding var entrySelection: String?
     let onRefresh: (String) -> Void
@@ -40,7 +41,7 @@ struct AIToolsSourceSection: View {
             )
             .id(source)
         } else {
-            AIToolsView(store: plugins, selection: $pluginSelection, onRefresh: onRefresh, onStop: onStop,
+            AIToolsView(store: plugins, updates: updates, selection: $pluginSelection, onRefresh: onRefresh, onStop: onStop,
                         onOpenSettings: onOpenSettings)
         }
     }

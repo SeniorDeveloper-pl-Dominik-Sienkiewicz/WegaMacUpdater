@@ -37,8 +37,10 @@ struct DetailColumn: View {
     let onNavigate: (SidebarSelection) -> Void
 
     @EnvironmentObject private var scan: ScanStore
+    @EnvironmentObject private var policies: UpdatePolicyStore
     @Environment(AIToolsStore.self) private var aiTools: AIToolsStore?
     @Environment(AIToolsSourcesStore.self) private var aiToolsSources: AIToolsSourcesStore?
+    @Environment(AIToolsUpdateStore.self) private var aiToolsUpdates: AIToolsUpdateStore?
     @Environment(\.openSettings) private var openSettings
 
     /// Cancelled and replaced (never left to race) whenever a new quip starts, so a scan
@@ -107,7 +109,7 @@ struct DetailColumn: View {
                                 onAction: { perform($0, from: aiToolsSources) }
                             )
                         } else if let aiTools {
-                            AIToolsDetailsPanel(store: aiTools, selection: selectedPlugin)
+                            AIToolsDetailsPanel(store: aiTools, updates: updates(of: aiTools), selection: selectedPlugin)
                         }
                     } else {
                         UpdateInspector(scan: scan, filter: selection.filter ?? .all, queue: $inspectingQueue)
@@ -196,6 +198,12 @@ struct DetailColumn: View {
         if tab == .logs { logsInitialFilter = .errorsOnly; logsErrorBadge = 0 }
         if tab == .cleanup { scan.setCleanupReturnDestination(from: selection) }
         onNavigate(SidebarSelection.forTab(tab))
+    }
+
+    private func updates(of plugins: AIToolsStore) -> AIToolsUpdateAccess? {
+        aiToolsUpdates.map {
+            AIToolsUpdateAccess(store: $0, rules: policies.entries, isCommandFound: plugins.isCommandFound)
+        }
     }
 
     private func perform(_ action: AIToolsSourceAction, from sources: AIToolsSourcesStore) {
@@ -324,6 +332,7 @@ struct DetailColumn: View {
                         AIToolsSourceSection(
                             plugins: aiTools,
                             sources: aiToolsSources,
+                            updates: updates(of: aiTools),
                             pluginSelection: $selectedPlugin.opening($showInspector),
                             entrySelection: $selectedAIToolsEntry.opening($showInspector),
                             onRefresh: { aiTools.refreshCatalog($0) },
@@ -339,7 +348,7 @@ struct DetailColumn: View {
                     UpdateHistoryView(onNavigate: navigate(fromBanner:), onDiagnostics: { context in
                         diagnostics = context
                         navigate(fromBanner: .logs)
-                    })
+                    }, aiToolsJournal: aiToolsUpdates == nil ? nil : AIToolsUpdateStore.journal)
                 case .rollback:
                     RollbackView(onNavigate: navigate(fromBanner:))
                 case .sources:
@@ -357,6 +366,7 @@ struct DetailColumn: View {
 /// The side panel of „Narzędzia AI”, with the chip of the row and the button of the catalog card.
 struct AIToolsDetailsPanel: View {
     let store: AIToolsStore
+    let updates: AIToolsUpdateAccess?
     let selection: AIToolsPluginID?
 
     var body: some View {
@@ -365,11 +375,25 @@ struct AIToolsDetailsPanel: View {
                 AIToolsInspector(
                     result: result, isCurrent: store.age == .current, selection: selection, now: context.date,
                     chip: { AIToolsChip($0.comparison) },
+                    updateArea: { updateArea($0) },
                     refreshArea: { refreshArea($0, now: context.date) }
                 )
             }
         }
         .frame(maxHeight: .infinity, alignment: selection == nil ? .center : .top)
+    }
+
+    @ViewBuilder private func updateArea(_ plugin: AIToolsPlugin) -> some View {
+        if let updates {
+            AIToolsUpdateButton(plugin: plugin, updates: updates)
+            if case .plugin(let identity) = plugin.id {
+                AIToolsRuleMenu(
+                    item: .plugin(identity, of: .claudeCode),
+                    installed: AIToolsInstalledFacts(version: plugin.installedVersion, gitCommitSha: plugin.installedRevision),
+                    offered: plugin.evidence.offered
+                )
+            }
+        }
     }
 
     private func refreshArea(_ catalog: AIToolsCatalog, now: Date) -> some View {

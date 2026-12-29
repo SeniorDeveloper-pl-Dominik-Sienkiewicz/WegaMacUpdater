@@ -83,8 +83,8 @@ extension AIToolsWindowFacts {
     /// With the other sources: they keep the section visible without Claude Code, and the side
     /// panel belongs to the open page.
     @MainActor
-    init(_ store: AIToolsStore, sources: AIToolsSourcesStore) {
-        self.init(isVisible: sources.isSectionVisible, newerPlugins: store.newerCount, hasList: sources.hasRows)
+    init(_ store: AIToolsStore, sources: AIToolsSourcesStore, rules: [String: UpdatePolicyEntry] = [:]) {
+        self.init(isVisible: sources.isSectionVisible, newerPlugins: store.newerCount(after: rules), hasList: sources.hasRows)
     }
 }
 

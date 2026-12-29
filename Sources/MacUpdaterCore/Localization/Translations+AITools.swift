@@ -11,7 +11,8 @@ extension Translations {
         "Czytam dane Claude Code…": "Reading Claude Code data…",
         "Sprawdzono %@ · z plików Claude Code na tym Macu, bez połączenia z siecią":
             "Checked %@ · from Claude Code's files on this Mac, without a network connection",
-        "Obwąchuję pluginy Claude Code.": "Sniffing around the Claude Code plugins.",
+        "Obwąchuję Twoje narzędzia AI.": "Sniffing around your AI tools.",
+        "aktualizacja programów lub pluginów": "update of apps, packages or plugins",
 
         // Plugin list.
         "Nowsza w katalogu": "Newer in the catalog",
@@ -57,8 +58,6 @@ extension Translations {
         "Skille": "Skills",
         "Agenci": "Agents",
         "Hooki": "Hooks",
-        "Wega jeszcze nie aktualizuje pluginów. Zrobisz to w Claude Code, w menu /plugin.":
-            "Wega doesn't update plugins yet. You can do it in Claude Code, in the /plugin menu.",
         "Wybierz plugin, żeby zobaczyć szczegóły.": "Select a plugin to see its details.",
 
         // Attention reasons. The sentence about the whole catalog follows two of the texts about another revision.

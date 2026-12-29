@@ -24,8 +24,8 @@ enum AIToolsSectionText {
     static var openSettings: String { tr("Otwórz ustawienia") }
 
     /// What the band says about a list. A part with the count zero is left out.
-    static func summary(_ result: AIToolsCheckResult) -> String {
-        let newer = result.newerCount
+    static func summary(_ result: AIToolsCheckResult, rules: [String: UpdatePolicyEntry] = [:]) -> String {
+        let newer = result.plugins.count { $0.isNewer(after: rules) }
         let attention = result.attentionCount
         return [
             trp("%@ pluginów", result.plugins.count),
@@ -40,7 +40,7 @@ enum AIToolsSectionText {
     /// state that shows none of it.
     static func band(
         _ section: AIToolsStore.Section, result: AIToolsCheckResult?, age: AIToolsStore.Age, isChecking: Bool,
-        now: Date, calendar: Calendar = .current
+        now: Date, calendar: Calendar = .current, rules: [String: UpdatePolicyEntry] = [:]
     ) -> AIToolsBand? {
         switch section {
         case .firstRead:

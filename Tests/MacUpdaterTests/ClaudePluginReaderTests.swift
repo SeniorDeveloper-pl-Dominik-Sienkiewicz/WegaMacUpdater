@@ -1,0 +1,273 @@
+import Foundation
+import Testing
+import WegaTestSupport
+@testable import MacUpdaterCore
+
+/// One check of a whole profile. Each test has a home folder of its own.
+@Suite("Reading the whole Claude Code profile")
+struct ClaudePluginReaderTests {
+    private static let list = ".claude/plugins/installed_plugins.json"
+    private static let catalogList = ".claude/plugins/known_marketplaces.json"
+    private static let settings = ".claude/settings.json"
+    private static let marketplaces = ".claude/plugins/marketplaces"
+    private static let time = Date(timeIntervalSince1970: 1_798_539_240)
+    private static let copied = "2026-12-11T00:00:00.000Z"
+    private static let copiedAt = Date(timeIntervalSince1970: 1_796_947_200)
+
+    @Test func zeroPluginsIsAValidListWithoutUserInstallsOrAMissingListWithTheCommand() async throws {
+        let fixture = try ClaudeProfileFixture("zero")
+        defer { fixture.tearDown() }
+        try fixture.write("{}", to: Self.settings)
+
+        #expect(try await Self.outcome(fixture, commandFound: false) == .notFound)
+        #expect(try await Self.outcome(fixture, commandFound: true) == .result(Self.empty()))
+
+        try fixture.write(#"{ "version": 2, "plugins": {} }"#, to: Self.list)
+        #expect(try await Self.outcome(fixture, commandFound: false) == .result(Self.empty()))
+
+        try fixture.write(#"{ "version": 2, "plugins": { "a@b": [{ "scope": "project" }] } }"#, to: Self.list)
+        #expect(try await Self.outcome(fixture, commandFound: false) == .result(Self.empty(otherScopeCount: 1)))
+    }
+
+    private struct DamagedList {
+        let name: String
+        let failure: AIToolsCheckFailure
+        let damage: (ClaudeProfileFixture) throws -> Void
+    }
+
+    @Test func aListThatCannotBeReadIsAFailureAndNeverZeroPlugins() async throws {
+        let valid = #"{ "version": 2, "plugins": {} }"#
+        let cases = [
+            DamagedList(name: "no JSON", failure: .damagedData) { try $0.write("{ ", to: Self.list) },
+            DamagedList(name: "unknown format", failure: .damagedData) {
+                try $0.write(#"{ "version": 3, "plugins": {} }"#, to: Self.list)
+            },
+            DamagedList(name: "folder", failure: .damagedData) { try $0.write("", to: "\(Self.list)/inside") },
+            DamagedList(name: "circle of links", failure: .damagedData) {
+                try $0.link(Self.list, to: $0.home.appendingPathComponent(Self.list))
+            },
+            DamagedList(name: "closed file", failure: .noPermission) {
+                try $0.write(valid, to: Self.list)
+                try $0.setPermissions(0, at: Self.list)
+            },
+            DamagedList(name: "closed folder", failure: .noPermission) {
+                try $0.write(valid, to: Self.list)
+                try $0.setPermissions(0, at: ".claude")
+            },
+        ]
+        for row in cases {
+            let fixture = try ClaudeProfileFixture("unreadable")
+            defer { fixture.tearDown() }
+            try row.damage(fixture)
+            for commandFound in [true, false] {
+                #expect(try await Self.outcome(fixture, commandFound: commandFound) == .failed(row.failure), "\(row.name)")
+            }
+        }
+    }
+
+    @Test func aCheckAnswersFromEveryFileAndLeavesTheWholeProfileAsItWas() async throws {
+        let fixture = try ClaudeProfileFixture.standard("whole")
+        defer { fixture.tearDown() }
+        let before = fixture.fingerprint()
+
+        let result = try await Self.result(fixture)
+        let known = await Self.reader(fixture).knownCatalogs()
+
+        #expect(fixture.fingerprint() == before)
+        #expect(result.checkedAt == Self.time)
+        #expect(result.plugins.map(\.displayName) == ["formatter", "notes", "reviewer"])
+        #expect(result.plugins.map(\.comparison) == [.newer, .noData(.installedVersionUnknown), .equal])
+        #expect(result.plugins.map(\.isEnabled) == [true, true, false])
+        #expect(result.plugins.map(\.evidence.catalogDate) == Array(repeating: Self.copiedAt, count: 3))
+        #expect(result.plugins.first?.contents == AIToolsContents(skills: 22, agents: 3, hooks: 2))
+        #expect(result.plugins.first?.installedVersion == "1.9.0")
+        #expect(result.catalogs.map(\.name) == ["desk-folder", "sample-tools"])
+        #expect(result.catalogs.map(\.isReadable) == [true, true], "a catalog that is not opened is not damaged")
+        #expect(result.catalogs.map(\.autoUpdate) == [nil, true])
+        #expect(result.catalogs.map(\.refreshBlock) == [.folderOnThisMac, nil])
+        #expect(result.catalogs.last?.source == "github.com/example/sample-tools")
+        #expect(result.catalogs.last?.copiedAt == Self.copiedAt)
+        #expect(result.isCatalogListReadable)
+        #expect(result.otherScopeCount == 1)
+        #expect(result.otherScopesAreProjectsOnly)
+        #expect(known == [
+            AIToolsKnownCatalog(name: "desk-folder", refreshBlock: .folderOnThisMac),
+            AIToolsKnownCatalog(name: "sample-tools", refreshBlock: nil),
+        ])
+    }
+
+    @Test func oldCacheCopiesAndCatalogEntriesThatAreNotInstalledGiveNoRow() async throws {
+        let fixture = try ClaudeProfileFixture.standard("one")
+        defer { fixture.tearDown() }
+        let folder = fixture.home.appendingPathComponent(".claude/plugins/cache/sample-tools/formatter/1.9.0").path
+        try fixture.write(Self.installs(["formatter@sample-tools": [Self.install(version: "1.9.0", path: folder)]]), to: Self.list)
+
+        let result = try await Self.result(fixture)
+
+        #expect(result.plugins.map(\.displayName) == ["formatter"])
+        #expect(result.newerCount == 1)
+        #expect(result.attentionCount == 0)
+    }
+
+    @Test func oneDamagedFileTouchesOnlyTheValuesThatDependOnIt() async throws {
+        let fixture = try ClaudeProfileFixture("damage")
+        defer { fixture.tearDown() }
+        let names = ["bad", "good", "nowhere", "relative"]
+        try fixture.write(
+            Self.installs(Dictionary(uniqueKeysWithValues: names.map { ("tool@\($0)", [Self.install(version: "1.0.0")]) })),
+            to: Self.list
+        )
+        try Self.catalog(fixture, "good", #"{ "plugins": [{ "name": "tool", "source": {}, "version": "2.0.0" }] }"#)
+        try Self.catalog(fixture, "bad", "{ ")
+        try Self.catalogList(fixture, [
+            "good": Self.folder(fixture, "good"), "bad": Self.folder(fixture, "bad"),
+            "nowhere": nil, "relative": "plugins/marketplaces/good",
+        ])
+        try fixture.write(#"{ "enabledPlugins": { "tool@good": true, "tool@bad": false } }"#, to: Self.settings)
+
+        let whole = try await Self.result(fixture)
+        #expect(whole.plugins.map(\.comparison) == [
+            .noData(.catalogDamaged), .newer, .noData(.catalogDamaged), .noData(.catalogDamaged),
+        ])
+        #expect(whole.catalogs.map(\.isReadable) == [false, true, false, false])
+        #expect(whole.plugins.map(\.evidence.catalogDate) == Array(repeating: Self.copiedAt, count: 4))
+        #expect(whole.plugins.map(\.isEnabled) == [false, true, nil, nil])
+
+        try fixture.remove(Self.settings)
+        let withoutSettings = try await Self.result(fixture)
+        #expect(withoutSettings.catalogs.map(\.autoUpdate) == Array(repeating: true, count: 4))
+        #expect(withoutSettings.plugins.map(\.isEnabled) == Array(repeating: nil, count: 4))
+
+        for damage in ["{ ", nil] {
+            if let damage {
+                try fixture.write(damage, to: Self.settings)
+            } else {
+                try fixture.remove(Self.settings)
+                try fixture.write("", to: "\(Self.settings)/inside")
+            }
+            let damaged = try await Self.result(fixture)
+            #expect(damaged.plugins.map(\.comparison) == whole.plugins.map(\.comparison))
+            #expect(damaged.catalogs.map(\.autoUpdate) == Array(repeating: nil, count: 4), "the file could override the list")
+        }
+
+        try fixture.write("[", to: Self.catalogList)
+        let withoutList = try await Self.result(fixture)
+        #expect(withoutList.plugins.map(\.comparison) == Array(repeating: .noData(.catalogListDamaged), count: 4))
+        #expect(withoutList.catalogs.isEmpty)
+        #expect(!withoutList.isCatalogListReadable)
+        #expect(await Self.reader(fixture).knownCatalogs().isEmpty)
+
+        try fixture.setPermissions(0, at: Self.catalogList)
+        #expect(try await Self.result(fixture).isCatalogListReadable == false)
+
+        try fixture.remove(Self.catalogList)
+        let noList = try await Self.result(fixture)
+        #expect(noList.plugins.map(\.comparison) == Array(repeating: .noData(.catalogUnknown), count: 4))
+        #expect(noList.isCatalogListReadable)
+    }
+
+    @Test func aCatalogOutsideTheProfileAndAnUnknownOneEachGiveTheirOwnReason() async throws {
+        let fixture = try ClaudeProfileFixture("outside")
+        defer { fixture.tearDown() }
+        try fixture.write(
+            Self.installs(["tool@away": [Self.install(version: "1.0.0")], "tool@gone": [Self.install(version: "1.0.0")]]),
+            to: Self.list
+        )
+        try fixture.write(
+            #"{ "plugins": [{ "name": "tool", "source": {}, "version": "2.0.0" }] }"#,
+            to: "elsewhere/.claude-plugin/marketplace.json"
+        )
+        try Self.catalogList(fixture, ["away": fixture.home.appendingPathComponent("elsewhere").path])
+
+        let result = try await Self.result(fixture)
+
+        #expect(result.plugins.map(\.comparison) == [.noData(.catalogOutsideProfile), .noData(.catalogUnknown)])
+        #expect(result.plugins.map(\.evidence.catalogDate) == [Self.copiedAt, nil])
+        #expect(result.plugins.map(\.evidence.offered) == [nil, nil])
+        #expect(result.catalogs.map(\.isReadable) == [true])
+    }
+
+    @Test func severalEntriesOfOnePluginGiveOneRow() async throws {
+        let fixture = try ClaudeProfileFixture("entries")
+        defer { fixture.tearDown() }
+        let folders = ["one", "two"].map { fixture.home.appendingPathComponent(".claude/plugins/cache/\($0)").path }
+        for name in ["one", "two"] {
+            try fixture.write("", to: ".claude/plugins/cache/\(name)/agents/helper.md")
+        }
+        try fixture.write(
+            Self.installs([
+                "apart@c": folders.map { Self.install(version: "1.0.0", path: $0) },
+                "together@c": [Self.install(version: "1.0.0", path: folders[0]), Self.install(version: "1.0.0", path: folders[0])],
+                "versions@c": [Self.install(version: "1.0.0", path: folders[0]), Self.install(version: "1.1.0", path: folders[0])],
+            ]),
+            to: Self.list
+        )
+
+        let result = try await Self.result(fixture)
+
+        #expect(result.plugins.map(\.displayName) == ["apart", "together", "versions"])
+        #expect(result.plugins.map(\.contents) == [
+            .unknown, AIToolsContents(skills: 0, agents: 1, hooks: 0), AIToolsContents(skills: 0, agents: 1, hooks: 0),
+        ])
+        #expect(result.plugins.map(\.installedVersion) == ["1.0.0", "1.0.0", nil])
+        #expect(result.plugins.last?.comparison == .noData(.entriesDifferInVersion))
+    }
+
+    // MARK: - helpers
+
+    private static func reader(_ fixture: ClaudeProfileFixture) -> ClaudePluginReader {
+        ClaudePluginReader(home: fixture.home)
+    }
+
+    private static func outcome(_ fixture: ClaudeProfileFixture, commandFound: Bool = true) async throws -> AIToolsCheckOutcome {
+        try await reader(fixture).check(commandFound: commandFound, at: time)
+    }
+
+    private static func result(_ fixture: ClaudeProfileFixture) async throws -> AIToolsCheckResult {
+        let outcome = try await outcome(fixture)
+        guard case .result(let result) = outcome else {
+            Issue.record("no result: \(outcome)")
+            throw CancellationError()
+        }
+        return result
+    }
+
+    private static func empty(otherScopeCount: Int = 0) -> AIToolsCheckResult {
+        AIToolsCheckResult(
+            checkedAt: time, plugins: [], catalogs: [], isCatalogListReadable: true,
+            otherScopeCount: otherScopeCount, otherScopesAreProjectsOnly: true
+        )
+    }
+
+    private static func install(version: String, path: String? = nil) -> [String: String] {
+        var install = ["scope": "user", "version": version]
+        install["installPath"] = path
+        return install
+    }
+
+    private static func installs(_ plugins: [String: [[String: String]]]) throws -> String {
+        let data = try JSONSerialization.data(withJSONObject: ["version": 2, "plugins": plugins] as [String: Any])
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private static func folder(_ fixture: ClaudeProfileFixture, _ catalog: String) -> String {
+        fixture.home.appendingPathComponent("\(marketplaces)/\(catalog)").path
+    }
+
+    private static func catalog(_ fixture: ClaudeProfileFixture, _ name: String, _ content: String) throws {
+        try fixture.write(content, to: "\(marketplaces)/\(name)/.claude-plugin/marketplace.json")
+    }
+
+    /// A list of GitHub catalogs with automatic updates on, each with the folder of its copy.
+    private static func catalogList(_ fixture: ClaudeProfileFixture, _ folders: [String: String?]) throws {
+        let records = folders.mapValues { folder in
+            var record: [String: Any] = [
+                "source": ["source": "github", "repo": "example/tools"], "lastUpdated": copied, "autoUpdate": true,
+            ]
+            record["installLocation"] = folder
+            return record
+        }
+        let data = try JSONSerialization.data(withJSONObject: records)
+        try fixture.write(String(decoding: data, as: UTF8.self), to: catalogList)
+    }
+}

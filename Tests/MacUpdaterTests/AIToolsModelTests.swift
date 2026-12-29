@@ -5,6 +5,36 @@ import Testing
 @Suite("Claude Code plugin types and small rules")
 struct AIToolsModelTests {
 
+    // MARK: - identity
+
+    @Test func keySplitsAtItsLastAtSignAndKeepsTheScope() {
+        // The parts are the name and the catalog; none means no identity.
+        let cases: [(key: String, parts: [String])] = [
+            ("tool@alpha", ["tool", "alpha"]),
+            ("@scope/tool@alpha", ["@scope/tool", "alpha"]),
+            ("tool@@alpha", ["tool@", "alpha"]),
+            ("tool", []),
+            ("@alpha", []),
+            ("tool@", []),
+            ("@", []),
+            ("", []),
+        ]
+        for row in cases {
+            let identity = AIToolsPluginIdentity(key: row.key, scope: .user)
+            #expect(identity?.name == row.parts.first, "\(row.key)")
+            #expect(identity?.catalog == row.parts.last, "\(row.key)")
+            #expect(identity?.claudeKey == (row.parts.isEmpty ? nil : row.key), "\(row.key)")
+        }
+
+        let scopes: [(name: String, scope: AIToolsScope)] = [
+            ("user", .user), ("project", .project), ("local", .local), ("managed", .managed),
+            ("synced", .other("synced")), ("User", .other("User")),
+        ]
+        for row in scopes {
+            #expect(AIToolsScope(name: row.name) == row.scope, "\(row.name)")
+        }
+    }
+
     // MARK: - revision form
 
     @Test func revisionIsTwelveOrFortyHexadecimalCharacters() {

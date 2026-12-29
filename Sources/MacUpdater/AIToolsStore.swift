@@ -30,8 +30,9 @@ final class AIToolsStore {
 
     private(set) var result: AIToolsCheckResult?
     private(set) var age = Age.current
-    /// The running refresh and the last outcomes, by the name of the catalog.
-    private(set) var refreshes: [String: AIToolsRefreshState] = [:]
+    /// The running refresh and the last outcomes, by the name of the catalog. Written here and in
+    /// `AIToolsStore+Refresh.swift` only.
+    var refreshes: [String: AIToolsRefreshState] = [:]
     /// What the user chose, or `nil` while the switch was never moved. The switch is then drawn
     /// from detection, which is not a choice and is not stored.
     private(set) var setting: Bool?
@@ -44,10 +45,14 @@ final class AIToolsStore {
     private var awaitsCheckAfterNotFound: Bool
 
     @ObservationIgnored private var newestRun = 0
+    /// The newest confirmed refresh, which ends together with its command.
+    @ObservationIgnored var refreshTask: Task<Void, Never>?
+    /// How the refresh ended, until the check that follows it has read the new date.
+    @ObservationIgnored var endedRefresh: AIToolsRefreshEnd?
     @ObservationIgnored private var subscriptions: [AnyCancellable] = []
 
     private let reader: any AIToolsReading
-    private let refresher: any AIToolsRefreshing
+    let refresher: any AIToolsRefreshing
     private let results: any AIToolsResultStoring
     private let prober: any AIToolsProbing
     private let defaults: UserDefaults
@@ -151,7 +156,7 @@ final class AIToolsStore {
 
     // MARK: - Checks
 
-    private func startCheck() {
+    func startCheck() {
         probeAgain()
         guard isClaudeCodeFound, setting != false else { return }
         let run = replaceRunningCheck()
@@ -191,6 +196,7 @@ final class AIToolsStore {
         case nil:
             break
         }
+        showEndedRefresh()
     }
 
     private func endAsNotFound() {
@@ -199,6 +205,7 @@ final class AIToolsStore {
         if result != nil { results.save(nil) }
         forgetResult()
         awaitsCheckAfterNotFound = true
+        showEndedRefresh()
     }
 
     private func forgetResult() {

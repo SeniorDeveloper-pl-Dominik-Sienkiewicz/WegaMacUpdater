@@ -19,8 +19,9 @@ Each row is one plugin, with its name, its state and its version. The state comp
 - **Newer in the catalog**: the saved copy holds a higher version than the install.
 - **Matches the catalog**: the versions are the same.
 - **Older in the catalog**: the install is newer than the saved copy.
-- **Can't tell which is newer**: the two sides do not give a version that can be compared, or the entry is incomplete.
-- **Damaged catalog** and **Not determined**: the saved copy of the catalog cannot be read, or the value depends on a file that cannot be read.
+- **Can't tell which is newer**: both sides say something, but the two cannot be put in order, for example two different revisions, or a version against a revision.
+- **Damaged catalog**: the saved copy of the catalog cannot be read.
+- **Not determined**: there is nothing to compare with. For example, the catalog does not list the plugin, Claude Code does not know the catalog, the catalog lies outside `~/.claude`, or a side has neither a version nor a revision. An incomplete entry, whose key in Claude Code's list has no `@`, an empty part, or no readable scope, also shows **Not determined**, and its details say that Wega does not know where it comes from. Rows with **Damaged catalog** or **Not determined** need attention and are not counted as newer.
 
 A catalog that states only a revision, a commit rather than a version, gives a row that says whether the revision is the same. The revision belongs to the whole catalog, so the plugin itself may not have changed.
 
@@ -36,7 +37,7 @@ Each catalog has a card with its name, its source, the date of its copy and a **
 
 ## Refreshing a catalog
 
-A refresh is started only by your click and your confirmation. The confirmation asks "Refresh the %@ catalog?", says that Claude Code will download the catalog from its source, and explains two things: the saved copy of this catalog changes, and no installed plugin changes. It also says that later Claude Code may download files of newer versions by itself and, with automatic updates on, install them too. Confirm with **Refresh catalog**.
+A refresh is started only by your click and your confirmation. The confirmation asks "Refresh the acme-tools catalog?", says that Claude Code will download the catalog from its source, and explains two things: the saved copy of this catalog changes, and no installed plugin changes. It also says that later Claude Code may download files of newer versions by itself and, with automatic updates on, install them too. Confirm with **Refresh catalog**.
 
 The refresh runs Claude Code's own command, `claude plugin marketplace update <name> --json`, for that one catalog. Wega waits at most 110 seconds for it, because the command prints nothing until it ends. The command, its rating and what it writes are in the [contract page](../architecture/claude-code-plugin-contract.md#commands-and-their-ratings).
 
@@ -51,11 +52,11 @@ A refresh ends with one of these results:
 | Claude Code does not know the catalog | "Claude Code doesn't know this catalog." |
 | Source unreachable | "The catalog couldn't be refreshed. Check the network and your access to the source." |
 
-A stopped refresh shows no message. A failed one adds "The catalog from %@ stays." only when that catalog really is still there. Without a readable date the sentence is left out. The result stays at its catalog until the next refresh of that catalog, until the checks are turned off or until Wega quits. It is not saved.
+A stopped refresh shows no message. A failed one adds "The catalog from 11 Dec 2026 stays." only when that catalog really is still there. Without a readable date the sentence is left out. The result stays at its catalog until the next refresh of that catalog, until the checks are turned off or until Wega quits. It is not saved.
 
-Some refreshes are refused before any command starts, and the text at the catalog says why: the catalog's name holds characters Wega does not pass to a command, the catalog is a folder on this Mac, Claude Code does not know the catalog, the command is missing, or another refresh is still running ("Wait until I finish refreshing the %@ catalog.").
+Some refreshes are refused before any command starts, and the text at the catalog says why: the catalog's name holds characters Wega does not pass to a command, the catalog is a folder on this Mac, Claude Code does not know the catalog, the command is missing, or another refresh is still running ("Wait until I finish refreshing the acme-tools catalog.").
 
-While a refresh runs, its row says "Refreshing the catalog…" and the refresh buttons of all other catalogs are disabled. The list, the filters, the details and **Check again** keep working. **Stop** returns the row to its normal state at once, even when the command has not started yet. The stopped command still runs to its end, and a new refresh starts only after that end.
+While a refresh runs, its row says "Refreshing the catalog…" and the refresh buttons of all other catalogs are disabled. The list, the filters, the details and **Check again** keep working. **Stop** returns the row to its normal state at once, even when the command has not started yet; a command that has started is ended: Wega asks the command to stop and ends it by force if it has not stopped after 2 seconds. A new refresh starts only once the stopped command has really ended, and a check then reads the files again. If the stop comes during the download, the old catalog copy and its date stay as they were.
 
 ### Quitting Wega during a refresh
 
@@ -63,12 +64,12 @@ Quitting Wega does not stop a refresh that is running. The confirmed command run
 
 ## The switch
 
-The switch is the one card in Settings → **Checking & Background**, "Check Claude Code plugins". It has three states:
+The switch is in the card "Check Claude Code plugins", which is one of the cards in Settings → **Checking & Background**. It has three states:
 
 | Switch | Checks | Section |
 |---|---|---|
 | Never moved (the default) | When Claude Code is found. The switch is on when Claude Code is found and off when it is not. | Shown when Claude Code is found |
-| On, set by hand | Always | Always shown |
+| On, set by hand | When Claude Code is found | Always shown |
 | Off, set by hand | Never | Shown when Claude Code is found |
 
 Moving the switch stores its position, and nothing returns it to the default.
@@ -85,11 +86,11 @@ When Claude Code is found but the plugins cannot be listed, the section shows on
 | Situation | Message |
 |---|---|
 | Claude Code is not found | "I didn't find Claude Code" |
-| The list is absent while Claude Code is found | "You have no plugins yet" |
+| The list is absent while Claude Code is found, or the list holds no plugin installed for you | "You have no plugins yet" |
 | Claude Code is found, but macOS does not let Wega read its folder | "I have no access to Claude Code data" |
 | The list is damaged or in a format Wega does not know | "I can't read Claude Code data" |
 | The switch is off | "I'm not checking plugins" |
 
-A result that can no longer be read is kept and marked as old, with the sentence "This is the result from %@. It may have changed." A catalog that cannot be read keeps its plugins in the list; only the values that depend on it say "Not determined". A refresh that timed out or could not reach its source leaves the list and its numbers as they were, with the message from the table above.
+A result that can no longer be read is kept and marked as old, with the sentence "This is the result from 11 Dec 2026. It may have changed." A catalog that cannot be read keeps its plugins in the list; only the values that depend on it say "Not determined". A refresh that timed out or could not reach its source leaves the list and its numbers as they were, with the message from the table above.
 
 The file formats behind these states, and what Wega reads from each file, are described in the [contract page](../architecture/claude-code-plugin-contract.md#files-that-are-read).

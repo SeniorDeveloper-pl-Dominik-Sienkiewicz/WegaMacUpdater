@@ -2,5 +2,46 @@ import Foundation
 
 /// English for the AI Tools section: Ollama models.
 extension Translations {
-    static let aiToolsModels: [String: String] = [:]
+    static let aiToolsModels: [String: String] = [
+        "Ollama nie działa, a ja jej nie uruchamiam": "Ollama isn't running, and I don't start it",
+        "Pytam tylko pod jednym adresem na tym Macu. Jeśli Ollama działa pod innym adresem, tutaj jej nie zobaczę.":
+            "I only ask at one address on this Mac. If Ollama runs at another address, I won't see it here.",
+        "Nie mam listy modeli Ollamy": "I don't have the list of Ollama models",
+        "Przerwałam czytanie listy modeli": "I stopped reading the list of models",
+        "Ollama działa, ale nie ma jeszcze żadnego modelu.": "Ollama is running, but it has no models yet.",
+        "Pominęłam to, czego nie umiem odczytać na liście Ollamy: %@.": "I left out what I can't read in Ollama's list: %@.",
+        "Nie wiem, czy dla któregoś modelu jest nowsza wersja: Ollama nie mówi tego bez pobierania.":
+            "I don't know whether any model has a newer version: Ollama doesn't say without downloading.",
+        "Ponowne pobieranie modeli dodam później.": "I'll add downloading models again later.",
+        "Nie mam pełnej listy modeli": "I don't have the full list of models",
+        "Model bez nazwy do pokazania": "A model with no name to show",
+        "Rodzaj modelu": "Kind of model",
+        "Tag modelu": "Model tag",
+        "Rozmiar na tym Macu": "Size on this Mac",
+        "Skrót treści": "Content digest",
+        "Model na tym Macu": "Model on this Mac",
+        "Własny wariant": "Your own variant",
+        "Model w chmurze": "Cloud model",
+        "Ten model leży na tym Macu. Nie ustaliłam, czy pochodzi z biblioteki Ollamy, czy powstał tutaj.":
+            "This model is on this Mac. I haven't established whether it comes from the Ollama library or was made here.",
+        "To Twój własny wariant modelu %@.": "This is your own variant of the model %@.",
+        "To Twój własny wariant. Nazwy modelu, z którego powstał, nie pokazuję.":
+            "This is your own variant. I don't show the name of the model it was made from.",
+        "Nie pobieram go, bo pod tą nazwą mógłby przyjść inny model i zastąpić Twój.":
+            "I don't download it, because another model could arrive under this name and replace yours.",
+        "Ten model działa w chmurze, a tutaj leży tylko odnośnik do niego, więc nie mam czego pobierać.":
+            "This model runs in the cloud and only a reference to it is here, so I have nothing to download.",
+        "Nie umiem powiedzieć, ile jest wolnego miejsca na modele.": "I can't tell how much free space there is for models.",
+        "Na dysku z folderem modeli, który widzę, jest %@ wolnego. Ollama może trzymać modele gdzie indziej.":
+            "The disk with the models folder I can see has %@ free. Ollama may keep its models elsewhere.",
+        "Adres Ollamy, który mam, nie wskazuje na ten Mac, więc o nic pod nim nie pytam.":
+            "The Ollama address I have doesn't point to this Mac, so I ask it nothing.",
+        "To, co odpowiada w miejscu Ollamy, odsyła mnie gdzie indziej. Nie idę tam.":
+            "What answers in Ollama's place sends me somewhere else. I don't go there.",
+        "Ollama nie odpowiedziała na czas.": "Ollama didn't answer in time.",
+        "Odpowiedź Ollamy jest za duża, więc przestałam ją czytać.": "Ollama's answer is too large, so I stopped reading it.",
+        "Ollama odpowiedziała kodem %@, którego się nie spodziewałam.": "Ollama answered with code %@, which I didn't expect.",
+        "Nie umiem odczytać odpowiedzi Ollamy.": "I can't read Ollama's answer.",
+        "Nie udało mi się połączyć z Ollamą.": "I couldn't connect to Ollama.",
+    ]
 }

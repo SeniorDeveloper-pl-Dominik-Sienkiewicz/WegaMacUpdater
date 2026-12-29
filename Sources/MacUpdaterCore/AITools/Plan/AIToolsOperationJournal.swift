@@ -14,6 +14,10 @@ public struct AIToolsOperationRecord: Codable, Equatable, Sendable, Identifiable
     public fileprivate(set) var finishedAt: Date?
     /// `nil` while nobody has told how the operation ended.
     public fileprivate(set) var outcome: AIToolsOperationOutcome?
+    /// How far the operation got; `nil` in a file from before phases were saved.
+    public let phase: AIToolsOperationPhase?
+    /// The operation this one takes back. It may already be gone from the file.
+    public let undoes: UUID?
 
     fileprivate init(id: UUID, item: AIToolsItem, plan: AIToolsOperationPlan, startedAt: Date) {
         self.id = id
@@ -29,6 +33,8 @@ public struct AIToolsOperationRecord: Codable, Equatable, Sendable, Identifiable
             candidateRevision = AIToolsRevision.hasForm(revision) ? revision : nil
         }
         self.startedAt = startedAt
+        phase = .running
+        undoes = nil
     }
 
     /// What a read made after the operation proves; `nil` stands for a read that failed. A command's
@@ -46,6 +52,19 @@ public struct AIToolsOperationRecord: Codable, Equatable, Sendable, Identifiable
         guard let text, text.utf8.count <= 96, text.wholeMatch(of: /[0-9A-Za-z][0-9A-Za-z.,+_~-]*/) != nil else { return nil }
         return text
     }
+}
+
+/// The last step an operation is known to have begun. The raw value is saved, so it never changes.
+public enum AIToolsOperationPhase: String, CaseIterable, Equatable, Sendable, Codable {
+    case planned
+    /// What was installed is copied aside; nothing is replaced yet.
+    case copyMade
+    /// Saved before the command starts, so from here on the plugin may have changed.
+    case running
+    /// The command ended and a read of what is installed is due.
+    case verifying
+    /// A later operation brought back what was installed before this one.
+    case undone
 }
 
 public enum AIToolsOperationJournalError: Error, CaseIterable, Equatable, Sendable {
@@ -66,11 +85,15 @@ public enum AIToolsOperationJournalError: Error, CaseIterable, Equatable, Sendab
 public actor AIToolsOperationJournal: AIToolsOperationJournaling {
     public static let schemaVersion = 1
     public static let fileName = "ai-tools-operations.json"
+    /// A batch saves one operation for each plugin, so this holds several rounds over a large profile.
     /// Operations without an outcome are kept above this number.
     public static let capacity = 200
 
+    /// Posted after the journal of the app changed.
+    public static let didChange = Notification.Name("Wega.AIToolsOperationJournal.didChange")
+
     private let storage: any UpdateJournalStorage
-    private var running: Set<UUID> = []
+    private(set) var running: Set<UUID> = []
 
     public init(storage: any UpdateJournalStorage) {
         self.storage = storage
@@ -103,6 +126,7 @@ public actor AIToolsOperationJournal: AIToolsOperationJournaling {
         records.append(record)
         try save(records, operation: record.id)
         running.insert(record.id)
+        notifyChange()
         return record.id
     }
 
@@ -125,6 +149,8 @@ public actor AIToolsOperationJournal: AIToolsOperationJournaling {
     private func close(
         _ operation: UUID, at time: Date, as outcome: (AIToolsOperationRecord) -> AIToolsOperationOutcome
     ) throws -> AIToolsOperationOutcome {
+        // An outcome that could not be saved changes the history too: the operation no longer runs.
+        defer { notifyChange() }
         var records = try load()
         guard let index = records.firstIndex(where: { $0.id == operation && $0.outcome == nil }) else {
             throw AIToolsOperationJournalError.notOpen
@@ -134,6 +160,11 @@ public actor AIToolsOperationJournal: AIToolsOperationJournaling {
         records[index].finishedAt = time
         try save(records, operation: operation)
         return result
+    }
+
+    private func notifyChange() {
+        guard let file = storage as? FileUpdateJournalStorage, file.fileURL == Self.defaultFileURL else { return }
+        NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
 
     private static func item(of plan: AIToolsOperationPlan) throws -> AIToolsItem {

@@ -19,6 +19,13 @@ public enum LogRedaction {
     static let secretPlaceholder = "[secret]"
     static let emailPlaceholder = "[email]"
     static let userPlaceholder = "[user]"
+    static let argumentsPlaceholder = "[arguments]"
+
+    /// The command line of a failed Claude Code plugin command. It names a plugin and its catalog,
+    /// which can equal a private repository, and nothing in such a name tells it from other words.
+    private static let claudePluginCommand = try? NSRegularExpression(
+        pattern: #"\b(claude[^\S\n]+plugin)[^\S\n][^\n]*"#
+    )
 
     private static let urlCredentials = try? NSRegularExpression(
         pattern: #"(?i)\b([a-z][a-z0-9+.-]*://)[^\s/@]+@"#
@@ -91,6 +98,7 @@ public enum LogRedaction {
     public static func redact(_ message: String) -> String {
         var out = message
         out = replace(pemBlock, in: out, with: secretPlaceholder)
+        out = replace(claudePluginCommand, in: out, with: "$1 \(argumentsPlaceholder)")
         out = replace(urlCredentials, in: out, with: "$1\(secretPlaceholder)@")
         out = replace(query, in: out, with: queryPlaceholder)
         out = replace(authorizationHeader, in: out, with: secretPlaceholder)

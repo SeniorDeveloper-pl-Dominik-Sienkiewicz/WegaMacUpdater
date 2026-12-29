@@ -198,12 +198,82 @@ struct AIToolsOperationJournalTests {
         #expect(try await journal.interrupted().map(\.previousRevision) == ["0123456789ab"])
     }
 
+    // MARK: - The history
+
+    private func saved(_ fields: String) -> String {
+        #"{"id":"6F9619FF-8B86-4011-B42D-00C04FC964FF","item":"ai:plugin:claude-code:user:formatter@sample-tools","#
+            + #""startedAt":"2026-12-10T12:00:00Z"\#(fields)}"#
+    }
+
+    private func file(_ operations: String...) -> FakeStorage {
+        FakeStorage(#"{"schemaVersion":1,"operations":[\#(operations.joined(separator: ","))]}"#)
+    }
+
+    @Test(arguments: [
+        ("", AIToolsOperationState.unknown),
+        (#","phase":"planned""#, .stoppedBeforeChange),
+        (#","phase":"copyMade""#, .stoppedBeforeChange),
+        (#","phase":"running""#, .unknown),
+        (#","phase":"verifying""#, .unknown),
+        (#","phase":"undone","outcome":"updated""#, .undone),
+        (#","phase":"running","outcome":"failed""#, .ended(.failed)),
+        (#","outcome":"updated""#, .ended(.updated)),
+    ])
+    func breakInAPhaseGivesARecognisedStateOrAnOpenQuestion(fields: String, state: AIToolsOperationState) async {
+        guard case .loaded(let entries) = await AIToolsOperationJournal(storage: file(saved(fields))).history() else {
+            Issue.record("the file did not open")
+            return
+        }
+        #expect(entries.map(\.state) == [state])
+        #expect(entries.first?.record.plugin == AIToolsPlanSamples.identity())
+    }
+
+    @Test func historyTellsARunningOperationFromOneLeftWithoutAnOutcome() async throws {
+        let storage = FakeStorage()
+        let journal = AIToolsOperationJournal(storage: storage)
+        let id = try await journal.start(AIToolsPlanSamples.plan(), at: time)
+        let record = try #require(try await journal.operations().first)
+
+        #expect(await journal.history() == .loaded([.init(record, isRunning: true)]))
+        #expect(await AIToolsOperationJournal(storage: storage).history() == .loaded([.init(record, isRunning: false)]))
+        #expect(AIToolsOperationHistoryEntry(record, isRunning: true).state == .running)
+        #expect(AIToolsOperationHistoryEntry(record, isRunning: false).state == .unknown)
+
+        storage.refuseWrites(true)
+        await #expect(throws: Failure.notSaved) { try await journal.finish(id, as: .updated, at: later) }
+        #expect(await journal.history() == .loaded([.init(record, isRunning: false)]))
+    }
+
+    @Test func phaseAndUndoLinkSurviveTheNextWrite() async throws {
+        let original = try #require(UUID(uuidString: "7F9619FF-8B86-4011-B42D-00C04FC964FF"))
+        let storage = file(saved(#","phase":"copyMade","undoes":"\#(original)""#))
+        _ = try await AIToolsOperationJournal(storage: storage)
+            .start(AIToolsPlanSamples.plan(key: "linter@sample-tools"), at: time)
+
+        let records = try await AIToolsOperationJournal(storage: storage).operations()
+        #expect(records.map(\.phase) == [.copyMade, .running])
+        #expect(records.map(\.undoes) == [original, nil])
+    }
+
+    @Test(arguments: [
+        "ai:plugin:claude-code:user:marker/tool@sample-tools", "ai:plugin:claude-code:user:tool@/Users/marker",
+        "ai:skill:shared:marker", "marker",
+    ])
+    func itemThatNamesNoPluginGivesNoName(item: String) async throws {
+        let journal = AIToolsOperationJournal(storage: file(
+            #"{"id":"6F9619FF-8B86-4011-B42D-00C04FC964FF","item":"\#(item)","startedAt":"2026-12-10T12:00:00Z"}"#
+        ))
+        #expect(try #require(try await journal.operations().first).plugin == nil)
+    }
+
     @Test(arguments: ["{\"operations\":[", "[]", "{\"schemaVersion\":2,\"operations\":[]}"])
     func unreadableFileIsReportedAndKept(text: String) async {
         let storage = FakeStorage(text)
         let journal = AIToolsOperationJournal(storage: storage)
         await #expect(throws: Failure.unreadable) { try await journal.operations() }
+        #expect(await journal.history() == .unreadable)
         await #expect(throws: Failure.unreadable) { try await journal.start(AIToolsPlanSamples.plan(), at: time) }
+        await #expect(throws: Failure.unreadable) { try await journal.settle(UUID(), reading: nil, at: time) }
         #expect(storage.text == text)
     }
 

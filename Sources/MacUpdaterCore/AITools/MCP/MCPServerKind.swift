@@ -16,8 +16,8 @@ public enum AIToolsMCPInstall: Equatable, Sendable {
     case notEstablished
 }
 
-/// Why Wega can or cannot update a server. None of them lets it: no kind confirms a package that
-/// Wega could update, so a server never adds to the update count.
+/// Why Wega can or cannot update a server. None of them lets it: only `MCPPackageLinker` can confirm
+/// a package, and that package is updated and counted in „Aktualizacje”, never as a server.
 public enum AIToolsMCPUpdateReason: Equatable, Sendable {
     case comesWithPlugin
     case runsElsewhere
@@ -66,7 +66,11 @@ private extension AIToolsMCPServerKind {
     static let npmRunners: Set = ["npx", "npm", "bunx", "pnpm", "yarn"]
     static let interpreters: Set = ["node", "deno", "bun", "ruby", "perl", "sh", "bash", "zsh"]
     /// What these run is in an argument or an image that the model does not hold.
-    static let wrappers: Set = ["env", "docker", "podman"]
+    static let wrappers: Set = [
+        "env", "docker", "podman", "pipx", "mise", "asdf", "volta", "fnm", "nvm", "corepack", "op", "doppler",
+        "dotenvx", "poetry", "pdm", "hatch", "rye", "conda", "cargo", "go", "dotnet", "java", "xcrun", "sudo",
+        "nohup", "caffeinate", "arch",
+    ]
     static let scriptEndings = [".js", ".mjs", ".cjs", ".ts", ".py", ".rb", ".sh"]
 
     static func install(program: String, target: String?) -> AIToolsMCPInstall {

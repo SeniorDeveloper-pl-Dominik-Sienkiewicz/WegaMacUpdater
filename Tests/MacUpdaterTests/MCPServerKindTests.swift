@@ -94,7 +94,7 @@ struct MCPServerKindTests {
     }
 
     /// A wrapper or a launcher without a known target hides what runs.
-    @Test(arguments: ["npx", "uvx", "uv", "npm", "node", "python", "sh", "zsh", "env", "docker", "${TOOL}", ""])
+    @Test(arguments: ["npx", "uvx", "uv", "npm", "node", "python", "sh", "zsh", "env", "docker", "pipx", "mise", "op", "java", "${TOOL}", ""])
     func aHiddenPayloadIsNotEstablished(program: String) {
         let kind = Self.kind(.command(program: program, target: nil))
 

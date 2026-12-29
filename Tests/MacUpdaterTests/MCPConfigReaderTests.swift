@@ -176,7 +176,8 @@ struct MCPConfigReaderTests {
             AIToolsMCPServer(name: "both", client: .codex, scope: .user, plugin: nil, launch: nil),
             AIToolsMCPServer(name: "off", client: .codex, scope: .user, plugin: nil, launch: .command(program: "uvx", target: "tool[extra]==1.2.3")),
             AIToolsMCPServer(name: "near", client: .codex, scope: .project, plugin: nil, launch: .remote(host: "near.example.com")),
-            AIToolsMCPServer(name: "ruled", client: .codex, scope: .managed, plugin: nil, launch: .command(program: "ruled", target: nil)),
+            AIToolsMCPServer(name: "ruled", client: .codex, scope: .managed, plugin: nil, launch: .command(program: "ruled", target: nil),
+                             programPlace: AIToolsMCPProgramPlace(command: "ruled", hasOwnSearchPath: false)),
             AIToolsMCPServer(name: "bare", client: .codex, scope: .user, plugin: alpha, launch: .remote(host: "b.example.com")),
         ])
         #expect(reading.files.allSatisfy { $0.state == .read })

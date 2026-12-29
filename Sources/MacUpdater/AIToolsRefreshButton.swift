@@ -34,7 +34,7 @@ struct AIToolsRefreshButton: View {
         .wegaAttention(isConfirming)
     }
 
-    private var confirmationSheet: some View {
+    var confirmationSheet: some View {
         let confirmation = AIToolsCatalogText.confirmation(for: catalog)
         return WegaConfirmationSheet(
             title: confirmation.title,

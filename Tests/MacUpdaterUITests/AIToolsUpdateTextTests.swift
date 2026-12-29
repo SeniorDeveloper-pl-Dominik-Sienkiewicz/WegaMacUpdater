@@ -13,7 +13,7 @@ struct AIToolsUpdateTextTests {
         withLanguage(language) {
             let refusals = AIToolsRefusal.allCases.map(AIToolsUpdateText.text)
             let blocks = ([
-                .stopped, .alreadyRunning, .noCommand, .stateUnreadable, .needsHookConsent, .startNotSaved,
+                .stopped, .alreadyRunning, .noCommand, .stateUnreadable, .needsConsent, .startNotSaved,
             ] + AIToolsPlanDifference.allCases.map { .changed([$0]) }).map { (block: AIToolsExecutionBlock) in
                 AIToolsUpdateRunText.text(block)
             }
@@ -23,7 +23,7 @@ struct AIToolsUpdateTextTests {
         }
     }
 
-    /// The admission gives these two also when a check failed, so they may not claim a finding.
+    /// The admission gives these also when a check failed, so they may not claim a finding.
     @Test func aReasonThatMayMeanAFailedCheckOnlySaysWhatCannotBeConfirmed() {
         withLanguage(.pl) {
             for refusal in [AIToolsRefusal.sourceUnknown, .installUnknown] {

@@ -15,6 +15,8 @@ extension Translations {
         "Sprawdzam, co się zmieni…": "Checking what will change…",
         "Zaktualizować wybrane pluginy?": "Update the selected plugins?",
         "Zaktualizować plugin %@?": "Update the %@ plugin?",
+        "Te pluginy aktualizuję tylko pojedynczo": "I update these plugins only one at a time",
+        "Aktualizuj osobno…": "Update on its own…",
         "Nie zaktualizuję wybranych pluginów": "I won't update the selected plugins",
         "Nie zaktualizuję pluginu %@": "I won't update the %@ plugin",
         "Uruchomię Claude Code, a on pobierze najnowszą wersję, jaką znajdzie. Nie gwarantuję, że będzie to dokładnie ta z podglądu. Nie ma też drogi powrotnej do obecnej wersji.":
@@ -23,8 +25,10 @@ extension Translations {
         "Dla jednego projektu": "For one project",
         "Dla Ciebie, w jednym projekcie": "For you, in one project",
         "Ustawiony przez organizację": "Set by your organization",
-        "Nie można zweryfikować zmian, więc nie biorę go razem z innymi. Możesz zaktualizować go osobno.":
-            "The changes can't be verified, so I leave it out of this batch. You can update it on its own.",
+        "Nie można zweryfikować zmian, więc aktualizuję go tylko osobno.":
+            "The changes can't be verified, so I update it only on its own.",
+        "Nie umiem sprawdzić, czy jego pliki były zmieniane, więc aktualizuję go tylko osobno.":
+            "I can't check whether its files were edited, so I update it only on its own.",
         "Nie ma teraz czego aktualizować. Katalog nie podaje innej wersji, którą mogę zaproponować.":
             "There is nothing to update right now. The catalog states no other version I could offer.",
         "Nie udało mi się teraz odczytać danych tego pluginu, więc go nie aktualizuję. Spróbuj jeszcze raz.":
@@ -55,9 +59,15 @@ extension Translations {
 
         // Consent.
         "Zgadzam się na te hooki": "I agree to these hooks",
-        "Zaktualizuj mimo to. Zgadzam się na zmiany, których nie widać, także na nowe hooki.":
-            "Update anyway. I agree to changes that aren't shown, including new hooks.",
-        "Bez tej zgody pominę ten plugin.": "Without this consent I will skip this plugin.",
+        "Zgadzam się na wszystkie zmiany, także na hooki i to, czego nie widać":
+            "I agree to all changes, including hooks and what isn't shown",
+        "Zgadzam się, że moje zmiany w plikach mogą nie przejść do nowej wersji":
+            "I agree that my edits to the files may not carry over to the new version",
+        "Zacznę dopiero, gdy zaznaczysz wszystkie zgody. Plugin, na który się nie zgadzasz, odznacz na liście.":
+            "I start only once every consent is ticked. If you don't agree to a plugin, untick it in the list.",
+        "Nie wiem, czy pliki pluginu były zmieniane": "I don't know whether the plugin's files were edited",
+        "Nie umiem tego sprawdzić. Jeśli ktoś je zmieniał, nowa wersja nie będzie miała tych zmian. Według dokumentacji Claude Code folder poprzedniej wersji zostaje na dysku jeszcze co najmniej 14 dni.":
+            "I can't check that. If anyone edited them, the new version won't have those edits. Claude Code's documentation says the previous version's folder stays on disk for at least 14 more days.",
 
         // Why a plugin is not updated from here.
         "Tym pluginem zarządza Twoja organizacja, więc go nie ruszam. O aktualizację zapytaj jej administratora.":
@@ -70,8 +80,8 @@ extension Translations {
             "I can't confirm where this plugin comes from or what its source asks for, so I won't update it. You can check its catalog in Claude Code, in the /plugin menu.",
         "Ustawienia Claude Code podają dla tego pluginu dwa różne źródła. Nie zgaduję, które jest właściwe. Sprawdź katalogi w Claude Code, w menu /plugin.":
             "Claude Code's settings name two different sources for this plugin. I won't guess which one is right. Check the catalogs in Claude Code, in the /plugin menu.",
-        "Nie umiem potwierdzić, co dokładnie jest zainstalowane i czy pliki pluginu były zmieniane, więc go nie aktualizuję. Zrobisz to w Claude Code, w menu /plugin.":
-            "I can't confirm what exactly is installed and whether the plugin's files were edited, so I won't update it. You can do it in Claude Code, in the /plugin menu.",
+        "Nie umiem potwierdzić, która wersja jest zainstalowana, więc jej nie aktualizuję. Zrobisz to w Claude Code, w menu /plugin.":
+            "I can't confirm which version is installed, so I won't update it. You can do it in Claude Code, in the /plugin menu.",
         "Pliki tego pluginu zmieniły się po instalacji, a aktualizacja mogłaby te zmiany usunąć. Zachowaj, co potrzebne, i zaktualizuj go w Claude Code, w menu /plugin.":
             "This plugin's files changed after the install, and an update could remove those changes. Save what you need and update it in Claude Code, in the /plugin menu.",
         "Ten plugin wymaga uruchomienia polecenia dostawcy, a ja takich poleceń nie uruchamiam. Zdecydujesz o tym w Claude Code, w menu /plugin.":
@@ -101,8 +111,8 @@ extension Translations {
             "I didn't start it, because the update was stopped earlier.",
         "Nie zaczęłam, bo po poprzednim pluginie nie wiem, w jakim stanie jest ich wspólny katalog.":
             "I didn't start it, because after an earlier plugin I can't tell the state of the catalog they share.",
-        "Nie zaczęłam, bo nie można zweryfikować zmian. Ten plugin zaktualizuję tylko osobno.":
-            "I didn't start it, because the changes can't be verified. I update this plugin only on its own.",
+        "Nie zaczęłam, bo nie wszystko w tym pluginie dało się sprawdzić. Zaktualizuję go tylko osobno.":
+            "I didn't start it, because not everything about this plugin could be checked. I update it only on its own.",
         "Zatrzymane, zanim uruchomiłam polecenie.": "Stopped before I ran the command.",
         "Inna aktualizacja tego pluginu jeszcze trwa, więc drugiej nie zaczęłam.":
             "Another update of this plugin is still running, so I didn't start a second one.",
@@ -114,8 +124,8 @@ extension Translations {
             "Just before the start there was nothing left to update, so I ran nothing.",
         "Od podglądu coś się zmieniło: %@. Niczego nie uruchomiłam. Otwórz podgląd jeszcze raz.":
             "Something changed since the preview: %@. I ran nothing. Open the preview again.",
-        "Ta aktualizacja może przynieść nowe hooki, a nie mam na nie Twojej zgody. Niczego nie uruchomiłam.":
-            "This update may bring new hooks, and I don't have your consent to them. I ran nothing.",
+        "Ta aktualizacja wymaga zgody, której nie mam. Niczego nie uruchomiłam. Otwórz podgląd jeszcze raz.":
+            "This update needs a consent I don't have. I ran nothing. Open the preview again.",
         "Nie udało mi się zapisać, że zaczynam, więc niczego nie uruchomiłam.":
             "I couldn't save that I was starting, so I ran nothing.",
         "nie ma już aktualizacji": "there is no update any more",

@@ -80,7 +80,8 @@ struct AIToolsUpdateSheet: View {
     }
 }
 
-/// The layout of every step but the confirmation, with the measures of `WegaConfirmationSheet`.
+/// The layout of every step, with the measures of `WegaConfirmationSheet`; that one has no place for
+/// consents between a scrolling list and its buttons.
 struct AIToolsUpdatePanel<Content: View, Note: View, Buttons: View>: View {
     let title: String
     let message: String?

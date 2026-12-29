@@ -40,6 +40,8 @@ struct FakeAIToolsPlanning: AIToolsUpdatePlanning {
     /// A plugin without an entry has nothing to update.
     var plans: [AIToolsPluginIdentity: AIToolsOperationPlan] = [:]
     var unreadable: Set<AIToolsPluginIdentity> = []
+    /// Nobody can tell whether the files of these were edited.
+    var uncheckedEdits: Set<AIToolsPluginIdentity> = []
 
     func plan(for plugin: AIToolsPluginIdentity) async throws -> AIToolsOperationPlan? {
         if unreadable.contains(plugin) { throw Unreadable() }
@@ -49,7 +51,7 @@ struct FakeAIToolsPlanning: AIToolsUpdatePlanning {
     func installed(_ plugin: AIToolsPluginIdentity) async throws -> AIToolsInstalledFacts? { nil }
 
     func facts(for plugin: AIToolsPluginIdentity) async -> AIToolsAdmissionFacts {
-        AIToolsAdmissionFacts(hasSourceConflict: false, hasLocalChanges: false, vendorDemands: [])
+        AIToolsAdmissionFacts(hasSourceConflict: false, hasLocalChanges: uncheckedEdits.contains(plugin) ? nil : false, vendorDemands: [])
     }
 }
 
@@ -59,7 +61,7 @@ final class FakeAIToolsUpdateQueue: AIToolsUpdateQueueing {
 
     struct Call: Equatable {
         let plans: [AIToolsOperationPlan]
-        let hookConsents: [AIToolsHookConsent]
+        let consents: [AIToolsUpdateConsent]
     }
 
     private let noted = Mutex<[Call]>([])
@@ -74,9 +76,9 @@ final class FakeAIToolsUpdateQueue: AIToolsUpdateQueueing {
     var calls: [Call] { noted.withLock { $0 } }
 
     func run(
-        _ plans: [AIToolsOperationPlan], hookConsents: [AIToolsHookConsent], progress: @escaping Progress
+        _ plans: [AIToolsOperationPlan], consents: [AIToolsUpdateConsent], progress: @escaping Progress
     ) async -> [AIToolsQueueItem] {
-        noted.withLock { $0.append(Call(plans: plans, hookConsents: hookConsents)) }
+        noted.withLock { $0.append(Call(plans: plans, consents: consents)) }
         return await answer(plans, progress)
     }
 }

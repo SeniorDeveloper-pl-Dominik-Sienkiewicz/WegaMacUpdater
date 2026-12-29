@@ -33,10 +33,12 @@ enum AIToolsUpdateText {
 
     static func title(_ preview: AIToolsUpdatePreview) -> String {
         guard preview.entries.count == 1, let entry = preview.entries.first else {
-            return preview.hasPlans ? tr("Zaktualizować wybrane pluginy?") : tr("Nie zaktualizuję wybranych pluginów")
+            if !preview.plans.isEmpty { return tr("Zaktualizować wybrane pluginy?") }
+            let isEachAlone = preview.entries.allSatisfy { if case .onlyAlone = $0.finding { true } else { false } }
+            return isEachAlone ? tr("Te pluginy aktualizuję tylko pojedynczo") : tr("Nie zaktualizuję wybranych pluginów")
         }
         let name = plain(entry.plugin.name)
-        return preview.hasPlans ? trf("Zaktualizować plugin %@?", name) : trf("Nie zaktualizuję pluginu %@", name)
+        return preview.plans.isEmpty ? trf("Nie zaktualizuję pluginu %@", name) : trf("Zaktualizować plugin %@?", name)
     }
 
     static var explanation: String {
@@ -44,7 +46,7 @@ enum AIToolsUpdateText {
     }
 
     static func confirmTitle(_ preview: AIToolsUpdatePreview) -> String {
-        let count = preview.agreedPlans.count
+        let count = preview.plans.count
         guard preview.entries.count > 1, count > 0 else { return tr("Aktualizuj") }
         return trf("Aktualizuj: %@", trp("%@ pluginów", count))
     }
@@ -65,7 +67,8 @@ enum AIToolsUpdateText {
         switch finding {
         case .planned: nil
         case .refused(_, let refusal): text(refusal)
-        case .onlyAlone: tr("Nie można zweryfikować zmian, więc nie biorę go razem z innymi. Możesz zaktualizować go osobno.")
+        case .onlyAlone(_, .unverifiedChanges): tr("Nie można zweryfikować zmian, więc aktualizuję go tylko osobno.")
+        case .onlyAlone(_, .uncheckedEdits): tr("Nie umiem sprawdzić, czy jego pliki były zmieniane, więc aktualizuję go tylko osobno.")
         case .nothingToUpdate: tr("Nie ma teraz czego aktualizować. Katalog nie podaje innej wersji, którą mogę zaproponować.")
         case .unreadable: tr("Nie udało mi się teraz odczytać danych tego pluginu, więc go nie aktualizuję. Spróbuj jeszcze raz.")
         }
@@ -109,15 +112,23 @@ enum AIToolsUpdateText {
             : tr("Pokazuję tylko to, co udało mi się porównać. Reszta może zawierać nowe hooki i serwery MCP.")
     }
 
-    static func consent(_ kind: AIToolsUpdateConsent.Kind) -> String {
-        switch kind {
-        case .hooks: tr("Zgadzam się na te hooki")
-        case .unverifiedChanges: tr("Zaktualizuj mimo to. Zgadzam się na zmiany, których nie widać, także na nowe hooki.")
+    static var uncheckedEditsTitle: String { tr("Nie wiem, czy pliki pluginu były zmieniane") }
+
+    /// The 14 days are what Claude Code's documentation says, neither a promise of Wega nor a way back.
+    static var uncheckedEditsMessage: String {
+        tr("Nie umiem tego sprawdzić. Jeśli ktoś je zmieniał, nowa wersja nie będzie miała tych zmian. Według dokumentacji Claude Code folder poprzedniej wersji zostaje na dysku jeszcze co najmniej 14 dni.")
+    }
+
+    static func consent(_ point: AIToolsConsentPoint, for plan: AIToolsOperationPlan) -> String {
+        switch point {
+        case .hooks where plan.changes.isComplete: tr("Zgadzam się na te hooki")
+        case .hooks: tr("Zgadzam się na wszystkie zmiany, także na hooki i to, czego nie widać")
+        case .uncheckedEdits: tr("Zgadzam się, że moje zmiany w plikach mogą nie przejść do nowej wersji")
         }
     }
 
-    /// Under the consents of a batch.
-    static var skippedWithoutConsent: String { tr("Bez tej zgody pominę ten plugin.") }
+    /// Below several plugins, where one missing consent holds all of them.
+    static var allConsentsNeeded: String { tr("Zacznę dopiero, gdy zaznaczysz wszystkie zgody. Plugin, na który się nie zgadzasz, odznacz na liście.") }
 
     static func hidden(_ count: Int) -> String { trf("i jeszcze: %@", "\(count)") }
 
@@ -136,7 +147,7 @@ enum AIToolsUpdateText {
         case .sourceConflict:
             tr("Ustawienia Claude Code podają dla tego pluginu dwa różne źródła. Nie zgaduję, które jest właściwe. Sprawdź katalogi w Claude Code, w menu /plugin.")
         case .installUnknown:
-            tr("Nie umiem potwierdzić, co dokładnie jest zainstalowane i czy pliki pluginu były zmieniane, więc go nie aktualizuję. Zrobisz to w Claude Code, w menu /plugin.")
+            tr("Nie umiem potwierdzić, która wersja jest zainstalowana, więc jej nie aktualizuję. Zrobisz to w Claude Code, w menu /plugin.")
         case .localChanges:
             tr("Pliki tego pluginu zmieniły się po instalacji, a aktualizacja mogłaby te zmiany usunąć. Zachowaj, co potrzebne, i zaktualizuj go w Claude Code, w menu /plugin.")
         case .vendorDemandsCommand:

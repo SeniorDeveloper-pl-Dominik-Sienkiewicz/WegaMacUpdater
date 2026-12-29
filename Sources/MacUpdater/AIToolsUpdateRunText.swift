@@ -67,7 +67,7 @@ enum AIToolsUpdateRunText {
         case .sharedCatalogUnknown:
             tr("Nie zaczęłam, bo po poprzednim pluginie nie wiem, w jakim stanie jest ich wspólny katalog.")
         case .notAllowedInBatch:
-            tr("Nie zaczęłam, bo nie można zweryfikować zmian. Ten plugin zaktualizuję tylko osobno.")
+            tr("Nie zaczęłam, bo nie wszystko w tym pluginie dało się sprawdzić. Zaktualizuję go tylko osobno.")
         }
     }
 
@@ -86,8 +86,8 @@ enum AIToolsUpdateRunText {
         case .changed(let differences):
             trf("Od podglądu coś się zmieniło: %@. Niczego nie uruchomiłam. Otwórz podgląd jeszcze raz.",
                 differences.map(name).joined(separator: ", "))
-        case .needsHookConsent:
-            tr("Ta aktualizacja może przynieść nowe hooki, a nie mam na nie Twojej zgody. Niczego nie uruchomiłam.")
+        case .needsConsent:
+            tr("Ta aktualizacja wymaga zgody, której nie mam. Niczego nie uruchomiłam. Otwórz podgląd jeszcze raz.")
         case .refused(let refusal):
             AIToolsUpdateText.text(refusal)
         case .startNotSaved:

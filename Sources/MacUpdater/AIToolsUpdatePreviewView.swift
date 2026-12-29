@@ -7,26 +7,33 @@ struct AIToolsUpdatePreviewView: View {
     let store: AIToolsUpdateStore
 
     var body: some View {
-        if preview.hasPlans {
-            WegaConfirmationSheet(
-                title: AIToolsUpdateText.title(preview),
-                explanation: AIToolsUpdateText.explanation,
-                confirmTitle: AIToolsUpdateText.confirmTitle(preview),
-                role: .standard,
-                isConfirmEnabled: !preview.agreedPlans.isEmpty,
-                onCancel: { store.close() },
-                onConfirm: { store.confirm() },
-                content: { AIToolsUpdateScroll { entries } }
-            )
-        } else {
-            AIToolsUpdatePanel(title: AIToolsUpdateText.title(preview), message: nil) {
-                entries
-            } buttons: {
-                Button(tr("Zamknij")) { store.close() }
-                    .buttonStyle(WegaSecondaryButtonStyle())
-                    .keyboardShortcut(.cancelAction)
+        AIToolsUpdatePanel(
+            title: AIToolsUpdateText.title(preview),
+            message: preview.plans.isEmpty ? nil : AIToolsUpdateText.explanation
+        ) {
+            entries
+        } note: {
+            // Outside the scrolling card, so a long list of changes never hides what the button waits for.
+            if let onlyPlugin {
+                consents(onlyPlugin.points, for: onlyPlugin.plan)
+            } else if preview.asksForConsent {
+                AIToolsUpdateSentence(AIToolsUpdateText.allConsentsNeeded)
+            }
+        } buttons: {
+            Button(preview.plans.isEmpty ? tr("Zamknij") : tr("Anuluj")) { store.close() }
+                .buttonStyle(WegaSecondaryButtonStyle())
+                .keyboardShortcut(.cancelAction)
+            if !preview.plans.isEmpty {
+                Button(AIToolsUpdateText.confirmTitle(preview)) { store.confirm() }
+                    .buttonStyle(WegaPrimaryButtonStyle())
+                    .disabled(!preview.isAgreed)
             }
         }
+    }
+
+    private var onlyPlugin: (plan: AIToolsOperationPlan, points: Set<AIToolsConsentPoint>)? {
+        guard preview.entries.count == 1, case .planned(let plan, let points) = preview.entries.first?.finding else { return nil }
+        return (plan, points)
     }
 
     private var entries: some View {
@@ -45,16 +52,22 @@ struct AIToolsUpdatePreviewView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if let obstacle = AIToolsUpdateText.obstacle(entry.finding) { AIToolsUpdateSentence(obstacle) }
-            if case .planned(let plan, _) = entry.finding {
-                planned(plan)
-                consents(entry.neededConsents)
+            switch entry.finding {
+            case .planned(let plan, let points):
+                planned(plan, hasUncheckedEdits: points.contains(.uncheckedEdits))
+                if onlyPlugin == nil { consents(points, for: plan) }
+            case .onlyAlone:
+                Button(tr("Aktualizuj osobno…")) { store.previewAlone(entry.plugin) }
+                    .buttonStyle(WegaSecondaryButtonStyle())
+            case .refused, .nothingToUpdate, .unreadable:
+                EmptyView()
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private func planned(_ plan: AIToolsOperationPlan) -> some View {
+    @ViewBuilder private func planned(_ plan: AIToolsOperationPlan, hasUncheckedEdits: Bool) -> some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
             ForEach(AIToolsUpdateText.rows(for: plan), id: \.label) { row in
                 GridRow {
@@ -67,6 +80,11 @@ struct AIToolsUpdatePreviewView: View {
         .font(.wega(.callout))
         if let note = AIToolsUpdateText.orderNote(for: plan) { AIToolsUpdateSentence(note) }
         changes(plan.changes)
+        if hasUncheckedEdits {
+            WegaCallout(.warning, title: AIToolsUpdateText.uncheckedEditsTitle, detail: {
+                AIToolsUpdateSentence(AIToolsUpdateText.uncheckedEditsMessage)
+            }, actions: { EmptyView() })
+        }
     }
 
     @ViewBuilder private func changes(_ changes: AIToolsContentChanges) -> some View {
@@ -102,17 +120,17 @@ struct AIToolsUpdatePreviewView: View {
         }
     }
 
-    @ViewBuilder private func consents(_ needed: [AIToolsUpdateConsent]) -> some View {
-        ForEach(Array(needed.enumerated()), id: \.offset) { _, consent in
-            Toggle(isOn: Binding(get: { preview.isGiven(consent) }, set: { store.set(consent, given: $0) })) {
-                Text(AIToolsUpdateText.consent(consent.kind))
+    private func consents(_ points: Set<AIToolsConsentPoint>, for plan: AIToolsOperationPlan) -> some View {
+        ForEach(AIToolsConsentPoint.allCases.filter(points.contains), id: \.self) { point in
+            Toggle(isOn: Binding(
+                get: { preview.isGiven(point, for: plan) },
+                set: { store.set(point, for: plan, given: $0) }
+            )) {
+                Text(AIToolsUpdateText.consent(point, for: plan))
                     .font(.wega(.callout, weight: .medium))
                     .fixedSize(horizontal: false, vertical: true)
             }
             .toggleStyle(WegaCheckboxToggleStyle(spacing: 8))
-        }
-        if !needed.isEmpty, preview.entries.count > 1 {
-            AIToolsUpdateSentence(AIToolsUpdateText.skippedWithoutConsent)
         }
     }
 }

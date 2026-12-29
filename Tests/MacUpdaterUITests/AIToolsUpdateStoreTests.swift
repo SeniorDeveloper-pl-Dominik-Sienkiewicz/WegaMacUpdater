@@ -13,11 +13,11 @@ struct AIToolsUpdateStoreTests {
         let screen = Screen(plans)
 
         let preview = try await screen.preview(plans)
-        #expect(preview.agreedPlans == plans)
+        #expect(preview.plans == plans)
         #expect(screen.queue.calls.isEmpty, "a preview runs nothing")
         await screen.confirm()
 
-        #expect(screen.queue.calls == [.init(plans: plans, hookConsents: [])])
+        #expect(screen.queue.calls == [.init(plans: plans, consents: [])])
         #expect(screen.reads == 1)
     }
 
@@ -57,13 +57,17 @@ struct AIToolsUpdateStoreTests {
         let screen = Screen([agreed, other])
 
         let preview = try await screen.preview([agreed, other])
-        #expect(preview.consents.isEmpty && preview.agreedPlans.isEmpty, "no consent is ticked at the start")
+        #expect(preview.consents.isEmpty && !preview.isAgreed, "no consent is ticked at the start")
         await screen.confirm()
         #expect(screen.queue.calls.isEmpty)
 
-        screen.store.set(.init(kind: .hooks, plan: agreed), given: true)
+        screen.store.set(.hooks, for: agreed, given: true)
         await screen.confirm()
-        #expect(screen.queue.calls == [.init(plans: [agreed], hookConsents: [AIToolsHookConsent(plan: agreed)])])
+        #expect(screen.queue.calls.isEmpty, "the other plan has no consent yet")
+
+        screen.store.set(.hooks, for: other, given: true)
+        await screen.confirm()
+        #expect(screen.queue.calls == [.init(plans: [agreed, other], consents: [AIToolsUpdateConsent(points: [.hooks], plan: agreed), AIToolsUpdateConsent(points: [.hooks], plan: other)])])
     }
 
     @Test func aConsentForAnotherVersionOfThePluginCountsForNothing() async throws {
@@ -72,7 +76,7 @@ struct AIToolsUpdateStoreTests {
         let screen = Screen([shown])
 
         _ = try await screen.preview([shown])
-        screen.store.set(.init(kind: .hooks, plan: earlier), given: true)
+        screen.store.set(.hooks, for: earlier, given: true)
         await screen.confirm()
 
         #expect(screen.queue.calls.isEmpty)
@@ -81,11 +85,10 @@ struct AIToolsUpdateStoreTests {
     @Test func aConsentTakenBackCountsNoMore() async throws {
         let plan = Samples.plan(changes: [Samples.newHook])
         let screen = Screen([plan])
-        let consent = AIToolsUpdateConsent(kind: .hooks, plan: plan)
 
         _ = try await screen.preview([plan])
-        screen.store.set(consent, given: true)
-        screen.store.set(consent, given: false)
+        screen.store.set(.hooks, for: plan, given: true)
+        screen.store.set(.hooks, for: plan, given: false)
         await screen.confirm()
 
         #expect(screen.queue.calls.isEmpty)
@@ -97,11 +100,11 @@ struct AIToolsUpdateStoreTests {
         let screen = Screen([unverified, plain])
 
         let preview = try await screen.preview([unverified, plain])
-        #expect(preview.entries.first?.finding == .onlyAlone(unverified))
-        screen.store.set(.init(kind: .unverifiedChanges, plan: unverified), given: true)
+        #expect(preview.entries.first?.finding == .onlyAlone(unverified, .unverifiedChanges))
+        screen.store.set(.hooks, for: unverified, given: true)
         await screen.confirm()
 
-        #expect(screen.queue.calls == [.init(plans: [plain], hookConsents: [])])
+        #expect(screen.queue.calls == [.init(plans: [plain], consents: [])])
     }
 
     @Test func anUnverifiedPluginAloneNeedsAConsentOfItsOwn() async throws {
@@ -112,23 +115,49 @@ struct AIToolsUpdateStoreTests {
         await screen.confirm()
         #expect(screen.queue.calls.isEmpty)
 
-        screen.store.set(.init(kind: .unverifiedChanges, plan: plan), given: true)
+        screen.store.set(.hooks, for: plan, given: true)
         await screen.confirm()
-        #expect(screen.queue.calls == [.init(plans: [plan], hookConsents: [AIToolsHookConsent(plan: plan)])])
+        #expect(screen.queue.calls == [.init(plans: [plan], consents: [AIToolsUpdateConsent(points: [.hooks], plan: plan)])])
     }
 
-    @Test func aKnownHookOfAnUnverifiedPluginNeedsBothConsents() async throws {
-        let plan = Samples.plan("mystery", changes: [Samples.newHook], isComplete: false)
-        let screen = Screen([plan])
+    @Test func aConsentToHooksDoesNotCoverUncheckedEdits() async throws {
+        let plan = Samples.plan(changes: [Samples.newHook])
+        let screen = Screen([plan], uncheckedEdits: [plan.identity])
 
-        _ = try await screen.preview([plan])
-        screen.store.set(.init(kind: .unverifiedChanges, plan: plan), given: true)
+        let preview = try await screen.preview([plan])
+        #expect(preview.entries.map(\.finding) == [.planned(plan, asksFor: [.hooks, .uncheckedEdits])])
+        screen.store.set(.hooks, for: plan, given: true)
         await screen.confirm()
         #expect(screen.queue.calls.isEmpty)
 
-        screen.store.set(.init(kind: .hooks, plan: plan), given: true)
+        screen.store.set(.uncheckedEdits, for: plan, given: true)
         await screen.confirm()
-        #expect(screen.queue.calls.count == 1)
+        #expect(screen.queue.calls == [
+            .init(plans: [plan], consents: [AIToolsUpdateConsent(points: [.hooks, .uncheckedEdits], plan: plan)]),
+        ])
+    }
+
+    @Test func aPluginWithUncheckedEditsNeverEntersABatchButRunsAlone() async throws {
+        let unchecked = Samples.plan("official"), plain = Samples.plan("formatter")
+        let screen = Screen([unchecked, plain], uncheckedEdits: [unchecked.identity])
+        for plan in [unchecked, plain] { screen.store.select(plan.identity, true) }
+
+        let batch = try await screen.preview([unchecked, plain])
+        #expect(batch.entries.first?.finding == .onlyAlone(unchecked, .uncheckedEdits))
+        await screen.confirm()
+        #expect(screen.queue.calls.map(\.plans) == [[plain]])
+        #expect(screen.store.selection == [unchecked.identity], "what was left out stays chosen")
+        screen.store.close()
+
+        _ = try await screen.preview([unchecked, plain])
+        screen.store.previewAlone(unchecked.identity)
+        await screen.store.work?.value
+        await screen.confirm()
+        #expect(screen.queue.calls.count == 1, "alone it still needs its own consent")
+        screen.store.set(.uncheckedEdits, for: unchecked, given: true)
+        await screen.confirm()
+        #expect(screen.queue.calls.last
+            == .init(plans: [unchecked], consents: [AIToolsUpdateConsent(points: [.uncheckedEdits], plan: unchecked)]))
     }
 
     @Test func whatIsRefusedUnreadableOrUpToDateNeverReachesTheQueue() async throws {
@@ -139,7 +168,7 @@ struct AIToolsUpdateStoreTests {
 
         let preview = try await screen.preview([plan.identity, refused.identity, current, broken])
         #expect(preview.entries.map(\.finding) == [
-            .planned(plan, asksForHooks: false), .refused(refused, .nameNotAccepted), .nothingToUpdate, .unreadable,
+            .planned(plan, asksFor: []), .refused(refused, .nameNotAccepted), .nothingToUpdate, .unreadable,
         ])
         await screen.confirm()
 
@@ -214,9 +243,9 @@ struct AIToolsUpdateStoreTests {
         private let planning: FakeAIToolsPlanning
 
         init(_ plans: [AIToolsOperationPlan], unreadable: Set<AIToolsPluginIdentity> = [],
-             queue: FakeAIToolsUpdateQueue = FakeAIToolsUpdateQueue()) {
+             uncheckedEdits: Set<AIToolsPluginIdentity> = [], queue: FakeAIToolsUpdateQueue = FakeAIToolsUpdateQueue()) {
             planning = FakeAIToolsPlanning(plans: Dictionary(uniqueKeysWithValues: plans.map { ($0.identity, $0) }),
-                                           unreadable: unreadable)
+                                           unreadable: unreadable, uncheckedEdits: uncheckedEdits)
             self.queue = queue
         }
 

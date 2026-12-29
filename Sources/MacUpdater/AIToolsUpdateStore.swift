@@ -62,9 +62,16 @@ final class AIToolsUpdateStore {
         }
     }
 
-    func set(_ consent: AIToolsUpdateConsent, given: Bool) {
+    /// From the preview of several plugins to the preview of the one it left out.
+    func previewAlone(_ plugin: AIToolsPluginIdentity) {
+        guard case .preview = phase else { return }
+        close()
+        prepare([plugin])
+    }
+
+    func set(_ point: AIToolsConsentPoint, for plan: AIToolsOperationPlan, given: Bool) {
         guard case .preview(var preview) = phase else { return }
-        preview.set(consent, given: given)
+        preview.set(point, for: plan, given: given)
         phase = .preview(preview)
     }
 
@@ -81,7 +88,7 @@ final class AIToolsUpdateStore {
     ) async -> AIToolsUpdatePreview.Finding {
         do {
             guard let plan = try await dependencies.planning.plan(for: plugin) else { return .nothingToUpdate }
-            let admission = await dependencies.admission.admission(of: plan, hookConsent: nil)
+            let admission = await dependencies.admission.admission(of: plan, consent: nil)
             return .init(plan, admission: admission, isAlone: isAlone)
         } catch {
             // The text of an error can hold a path.
@@ -94,11 +101,10 @@ final class AIToolsUpdateStore {
     // MARK: - Run
 
     func confirm() {
-        guard case .preview(let preview) = phase else { return }
-        let plans = preview.agreedPlans
-        guard !plans.isEmpty else { return }
-        let consents = preview.hookConsents
-        selection = []
+        guard case .preview(let preview) = phase, preview.isAgreed else { return }
+        let plans = preview.plans
+        let consents = preview.consents
+        selection.subtract(plans.map(\.identity))
         phase = .running(plans.map { AIToolsQueueItem(plan: $0, state: .waiting) }, isStopping: false)
         work = Task { [weak self, dependencies] in
             let (updates, continuation) = AsyncStream.makeStream(
@@ -106,7 +112,7 @@ final class AIToolsUpdateStore {
             )
             // A task of its own, so stopping the run does not end what the screen hears.
             let shown = Task { for await items in updates { self?.show(items) } }
-            let items = await dependencies.queue.run(plans, hookConsents: consents) { continuation.yield($0) }
+            let items = await dependencies.queue.run(plans, consents: consents) { continuation.yield($0) }
             continuation.finish()
             await shown.value
             self?.end(with: items)

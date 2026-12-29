@@ -1,0 +1,6 @@
+{
+  "command": "marketplace-update",
+  "outcome": "ok",
+  "marketplace": "sample-tools",
+  "message": "Updated marketplace sample-tools from https://git.example.com/sample/tools.git"
+}

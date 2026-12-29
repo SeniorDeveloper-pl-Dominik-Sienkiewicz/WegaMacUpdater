@@ -233,6 +233,46 @@ struct ClaudeListsTests {
         #expect(list.entries.map(\.refreshBlock) == expected.map(\.refreshBlock))
     }
 
+    // MARK: - settings
+
+    @Test func enabledAndAutomaticUpdatesCountOnlyTrueAndFalse() throws {
+        let settings = ClaudeSettingsFile.decode(Data("""
+        { "later": 1,
+          "enabledPlugins": { "on@alpha": true, "off@alpha": false, "one@alpha": 1, "text@alpha": "false" },
+          "extraKnownMarketplaces": { "on": { "autoUpdate": true }, "off": { "autoUpdate": false },
+                                      "number": { "autoUpdate": 0 }, "bare": {}, "broken": 4 } }
+        """.utf8))
+
+        let enabled: [(key: String, value: Bool?)] = [
+            ("on@alpha", true), ("off@alpha", false), ("one@alpha", nil), ("text@alpha", nil), ("on@beta", nil),
+        ]
+        for row in enabled {
+            let identity = try #require(AIToolsPluginIdentity(key: row.key, scope: .user))
+            #expect(settings.isEnabled(identity) == row.value, "\(row.key)")
+            #expect(ClaudeSettingsFile.missing.isEnabled(identity) == nil, "\(row.key)")
+            #expect(ClaudeSettingsFile.damaged.isEnabled(identity) == nil, "\(row.key)")
+        }
+
+        // Settings first, then what the list of catalogs records.
+        let updates: [(given: (catalog: String, recorded: Bool?), value: Bool?)] = [
+            (("on", false), true), (("off", true), false), (("on", nil), true),
+            (("number", true), true), (("bare", false), false), (("broken", true), true),
+            (("unnamed", true), true), (("unnamed", nil), nil),
+        ]
+        for row in updates {
+            #expect(settings.autoUpdate(catalog: row.given.catalog, recorded: row.given.recorded) == row.value, "\(row)")
+            #expect(ClaudeSettingsFile.missing.autoUpdate(catalog: row.given.catalog, recorded: row.given.recorded) == row.given.recorded, "\(row)")
+            #expect(ClaudeSettingsFile.damaged.autoUpdate(catalog: row.given.catalog, recorded: row.given.recorded) == nil, "\(row)")
+        }
+
+        for text in ["", "not json", "[]", "null", "true"] {
+            #expect(ClaudeSettingsFile.decode(Data(text.utf8)) == .damaged, "\(text)")
+        }
+        let wrongTypes = ClaudeSettingsFile.decode(Data("{ \"enabledPlugins\": [], \"extraKnownMarketplaces\": 2 }".utf8))
+        #expect(wrongTypes != .damaged)
+        #expect(wrongTypes.autoUpdate(catalog: "on", recorded: true) == true)
+    }
+
     // MARK: - helpers
 
     private static func installs(_ plugins: String) throws -> ClaudeInstalledPlugins {

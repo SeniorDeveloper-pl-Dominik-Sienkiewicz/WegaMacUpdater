@@ -35,6 +35,8 @@ struct DetailColumn: View {
     let onNavigate: (SidebarSelection) -> Void
 
     @EnvironmentObject private var scan: ScanStore
+    @Environment(AIToolsStore.self) private var aiTools: AIToolsStore?
+    @Environment(\.openSettings) private var openSettings
 
     /// Cancelled and replaced (never left to race) whenever a new quip starts, so a scan
     /// that finishes while the previous comment is still showing cannot clear it early or
@@ -48,6 +50,7 @@ struct DetailColumn: View {
     @State private var inspectingQueue = false
     @State private var ruleContext: RuleSubject?
     @State private var inventorySession = InventorySession()
+    @State private var selectedPlugin: AIToolsPluginID?
     @State private var diagnostics: HistoryDiagnostics?
     @State private var inventorySearch: String?
     @State private var updatesSearch = ""
@@ -275,6 +278,16 @@ struct DetailColumn: View {
                     }, initialSearch: inventorySearch, session: inventorySession, onInspect: {
                         showInspector = true
                     })
+                case .aiTools:
+                    if let aiTools {
+                        AIToolsView(
+                            store: aiTools,
+                            selection: $selectedPlugin,
+                            onRefresh: { aiTools.refreshCatalog($0) },
+                            onStop: { aiTools.stopRefresh() },
+                            onOpenSettings: { SettingsRoute.shared.open(.aiTools, with: openSettings) }
+                        )
+                    }
                 case .rules:
                     RuleCenterView(context: $ruleContext)
                 case .schedule:

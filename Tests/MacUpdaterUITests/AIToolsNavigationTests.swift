@@ -1,0 +1,189 @@
+import AppKit
+import Foundation
+import MacUpdaterCore
+import Observation
+import SwiftUI
+import Testing
+import WegaTestSupport
+@testable import WegaMacUpdater
+
+/// Requirements 33, 34, 43, 44, 48, 53 and 55: how „Narzędzia AI” is reached, and when it is hidden.
+@Suite("AI Tools in the window") @MainActor
+struct AIToolsNavigationTests {
+    private struct Situation {
+        let setting: Bool?
+        let probe: AIToolsProbe
+        let isVisible: Bool
+    }
+
+    private static let situations = [
+        Situation(setting: nil, probe: .listOnly, isVisible: true),
+        Situation(setting: false, probe: .commandAndList, isVisible: true),
+        Situation(setting: true, probe: .nothing, isVisible: true),
+        Situation(setting: nil, probe: .nothing, isVisible: false),
+        Situation(setting: false, probe: .nothing, isVisible: false),
+    ]
+
+    @Test func aHiddenSectionLeavesTheSidebarTheMenuKeyAndThePaletteTogether() {
+        for situation in Self.situations {
+            let wega = AIToolsStoreFixture(setting: situation.setting, probe: situation.probe)
+            defer { wega.tearDown() }
+            let isVisible = AIToolsWindowFacts(wega.store).isVisible
+            let comment: Comment = "\(String(describing: situation.setting)), found: \(situation.probe.isFound)"
+
+            #expect(isVisible == situation.isVisible, comment)
+            #expect((AIToolsWindowFacts(wega.store).sidebarCount != nil) == situation.isVisible, comment)
+            #expect((WegaMenuNavigation.shiftedNine(aiToolsVisible: isVisible) != nil) == situation.isVisible, comment)
+
+            var palette = PaletteCursor(aiToolsVisible: isVisible)
+            #expect(palette.results.contains(.show(.aiTools)) == situation.isVisible, "before any input, \(comment)")
+            palette.query = "narzedzia ai"
+            #expect(palette.results == (situation.isVisible ? [.show(.aiTools)] : []), "after typing, \(comment)")
+        }
+    }
+
+    @Test func aSelectedSectionThatIsOrBecomesHiddenGivesWayToTheFirstScreen() {
+        let savedEarlier = WindowModel(selection: .aiTools, aiToolsVisible: false)
+        let window = host(RedirectedWindow(model: savedEarlier))
+        defer { window.close() }
+        pump(window) { savedEarlier.selection == .initial }
+        #expect(savedEarlier.selection == .initial, "a selection saved while the section was visible")
+
+        // The first screen is on, so the screen shown does not change when the hidden one is asked for.
+        savedEarlier.selection = .aiTools
+        pump(window) { savedEarlier.selection == .initial }
+        #expect(savedEarlier.selection == .initial, "a hidden section asked for from outside")
+
+        let open = WindowModel(selection: .aiTools, aiToolsVisible: true)
+        let openWindow = host(RedirectedWindow(model: open))
+        defer { openWindow.close() }
+        #expect(open.selection == .aiTools, "a visible section stays")
+        open.aiToolsVisible = false
+        pump(openWindow) { open.selection == .initial }
+        #expect(open.selection == .initial, "a section that becomes hidden")
+
+        for selection in SidebarSelection.allCases where selection != .aiTools {
+            #expect(selection.reachable(aiToolsVisible: false) == selection)
+        }
+    }
+
+    @Test func theRowStandsUnderTheAppListWithTheNumberAndIsNotThereWhenHidden() throws {
+        let hidden = try SidebarProbe(selection: .inventory, newerPlugins: nil)
+        let shown = try SidebarProbe(selection: .inventory, newerPlugins: 0)
+        defer { hidden.close(); shown.close() }
+        #expect(shown.rowCount == hidden.rowCount + 1, "one row more than without the section")
+
+        let section = try SidebarProbe(selection: .aiTools, newerPlugins: 0)
+        let history = try SidebarProbe(selection: .history, newerPlugins: 0)
+        let numbered = try SidebarProbe(selection: .aiTools, newerPlugins: 2)
+        defer { section.close(); history.close(); numbered.close() }
+        #expect(section.selectedRow == shown.selectedRow + 1, "directly under the app list")
+        #expect(history.selectedRow == section.selectedRow + 1)
+
+        #expect(numbered.selectedRowHasTrailingContent)
+        #expect(!section.selectedRowHasTrailingContent, "no number at zero")
+    }
+
+    @Test func voiceOverReadsTheNumberWithItsMeaning() {
+        withLanguage(.pl) {
+            #expect(SidebarBadgeCopy.aiToolsLabel(newerPlugins: 2) == "Narzędzia AI, 2 pluginy z nowszą wersją")
+            #expect(SidebarBadgeCopy.aiToolsLabel(newerPlugins: 0) == "Narzędzia AI")
+        }
+        withLanguage(.en) {
+            #expect(SidebarBadgeCopy.aiToolsLabel(newerPlugins: 1) == "AI Tools, 1 plugin with a newer version")
+        }
+    }
+
+    @Test func shiftCommandNineOpensTheSectionAndTheOldKeysStay() {
+        #expect(WegaMenuNavigation.shiftedNine(aiToolsVisible: true) == .aiTools)
+        #expect(WegaMenuNavigation.aiToolsShortcut == KeyboardShortcut("9", modifiers: [.command, .shift]))
+        #expect(WegaMenuNavigation.numberedDestinations == [
+            .updates(.all), .migration, .inventory, .rollback, .uninstall, .cleanup, .logs, .history, .rules, .schedule,
+        ])
+        #expect(WegaMenuNavigation.shiftedZero == .sources)
+    }
+}
+
+// MARK: - Hosting
+
+/// The selection and the visibility as the window gets them: from storage and from the store.
+@MainActor @Observable
+private final class WindowModel {
+    var selection: SidebarSelection
+    var aiToolsVisible: Bool
+
+    init(selection: SidebarSelection, aiToolsVisible: Bool) {
+        self.selection = selection
+        self.aiToolsVisible = aiToolsVisible
+    }
+}
+
+private struct RedirectedWindow: View {
+    @Bindable var model: WindowModel
+
+    var body: some View {
+        Color.clear.modifier(HiddenSectionRedirect(selection: $model.selection, aiToolsVisible: model.aiToolsVisible))
+    }
+}
+
+/// The real sidebar in a window off the screen, read through the table AppKit draws it with.
+@MainActor
+private struct SidebarProbe {
+    private let window: NSWindow
+    private let table: NSTableView
+
+    init(selection: SidebarSelection, newerPlugins: Int?) throws {
+        let window = host(SidebarList(
+            selection: .constant(selection), appsBadge: 0, cliBadge: 0, securityBadge: 0, logsErrorBadge: 0,
+            rollbackBadge: 0, newerPlugins: newerPlugins, updateActivity: .idle, wegaState: .forTab(.update),
+            lastCheck: nil, quip: nil
+        ), width: WindowColumnLayout.sidebarWidth, height: 700)
+        pump(window) { firstTable(in: window.contentView)?.selectedRow ?? -1 >= 0 }
+        self.window = window
+        table = try #require(firstTable(in: window.contentView))
+    }
+
+    var rowCount: Int { table.numberOfRows }
+    var selectedRow: Int { table.selectedRow }
+
+    /// Whether the last fifth of the selected row shows anything but its background.
+    var selectedRowHasTrailingContent: Bool {
+        let row = table.rect(ofRow: table.selectedRow)
+        let area = NSRect(x: row.maxX - row.width / 5, y: row.minY + 6, width: row.width / 5 - 14, height: row.height - 12)
+        guard let image = table.bitmapImageRepForCachingDisplay(in: area) else { return false }
+        table.cacheDisplay(in: area, to: image)
+        let first = image.colorAt(x: 0, y: 0)
+        return (0..<image.pixelsHigh).contains { y in
+            (0..<image.pixelsWide).contains { x in image.colorAt(x: x, y: y) != first }
+        }
+    }
+
+    func close() { window.close() }
+}
+
+@MainActor
+private func firstTable(in view: NSView?) -> NSTableView? {
+    if let table = view as? NSTableView { return table }
+    return view?.subviews.lazy.compactMap { firstTable(in: $0) }.first
+}
+
+@MainActor
+private func host(_ view: some View, width: CGFloat = 40, height: CGFloat = 40) -> NSWindow {
+    let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: width, height: height),
+                          styleMask: [.titled], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = NSHostingView(rootView: view.frame(width: width, height: height))
+    window.orderFrontRegardless()
+    window.contentView?.layoutSubtreeIfNeeded()
+    return window
+}
+
+/// Runs the run loop, at most 200 turns of 10 ms, until `done` holds. Synchronous on purpose, as
+/// `RunLoop.run(until:)` is unavailable from async contexts.
+@MainActor
+private func pump(_ window: NSWindow, until done: () -> Bool) {
+    for _ in 0..<200 where !done() {
+        window.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+    }
+}

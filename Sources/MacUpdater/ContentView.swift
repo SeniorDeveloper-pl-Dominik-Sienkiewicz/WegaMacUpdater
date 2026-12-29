@@ -15,6 +15,7 @@ enum SidebarTab: String, Identifiable {
     case cleanup   = "cleanup"
     case migration = "migration"
     case inventory = "inventory"
+    case aiTools   = "aiTools"
     case rules     = "rules"
     case schedule  = "schedule"
     case sources   = "sources"
@@ -29,7 +30,7 @@ enum SidebarTab: String, Identifiable {
     var hasSearchField: Bool {
         switch self {
         case .update, .logs, .uninstall, .inventory, .cleanup: return true
-        case .sources, .rules, .schedule, .history, .rollback, .migration: return false
+        case .sources, .rules, .schedule, .history, .rollback, .migration, .aiTools: return false
         }
     }
 
@@ -44,6 +45,7 @@ enum SidebarTab: String, Identifiable {
         case .cleanup:   return tr("Duplikaty i pozostałości")
         case .migration: return tr("Przenieś do Homebrew")
         case .inventory: return tr("Pełny obchód")
+        case .aiTools:   return tr("Pluginy Claude Code")
         case .sources:   return tr("Stan źródeł")
         case .logs:      return tr("Co się działo")
         }
@@ -57,6 +59,42 @@ enum UpdateActivity: Equatable {
 
     /// The two states that keep working in the background and so spin the sidebar icon.
     var spinsContinuously: Bool { self == .scanning || self == .updating }
+}
+
+// MARK: - AI Tools in the window
+
+/// What the window's root needs to know about „Narzędzia AI”. It gets these values instead of the
+/// store, because observing one would re-evaluate the whole split view on every change.
+struct AIToolsWindowFacts: Equatable {
+    var isVisible = false
+    var newerPlugins = 0
+    var hasList = false
+
+    /// The number for the sidebar; `nil` while the section is hidden.
+    var sidebarCount: Int? { isVisible ? newerPlugins : nil }
+}
+
+extension AIToolsWindowFacts {
+    @MainActor
+    init(_ store: AIToolsStore) {
+        self.init(isVisible: store.isSectionVisible, newerPlugins: store.newerCount, hasList: store.hasList)
+    }
+}
+
+/// Takes the window off a section that is hidden or becomes hidden. The selection is stored, and a
+/// notification or an earlier launch can have written it, so the check also covers the first frame.
+struct HiddenSectionRedirect: ViewModifier {
+    @Binding var selection: SidebarSelection
+    let aiToolsVisible: Bool
+
+    func body(content: Content) -> some View {
+        let reachable = selection.reachable(aiToolsVisible: aiToolsVisible)
+        // Compared, not the new value: a hidden section asked for from the first screen leaves
+        // the reachable one as it was.
+        content.onChange(of: selection != reachable, initial: true) { _, isHidden in
+            if isHidden { selection = reachable }
+        }
+    }
 }
 
 // MARK: - Root view
@@ -111,13 +149,20 @@ struct ContentView: View {
     /// a persisted `true` would present the inspector during first layout — see
     /// `showsInspectorAtLaunch`.
     @Binding private var showInspector: Bool
-    init(showInspector: Binding<Bool>) {
+    private let aiTools: AIToolsWindowFacts
+
+    init(showInspector: Binding<Bool>, aiTools: AIToolsWindowFacts = AIToolsWindowFacts()) {
         _showInspector = showInspector
+        self.aiTools = aiTools
         _brewInstalled = State(initialValue: BinaryLocator().locateBrew() != nil)
     }
 
     @State private var columns = WindowColumnLayout()
     @State private var compactWindow = false
+
+    /// What the detail column shows: never a hidden section, not even in the frame before
+    /// `HiddenSectionRedirect` has corrected the stored selection.
+    private var destination: SidebarSelection { selection.reachable(aiToolsVisible: aiTools.isVisible) }
 
     private var inspectorVisible: Bool { showInspector && selection.tab.supportsInspector }
 
@@ -133,6 +178,7 @@ struct ContentView: View {
                 securityBadge:  securityBadge,
                 logsErrorBadge: logsErrorBadge,
                 rollbackBadge:  rollbackBadge,
+                newerPlugins:   aiTools.sidebarCount,
                 updateActivity: updateActivity,
                 updateProgress: updateProgress,
                 wegaState:      wegaState,
@@ -148,7 +194,7 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(WindowColumnLayout.sidebarWidth)
         } detail: {
             DetailColumn(
-                selection:         selection,
+                selection:         destination,
                 wegaState:         $wegaState,
                 updateBadge:       $updateBadge,
                 updateActivity:    $updateActivity,
@@ -169,8 +215,8 @@ struct ContentView: View {
                 showInspector:     $showInspector,
                 onNavigate:        { selection = $0 }
             )
-            .navigationTitle(selection.label)
-            .navigationSubtitle(selection.hint)
+            .navigationTitle(destination.label)
+            .navigationSubtitle(destination.hint)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -221,7 +267,8 @@ struct ContentView: View {
         .task { migrateLegacyTab() }
         .onPreferenceChange(WegaDetailPortraitKey.self) { portraitLocation = $0 }
         .environment(\.wegaPortraitLocation, portraitLocation)
-        .modifier(CommandPalettePresenter(selection: $selection))
+        .modifier(HiddenSectionRedirect(selection: $selection, aiToolsVisible: aiTools.isVisible))
+        .modifier(CommandPalettePresenter(selection: $selection, aiToolsVisible: aiTools.isVisible))
         .modifier(GuidePresenter(attentionHeld: wegaAttentionHeld))
         // I1 — a second registration beside `MenuBarLabel`'s, so a notification click can
         // reopen a closed window even if the menu-bar label never appeared.

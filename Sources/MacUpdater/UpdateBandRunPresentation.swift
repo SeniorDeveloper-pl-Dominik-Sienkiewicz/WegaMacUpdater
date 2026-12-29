@@ -40,10 +40,9 @@ struct UpdateBandRunPresentation: Equatable {
 /// The upgrade's progress in words, in whole packages finished out of the batch the run planned.
 ///
 /// There is no percentage to show: piped brew runs curl with `--silent`, so the bytes are
-/// invisible from here (see `INSTALL_PROGRESS_DESIGN.md`). What the run reports is finished
-/// work — the rule the scan already follows — and the label names the phase, plus the package
-/// whenever the run can honestly name one: brew announces its own, npm's loop already knows
-/// it, and the App Store's one opaque call names nothing.
+/// invisible from here. Like the scan, the update band reports completed work. The label
+/// names the phase and the package when the runner can identify it: brew announces its own,
+/// npm's loop already knows it, and the App Store's one opaque call names nothing.
 enum UpgradeProgressCopy {
     /// "1 z 5": the packages finished out of the batch.
     static func counter(for progress: UpgradeProgress) -> String {

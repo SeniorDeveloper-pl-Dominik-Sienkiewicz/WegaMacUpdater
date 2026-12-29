@@ -71,7 +71,8 @@ on dead relative links in tracked Markdown. The SwiftLint version is pinned in `
   `Sources/WegaHelperKit/WegaHelperProtocol.swift`.
 - New scripts in `scripts/` must be committed executable (`QA03CIReleaseParityTests`).
 - `.gitignore` ignores `docs/` except `docs/architecture/` and `docs/features/`; a new file elsewhere in
-  `docs/` is silently left out. Plans and audits belong in the local `docs/concepts/`.
+  `docs/` is silently left out. Keep project plans, proposals and backlog in the project’s private Notion space.
+  Keep local audits, evidence and required workflow artifacts in their existing locations.
 
 ## Read before changing
 

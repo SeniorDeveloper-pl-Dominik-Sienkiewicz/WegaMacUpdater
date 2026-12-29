@@ -1,6 +1,7 @@
 import Foundation
 import MacUpdaterCore
 import Testing
+import WegaTestSupport
 
 @Suite("Claude Code plugin types and small rules")
 struct AIToolsModelTests {
@@ -188,6 +189,39 @@ struct AIToolsModelTests {
         ]
         for row in cases {
             #expect(AIToolsCatalogName.isAccepted(row.name) == row.accepted, "\(row.name)")
+        }
+    }
+
+    // MARK: - samples
+
+    @Test func samplesHoldNoUserPathNoForeignAddressAndNoToken() throws {
+        let samples: [(name: String, holds: String)] = [
+            ("claude-installed-plugins.json", "__PROFILE__/"),
+            ("claude-known-marketplaces.json", "__PROFILE__/"),
+            ("claude-marketplace-sha-entry.json", "https://git.example.com/"),
+            ("claude-refresh-ok.json", "https://git.example.com/"),
+            ("claude-refresh-unreachable.json", "https://git.example.com/"),
+            ("claude-refresh-not-configured.json", "https://git.example.com/"),
+        ]
+        let fixtures = PackageSourceLocator.packageRoot().appendingPathComponent("Tests/MacUpdaterTests/Fixtures")
+        let address = try Regex("(?:[a-z+]+://|git@)([^/:\"\\\\ ]+)")
+        let forbidden = ["/Users/", "/home/", "/var/folders/", "~/", "ghp_", "gho_", "github_pat_", "glpat-", "sk-ant-", "xox", "Bearer ", "token", "password"]
+
+        for sample in samples {
+            let text = try String(contentsOf: fixtures.appendingPathComponent(sample.name), encoding: .utf8)
+            #expect(throws: Never.self, "\(sample.name)") { try JSONSerialization.jsonObject(with: Data(text.utf8)) }
+            #expect(text.contains(sample.holds), "\(sample.name)")
+            for mark in forbidden {
+                #expect(!text.localizedCaseInsensitiveContains(mark), "\(sample.name) holds \(mark)")
+            }
+            for match in text.matches(of: address) {
+                let host = String(match.output[1].substring ?? "")
+                let isExample = !host.contains("@") && (host == "example.com" || host.hasSuffix(".example.com"))
+                #expect(isExample, "\(sample.name): \(host)")
+            }
+            for match in text.matches(of: try Regex("\"repo\"\\s*:\\s*\"([^\"]*)\"")) {
+                #expect(String(match.output[1].substring ?? "").hasPrefix("example/"), "\(sample.name)")
+            }
         }
     }
 

@@ -295,8 +295,8 @@ and compares each user install with the catalog copy saved on this Mac. Its last
 are not changed. The check is not a scan source. `ScanSource`, `UnifiedUpdateCount`, the Dock number,
 the menu-bar count and the update runs neither wait for it nor see its result or its error, and the only
 connection between the two is that the store watches two published values. It is not an update checker
-for apps, so no count of checkers changes. The file formats and the one command are in
-[the Claude Code plugin contract](architecture/claude-code-plugin-contract.md), not repeated here.
+for apps, so no count of checkers changes. See the [plugin reader](../Sources/MacUpdaterCore/AITools/ClaudePluginReader.swift) and
+[catalog refresh](../Sources/MacUpdaterCore/AITools/ClaudeCatalogRefresh.swift) for the read and command boundaries.
 
 `AIToolsStore` runs the probe when it is created, so the section's visibility is known before the window
 is first drawn. The reader works away from the main thread and checks for cancellation between catalogs

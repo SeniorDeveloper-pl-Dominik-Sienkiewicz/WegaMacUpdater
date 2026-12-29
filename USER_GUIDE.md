@@ -469,7 +469,7 @@ disables and removes no plugin.
 To turn the checks off, open **Settings** (**⌘,**), go to **Checking & Background** and switch off
 **Check Claude Code plugins**. Turning it off stops a running refresh, removes the plugin counts from the
 menu-bar panel and shows nothing from the plugins until you turn it on again. Turning it on starts a check
-at once. The full list of states and results is in [AI Tools](docs/features/ai-tools.md).
+at once.
 
 ---
 

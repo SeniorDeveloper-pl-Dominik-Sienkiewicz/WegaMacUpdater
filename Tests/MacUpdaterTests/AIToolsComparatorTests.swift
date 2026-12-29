@@ -167,6 +167,16 @@ struct AIToolsComparatorTests {
         ])
     }
 
+    @Test func letterCaseMakesNoOtherRevisionAndTheTextStaysAsStated() {
+        let stated = (Self.revision + String(repeating: "c", count: 28)).uppercased()
+        let entries = [Self.installed("1.4.0", Self.revision), Self.installed("1.4.0", stated)]
+
+        let result = Self.compare(entries, with: Self.revision(Self.revision))
+
+        #expect(result.comparison == .equal)
+        #expect(result.installedRevision == stated)
+    }
+
     // MARK: - missing values
 
     @Test func whatIsMissingDecidesTheReasonAndTwoMissingValuesAreNeverEqual() {

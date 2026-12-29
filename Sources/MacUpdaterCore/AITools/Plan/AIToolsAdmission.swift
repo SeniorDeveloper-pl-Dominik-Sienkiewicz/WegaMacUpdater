@@ -6,7 +6,8 @@ public protocol AIToolsAdmitting: Sendable {
 
 public enum AIToolsAdmission: Equatable, Sendable {
     case admitted
-    /// Nothing stands in the way except hooks the user has not agreed to yet.
+    /// Nothing stands in the way except new or changed hooks the user has not agreed to yet, or
+    /// hooks that an incomplete comparison cannot rule out.
     case needsHookConsent
     case refused(AIToolsRefusal)
 }
@@ -20,7 +21,6 @@ public enum AIToolsRefusal: CaseIterable, Equatable, Sendable {
     case sourceConflict
     case installUnknown
     case localChanges
-    case comparisonIncomplete
     case vendorDemandsCommand
     case vendorDemandsCredentials
 }

@@ -6,8 +6,9 @@ public enum AIToolsItem: Hashable, Sendable {
     /// `agent` is the one whose folder really holds the skill, `nil` for the folder agents share.
     case skill(name: String, agent: AIToolsAgent?)
     case agentCLI(AIToolsAgent)
-    case mcpServer(name: String, agent: AIToolsAgent)
-    case editorExtension(id: String)
+    case mcpServer(name: String, agent: AIToolsAgent, scope: AIToolsScope)
+    /// `profile` is the editor's own identifier of a profile, `nil` for its default one.
+    case editorExtension(id: String, editor: AIToolsAgent, profile: String?)
     case model(name: String)
 
     /// Stays the same between checks and versions. No key of an app or a package begins with `ai:`.
@@ -17,8 +18,9 @@ public enum AIToolsItem: Hashable, Sendable {
             ["plugin", agent.rawValue, identity.scope.name, identity.claudeKey]
         case .skill(let name, let agent): ["skill", agent?.rawValue ?? "shared", name]
         case .agentCLI(let agent): ["cli", agent.rawValue]
-        case .mcpServer(let name, let agent): ["mcp", agent.rawValue, name]
-        case .editorExtension(let id): ["extension", id.lowercased()]
+        case .mcpServer(let name, let agent, let scope): ["mcp", agent.rawValue, scope.name, name]
+        case .editorExtension(let id, let editor, let profile):
+            ["extension", editor.rawValue, profile ?? "", id.lowercased()]
         case .model(let name): ["model", name]
         }
         return (["ai"] + parts.map(Self.escaped)).joined(separator: ":")

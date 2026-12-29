@@ -3,12 +3,23 @@
 public struct AIToolsMCPServer: Equatable, Sendable {
     public let name: String
     public let client: AIToolsAgent
+    public let scope: AIToolsScope
+    /// The plugin that brings the server, `nil` for one the user configured.
+    public let plugin: AIToolsPluginIdentity?
     /// `nil` when the configuration does not say how the server starts.
     public let launch: AIToolsMCPLaunch?
 
-    public init(name: String, client: AIToolsAgent, launch: AIToolsMCPLaunch?) {
+    public init(
+        name: String,
+        client: AIToolsAgent,
+        scope: AIToolsScope,
+        plugin: AIToolsPluginIdentity?,
+        launch: AIToolsMCPLaunch?
+    ) {
         self.name = name
         self.client = client
+        self.scope = scope
+        self.plugin = plugin
         self.launch = launch
     }
 }

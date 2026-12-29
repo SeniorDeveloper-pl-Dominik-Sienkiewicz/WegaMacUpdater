@@ -18,6 +18,7 @@ public struct AIToolsContentChange: Hashable, Sendable {
         case script
         case hook
         case mcpServer
+        case tool
         case instruction
         case access
     }

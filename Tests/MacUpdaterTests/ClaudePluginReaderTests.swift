@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import WegaTestSupport
 @testable import MacUpdaterCore
@@ -213,10 +214,41 @@ struct ClaudePluginReaderTests {
         #expect(result.plugins.last?.comparison == .noData(.entriesDifferInVersion))
     }
 
+    @Test func oneLogLineOfAFinishedCheckHoldsNoNamePathOrContentAndACancelledOneLogsNothing() async throws {
+        let fixture = try ClaudeProfileFixture.standard("log")
+        defer { fixture.tearDown() }
+        try fixture.write(
+            Self.installs([
+                "formatter@sample-tools": [Self.install(version: "1.9.0")],
+                "secret-tool": [Self.install(version: "7.7.7")],
+            ]),
+            to: Self.list
+        )
+        let lines = Mutex<[String]>([])
+        let reader = ClaudePluginReader(home: fixture.home) { line in lines.withLock { $0.append(line) } }
+
+        let outcome = try await reader.check(commandFound: true, at: Self.time)
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await reader.check(commandFound: true, at: Self.time)
+        }
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+
+        let line = "Claude Code plugin check: 2 plugins, 1 newer, 1 damaged entries"
+        #expect(lines.withLock { $0 } == [line])
+        #expect(AIToolsCheckLog.line(for: outcome) == line)
+        guard case .result(let result) = outcome else { return }
+        #expect(result.plugins.last?.comparison == .noData(.incompleteEntry))
+        #expect(result.plugins.last?.installedVersion == "7.7.7")
+        #expect(AIToolsCheckLog.line(for: .notFound) == "Claude Code plugin check: not found")
+        #expect(AIToolsCheckLog.line(for: .failed(.noPermission)) == "Claude Code plugin check: no permission")
+        #expect(AIToolsCheckLog.line(for: .failed(.damagedData)) == "Claude Code plugin check: damaged data")
+    }
+
     // MARK: - helpers
 
     private static func reader(_ fixture: ClaudeProfileFixture) -> ClaudePluginReader {
-        ClaudePluginReader(home: fixture.home)
+        ClaudePluginReader(home: fixture.home) { _ in }
     }
 
     private static func outcome(_ fixture: ClaudeProfileFixture, commandFound: Bool = true) async throws -> AIToolsCheckOutcome {

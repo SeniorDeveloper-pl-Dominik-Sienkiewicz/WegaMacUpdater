@@ -16,15 +16,22 @@ public struct ClaudePluginReader: AIToolsReading {
     }
 
     private let files: ClaudeProfileFiles
+    private let log: @Sendable (String) -> Void
 
     public init(home: URL) {
+        self.init(home: home) { WegaLog.info(.scanner, $0) }
+    }
+
+    init(home: URL, log: @escaping @Sendable (String) -> Void) {
         files = ClaudeProfileFiles(home: home)
+        self.log = log
     }
 
     /// Nonisolated and `async`, so it runs away from the main thread and sees the caller's cancellation.
     public func check(commandFound: Bool, at time: Date) async throws -> AIToolsCheckOutcome {
         let outcome = try read(commandFound: commandFound, at: time)
         try Task.checkCancellation()
+        log(AIToolsCheckLog.line(for: outcome))
         return outcome
     }
 

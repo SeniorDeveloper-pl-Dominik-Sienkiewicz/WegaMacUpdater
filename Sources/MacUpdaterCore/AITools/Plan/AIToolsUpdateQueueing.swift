@@ -13,7 +13,7 @@ public protocol AIToolsUpdateQueueing: Sendable {
     /// running command and starts no further one; the answer then still names every item.
     func run(
         _ plans: [AIToolsOperationPlan],
-        hookConsents: [AIToolsHookConsent],
+        consents: [AIToolsUpdateConsent],
         progress: @escaping @Sendable ([AIToolsQueueItem]) -> Void
     ) async -> [AIToolsQueueItem]
 }
@@ -40,6 +40,6 @@ public enum AIToolsQueueHold: CaseIterable, Equatable, Sendable {
     case cancelled
     /// An earlier item left the catalog both come from in a state that could not be told.
     case sharedCatalogUnknown
-    /// The changes could not all be compared, so the update runs only on its own.
+    /// The changes or the edits of the installed files could not be checked, so the update runs only on its own.
     case notAllowedInBatch
 }

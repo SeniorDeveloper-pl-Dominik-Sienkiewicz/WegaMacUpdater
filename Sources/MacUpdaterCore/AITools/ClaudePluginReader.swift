@@ -16,7 +16,7 @@ public struct ClaudePluginReader: AIToolsReading {
         var isGitClone = false
     }
 
-    private let files: ClaudeProfileFiles
+    let files: ClaudeProfileFiles
     private let log: @Sendable (String) -> Void
 
     public init(home: URL) {
@@ -80,7 +80,7 @@ public struct ClaudePluginReader: AIToolsReading {
 
     /// `nil` when there is no list and no command either. A list that is there and cannot be read
     /// throws its cause, so that it is never taken for one without plugins.
-    private func pluginList(commandFound: Bool) throws(AIToolsCheckFailure) -> ClaudeInstalledPlugins? {
+    func pluginList(commandFound: Bool) throws(AIToolsCheckFailure) -> ClaudeInstalledPlugins? {
         let data: Data
         do throws(ClaudeProfileFiles.Refusal) {
             data = try files.read(.pluginList)

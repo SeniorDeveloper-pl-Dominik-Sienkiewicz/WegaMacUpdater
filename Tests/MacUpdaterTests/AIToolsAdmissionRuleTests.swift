@@ -16,9 +16,9 @@ struct AIToolsAdmissionRuleTests {
     private static func admission(
         of plan: AIToolsOperationPlan,
         facts: AIToolsAdmissionFacts = facts(),
-        consent: AIToolsHookConsent? = nil
+        consent: AIToolsUpdateConsent? = nil
     ) async -> AIToolsAdmission {
-        await AIToolsAdmissionRule { _ in facts }.admission(of: plan, hookConsent: consent)
+        await AIToolsAdmissionRule { _ in facts }.admission(of: plan, consent: consent)
     }
 
     private static func changes(_ parts: [(AIToolsContentChange.Part, AIToolsContentChange.Kind)]) -> AIToolsContentChanges {
@@ -64,16 +64,19 @@ struct AIToolsAdmissionRuleTests {
             testDescription: "no installed version or revision", refusal: .installUnknown,
             plan: AIToolsPlanSamples.plan(installedVersion: "unknown")
         ),
-        Refused(testDescription: "local changes not known", refusal: .installUnknown, facts: facts(localChanges: nil)),
         Refused(testDescription: "edited files", refusal: .localChanges, facts: facts(localChanges: true)),
         Refused(testDescription: "vendor's command", refusal: .vendorDemandsCommand, facts: facts(demands: [.command])),
+        Refused(
+            testDescription: "vendor's command, edits not known", refusal: .vendorDemandsCommand,
+            facts: facts(localChanges: nil, demands: [.command])
+        ),
         Refused(testDescription: "sign-in at the vendor", refusal: .vendorDemandsCredentials, facts: facts(demands: [.credentials])),
     ]
 
-    /// Agreeing to the hooks answers no other question.
+    /// Agreeing to every point answers no other question.
     @Test(arguments: refused)
     func refusalNamesItsReasonAlsoWithConsent(_ row: Refused) async {
-        for consent in [nil, AIToolsHookConsent(plan: row.plan)] {
+        for consent in [nil, AIToolsUpdateConsent(points: Set(AIToolsConsentPoint.allCases), plan: row.plan)] {
             #expect(await Self.admission(of: row.plan, facts: row.facts, consent: consent) == .refused(row.refusal))
         }
     }
@@ -85,8 +88,8 @@ struct AIToolsAdmissionRuleTests {
     @Test func factsAreAskedForThePluginOfThePlan() async {
         let edited = AIToolsPlanSamples.identity("edited@sample-tools")
         let rule = AIToolsAdmissionRule { Self.facts(localChanges: $0 == edited) }
-        #expect(await rule.admission(of: AIToolsPlanSamples.plan(key: "edited@sample-tools"), hookConsent: nil) == .refused(.localChanges))
-        #expect(await rule.admission(of: AIToolsPlanSamples.plan(), hookConsent: nil) == .admitted)
+        #expect(await rule.admission(of: AIToolsPlanSamples.plan(key: "edited@sample-tools"), consent: nil) == .refused(.localChanges))
+        #expect(await rule.admission(of: AIToolsPlanSamples.plan(), consent: nil) == .admitted)
     }
 
     // MARK: - admitted
@@ -114,10 +117,30 @@ struct AIToolsAdmissionRuleTests {
         for changes in rows {
             let plan = AIToolsPlanSamples.plan(changes: changes)
             let earlier = AIToolsPlanSamples.plan(candidate: .version("1.9.5"), changes: changes)
-            #expect(await Self.admission(of: plan) == .needsHookConsent)
-            #expect(await Self.admission(of: plan, consent: AIToolsHookConsent(plan: earlier)) == .needsHookConsent)
-            #expect(await Self.admission(of: plan, consent: AIToolsHookConsent(plan: plan)) == .admitted)
+            #expect(await Self.admission(of: plan) == .needsConsent([.hooks]))
+            #expect(await Self.admission(of: plan, consent: AIToolsUpdateConsent(points: [.hooks], plan: earlier)) == .needsConsent([.hooks]))
+            #expect(await Self.admission(of: plan, consent: AIToolsUpdateConsent(points: [.hooks], plan: plan)) == .admitted)
         }
+    }
+
+    // MARK: - edits that could not be checked
+
+    @Test func editsThatCouldNotBeCheckedWaitForTheirOwnConsent() async {
+        let facts = Self.facts(localChanges: nil)
+        let plan = AIToolsPlanSamples.plan()
+        let hooked = AIToolsPlanSamples.plan(changes: Self.changes([(.hook, .added)]))
+
+        #expect(await Self.admission(of: plan, facts: facts) == .needsConsent([.uncheckedEdits]))
+        #expect(await Self.admission(of: hooked, facts: facts) == .needsConsent([.hooks, .uncheckedEdits]))
+        #expect(await Self.admission(
+            of: hooked, facts: facts, consent: AIToolsUpdateConsent(points: [.hooks], plan: hooked)
+        ) == .needsConsent([.uncheckedEdits]))
+        #expect(await Self.admission(
+            of: hooked, facts: facts, consent: AIToolsUpdateConsent(points: [.hooks, .uncheckedEdits], plan: hooked)
+        ) == .admitted)
+        #expect(await Self.admission(
+            of: plan, facts: facts, consent: AIToolsUpdateConsent(points: [.uncheckedEdits], plan: hooked)
+        ) == .needsConsent([.uncheckedEdits]))
     }
 
     // MARK: - what stays closed around the admission

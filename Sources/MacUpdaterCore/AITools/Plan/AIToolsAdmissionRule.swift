@@ -1,9 +1,10 @@
 /// What the admission needs to know about one plugin and the plan does not hold. `nil` means that
-/// it could not be told, which never lets an update through.
+/// it could not be told, which never lets an update through without the user's own word.
 public struct AIToolsAdmissionFacts: Equatable, Sendable {
     /// Whether two places name different sources for the plugin or its catalog.
     public let hasSourceConflict: Bool?
-    /// Whether the installed files were edited after the install.
+    /// Whether the installed files were edited after the install. `nil` asks the user, because the
+    /// client keeps the earlier version's folder for a while; the other two facts refuse then.
     public let hasLocalChanges: Bool?
     /// What the catalog entry asks for before it gives the plugin.
     public let vendorDemands: Set<AIToolsVendorDemand>?
@@ -21,7 +22,8 @@ public enum AIToolsVendorDemand: CaseIterable, Hashable, Sendable {
     case credentials
 }
 
-/// Admits an update of a plugin in the user's scope when nothing about it is unknown or in dispute.
+/// Admits an update of a plugin in the user's scope when nothing about it is in dispute and
+/// the user agreed to what could not be checked.
 /// It only answers; it never agrees to anything for the user.
 public struct AIToolsAdmissionRule: AIToolsAdmitting {
     private let facts: @Sendable (AIToolsPluginIdentity) async -> AIToolsAdmissionFacts
@@ -31,11 +33,16 @@ public struct AIToolsAdmissionRule: AIToolsAdmitting {
         self.facts = facts
     }
 
-    public func admission(of plan: AIToolsOperationPlan, hookConsent: AIToolsHookConsent?) async -> AIToolsAdmission {
+    public func admission(of plan: AIToolsOperationPlan, consent: AIToolsUpdateConsent?) async -> AIToolsAdmission {
         if let refusal = Self.refusal(of: plan) { return .refused(refusal) }
-        if let refusal = await Self.refusal(for: facts(plan.identity)) { return .refused(refusal) }
-        guard plan.changes.mayBringHooks, hookConsent?.plan != plan else { return .admitted }
-        return .needsHookConsent
+        let facts = await facts(plan.identity)
+        if let refusal = Self.refusal(for: facts) { return .refused(refusal) }
+
+        var points: Set<AIToolsConsentPoint> = []
+        if plan.changes.mayBringHooks { points.insert(.hooks) }
+        if facts.hasLocalChanges == nil { points.insert(.uncheckedEdits) }
+        if let consent, consent.plan == plan { points.subtract(consent.points) }
+        return points.isEmpty ? .admitted : .needsConsent(points)
     }
 
     private static func refusal(of plan: AIToolsOperationPlan) -> AIToolsRefusal? {
@@ -59,8 +66,7 @@ public struct AIToolsAdmissionRule: AIToolsAdmitting {
             return .sourceUnknown
         }
         if hasSourceConflict { return .sourceConflict }
-        guard let hasLocalChanges = facts.hasLocalChanges else { return .installUnknown }
-        if hasLocalChanges { return .localChanges }
+        if facts.hasLocalChanges == true { return .localChanges }
         if demands.contains(.command) { return .vendorDemandsCommand }
         if demands.contains(.credentials) { return .vendorDemandsCredentials }
         return nil

@@ -17,7 +17,7 @@ public enum AIToolsExecutionBlock: Equatable, Sendable {
     /// The fresh read failed, so the plan could not be compared with anything.
     case stateUnreadable
     case changed([AIToolsPlanDifference])
-    case needsHookConsent
+    case needsConsent
     case refused(AIToolsRefusal)
     case startNotSaved
 }
@@ -87,15 +87,15 @@ public final class AIToolsPlanExecutor: Sendable {
         self.dependencies = dependencies
     }
 
-    /// `hookConsent` counts only for this very plan. Cancelling stops the command; what is installed
+    /// `consent` counts only for this very plan. Cancelling stops the command; what is installed
     /// is then still read and recorded.
-    public func run(_ plan: AIToolsOperationPlan, hookConsent: AIToolsHookConsent? = nil) async -> AIToolsExecutionEnd {
+    public func run(_ plan: AIToolsOperationPlan, consent: AIToolsUpdateConsent? = nil) async -> AIToolsExecutionEnd {
         guard running.withLock({ $0.insert(plan.identity).inserted }) else { return .notStarted(.alreadyRunning) }
         defer { running.withLock { _ = $0.remove(plan.identity) } }
 
         // A diagnostics trace would record the arguments and the answer.
         return await UpdateDiagnostics.$current.withValue(nil) {
-            let end = await execute(plan, hookConsent: hookConsent)
+            let end = await execute(plan, consent: consent)
             if case .notStarted(let block) = end {
                 WegaLog.info(.process, "Claude Code plugin update not started: \(block)")
             }
@@ -107,8 +107,8 @@ public final class AIToolsPlanExecutor: Sendable {
         "Claude Code plugin update: \(outcome.rawValue), command \(command)"
     }
 
-    private func execute(_ plan: AIToolsOperationPlan, hookConsent: AIToolsHookConsent?) async -> AIToolsExecutionEnd {
-        if let block = await block(of: plan, hookConsent: hookConsent) { return .notStarted(block) }
+    private func execute(_ plan: AIToolsOperationPlan, consent: AIToolsUpdateConsent?) async -> AIToolsExecutionEnd {
+        if let block = await block(of: plan, consent: consent) { return .notStarted(block) }
         guard let command = dependencies.locateCommand() else { return .notStarted(.noCommand) }
 
         let operation: UUID
@@ -127,7 +127,7 @@ public final class AIToolsPlanExecutor: Sendable {
 
     // MARK: - Before the command
 
-    private func block(of plan: AIToolsOperationPlan, hookConsent: AIToolsHookConsent?) async -> AIToolsExecutionBlock? {
+    private func block(of plan: AIToolsOperationPlan, consent: AIToolsUpdateConsent?) async -> AIToolsExecutionBlock? {
         let fresh: AIToolsOperationPlan?
         do {
             fresh = try await dependencies.readPlan(plan.identity)
@@ -140,11 +140,11 @@ public final class AIToolsPlanExecutor: Sendable {
         let differences = plan.differences(from: fresh)
         guard differences.isEmpty else { return .changed(differences) }
 
-        let admission = await dependencies.admission.admission(of: plan, hookConsent: hookConsent)
+        let admission = await dependencies.admission.admission(of: plan, consent: consent)
         guard !Task.isCancelled else { return .stopped }
         return switch admission {
         case .admitted: Self.argumentRefusal(of: plan.identity).map { .refused($0) }
-        case .needsHookConsent: .needsHookConsent
+        case .needsConsent: .needsConsent
         case .refused(let refusal): .refused(refusal)
         }
     }

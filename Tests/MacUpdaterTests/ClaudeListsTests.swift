@@ -114,10 +114,141 @@ struct ClaudeListsTests {
         }
     }
 
+    // MARK: - catalogs
+
+    @Test func oneDamagedCatalogAffectsOnlyItself() throws {
+        for text in ["", "not json", "[]", "null", "\"alpha\""] {
+            #expect(ClaudeKnownCatalogs.decode(Data(text.utf8)) == nil, "\(text)")
+        }
+        #expect(ClaudeKnownCatalogs.decode(Data("{}".utf8))?.entries.isEmpty == true)
+
+        let list = try Self.catalogs("""
+        "good": { "source": { "source": "github", "repo": "example/good" }, "installLocation": "/srv/example/good",
+                  "lastUpdated": "2026-12-11T00:00:00.000Z", "autoUpdate": false, "later": 1 },
+        "broken": "not an object",
+        "typed": { "source": 5, "installLocation": true, "lastUpdated": "yesterday", "autoUpdate": 1 },
+        "plain": { "lastUpdated": "2026-12-11T00:00:00Z", "autoUpdate": "true" }
+        """)
+
+        #expect(list.entries.map(\.name) == ["broken", "good", "plain", "typed"])
+        let day = Date(timeIntervalSince1970: 1_796_947_200)
+        let good = try #require(list.entries.first { $0.name == "good" })
+        #expect(good.kind == .git)
+        #expect(good.source == "github.com/example/good")
+        #expect(good.folderPath == "/srv/example/good")
+        #expect(good.copiedAt == day)
+        #expect(good.autoUpdate == false)
+        for name in ["broken", "typed"] {
+            let entry = try #require(list.entries.first { $0.name == name })
+            #expect(entry.kind == .other, "\(name)")
+            #expect(entry.source == nil, "\(name)")
+            #expect(entry.folderPath == nil, "\(name)")
+            #expect(entry.copiedAt == nil, "\(name)")
+            #expect(entry.autoUpdate == nil, "\(name)")
+        }
+        let plain = try #require(list.entries.first { $0.name == "plain" })
+        #expect(plain.copiedAt == day)
+        #expect(plain.autoUpdate == nil)
+    }
+
+    @Test func displayedSourceIsHostAndPathOrNothing() throws {
+        let addresses: [(address: String, shown: String?)] = [
+            ("https://git.example.com/sample/tools.git", "git.example.com/sample/tools"),
+            ("https://alice:hunter2@git.example.com/sample/tools.git?token=s3cret#frag", "git.example.com/sample/tools"),
+            ("HTTPS://alice:hunter2@git.example.com/sample/tools.GIT/", "git.example.com/sample/tools"),
+            ("https://alice:hu@nter2@git.example.com/sample/tools", "git.example.com/sample/tools"),
+            ("https://alice%40mail:hu%2Fnter2@git.example.com/sample/tools", "git.example.com/sample/tools"),
+            ("ssh://alice@git.example.com:2222/sample/tools.git", "git.example.com/sample/tools"),
+            ("Ssh://git.example.com/sample/tools", "git.example.com/sample/tools"),
+            ("git://git.example.com/sample/tools.git", "git.example.com/sample/tools"),
+            ("http://[2001:db8::1]:8080/tools.git", "[2001:db8::1]/tools"),
+            ("https://dev.example.com/org/My%20Project/_git/tools", "dev.example.com/org/My%20Project/_git/tools"),
+            ("https://git.example.com", "git.example.com"),
+            ("git@git.example.com:sample/tools.git", "git.example.com/sample/tools"),
+            ("alice@git.example.com:/srv/tools", "git.example.com/srv/tools"),
+            // An `@` after the host can be the end of a password that holds `/`, `?` or `#`.
+            ("https://git.example.com/sample@v2/tools", nil),
+            ("https://alice:12/hunter2@git.example.com/tools", nil),
+            ("https://alice:12?hunter2@git.example.com/tools", nil),
+            ("https://alice:12#hunter2@git.example.com/tools", nil),
+            ("https://s3cret/tail@git.example.com/tools", nil),
+            ("https://alice:hunter2/x@git.example.com/tools", nil),
+            ("https://alice%3Ahunter2%40git.example.com/tools", nil),
+            ("https://git.example.com/tools%3Ftoken%3Ds3cret", nil),
+            ("https://git.example.com/tools;token=s3cret", nil),
+            ("https://git.example.com/tools&token=s3cret", nil),
+            ("ssh://git.example.com/~alice/tools", nil),
+            ("alice:hunter2@git.example.com:sample/tools", nil),
+            ("git@git.example.com:sample/tools@s3cret", nil),
+            ("file:///Users/alice/tools", nil),
+            ("/Users/alice/tools", nil),
+            ("/Users/alice@laptop:tools", nil),
+            ("../tools", nil),
+            ("token:s3cret", nil),
+            ("https:///tools", nil),
+            ("https://git.example.com/tools\nhunter2", nil),
+            ("", nil),
+        ]
+        for row in addresses {
+            let entry = try Self.catalog(source: "{ \"source\": \"git\", \"url\": \(Self.quoted(row.address)) }")
+            #expect(entry.kind == .git, "\(row.address)")
+            #expect(entry.source == row.shown, "\(row.address)")
+        }
+
+        let others: [(source: String, read: (kind: AIToolsCatalogKind, shown: String?))] = [
+            ("{ \"source\": \"github\", \"repo\": \"example/tools\" }", (.git, "github.com/example/tools")),
+            ("{ \"source\": \"github\", \"repo\": \"example/tools.git\" }", (.git, "github.com/example/tools")),
+            ("{ \"source\": \"github\", \"repo\": \"alice:s3cret@example/tools\" }", (.git, nil)),
+            ("{ \"source\": \"github\", \"repo\": \"example/tools?token=s3cret\" }", (.git, nil)),
+            ("{ \"source\": \"github\", \"repo\": \"tools\" }", (.git, nil)),
+            ("{ \"source\": \"github\" }", (.git, nil)),
+            ("{ \"source\": \"directory\", \"path\": \"/Users/alice/tools\" }", (.folder, nil)),
+            ("{ \"source\": \"url\", \"url\": \"https://git.example.com/marketplace.json\" }", (.other, nil)),
+            ("{ \"source\": \"npm\", \"package\": \"tools\" }", (.other, nil)),
+            ("\"https://git.example.com/tools\"", (.other, nil)),
+        ]
+        for row in others {
+            let entry = try Self.catalog(source: row.source)
+            #expect(entry.kind == row.read.kind, "\(row.source)")
+            #expect(entry.source == row.read.shown, "\(row.source)")
+        }
+    }
+
+    @Test func refreshIsBlockedForAFolderAndForARefusedName() throws {
+        let folder = "{ \"source\": { \"source\": \"directory\", \"path\": \"/srv/example\" } }"
+        let git = "{ \"source\": { \"source\": \"github\", \"repo\": \"example/tools\" } }"
+
+        let list = try Self.catalogs("""
+        "desk": \(folder), "-desk": \(folder), "tools": \(git), "-tools": \(git), "to ols": 3
+        """)
+
+        let expected: [AIToolsKnownCatalog] = [
+            AIToolsKnownCatalog(name: "-desk", refreshBlock: .folderOnThisMac),
+            AIToolsKnownCatalog(name: "-tools", refreshBlock: .nameNotAccepted),
+            AIToolsKnownCatalog(name: "desk", refreshBlock: .folderOnThisMac),
+            AIToolsKnownCatalog(name: "to ols", refreshBlock: .nameNotAccepted),
+            AIToolsKnownCatalog(name: "tools", refreshBlock: nil),
+        ]
+        #expect(list.known == expected)
+        #expect(list.entries.map(\.refreshBlock) == expected.map(\.refreshBlock))
+    }
+
     // MARK: - helpers
 
     private static func installs(_ plugins: String) throws -> ClaudeInstalledPlugins {
         try ClaudeInstalledPlugins.decode(Data("{ \"version\": 2, \"plugins\": { \(plugins) } }".utf8))
+    }
+
+    private static func catalogs(_ members: String) throws -> ClaudeKnownCatalogs {
+        try #require(ClaudeKnownCatalogs.decode(Data("{ \(members) }".utf8)))
+    }
+
+    private static func catalog(source: String) throws -> ClaudeKnownCatalogs.Entry {
+        try #require(try catalogs("\"tools\": { \"source\": \(source) }").entries.first)
+    }
+
+    private static func quoted(_ text: String) throws -> String {
+        String(decoding: try JSONEncoder().encode(text), as: UTF8.self)
     }
 
     private static func id(_ key: String) -> AIToolsPluginID {

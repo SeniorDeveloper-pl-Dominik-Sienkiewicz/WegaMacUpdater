@@ -1,0 +1,43 @@
+import Foundation
+
+/// One thing of the AI tools that a saved rule or a history entry can name.
+public enum AIToolsItem: Hashable, Sendable {
+    case plugin(AIToolsPluginIdentity, of: AIToolsAgent)
+    /// `agent` is the one whose folder really holds the skill, `nil` for the folder agents share.
+    case skill(name: String, agent: AIToolsAgent?)
+    case agentCLI(AIToolsAgent)
+    case mcpServer(name: String, agent: AIToolsAgent)
+    case editorExtension(id: String)
+    case model(name: String)
+
+    /// Stays the same between checks and versions. No key of an app or a package begins with `ai:`.
+    public var key: String {
+        let parts = switch self {
+        case .plugin(let identity, let agent):
+            ["plugin", agent.rawValue, identity.scope.name, identity.claudeKey]
+        case .skill(let name, let agent): ["skill", agent?.rawValue ?? "shared", name]
+        case .agentCLI(let agent): ["cli", agent.rawValue]
+        case .mcpServer(let name, let agent): ["mcp", agent.rawValue, name]
+        case .editorExtension(let id): ["extension", id.lowercased()]
+        case .model(let name): ["model", name]
+        }
+        return (["ai"] + parts.map(Self.escaped)).joined(separator: ":")
+    }
+
+    /// A colon inside a part must not read as the end of that part.
+    private static func escaped(_ part: String) -> String {
+        part.replacingOccurrences(of: "%", with: "%25").replacingOccurrences(of: ":", with: "%3A")
+    }
+}
+
+private extension AIToolsScope {
+    var name: String {
+        switch self {
+        case .user: "user"
+        case .project: "project"
+        case .local: "local"
+        case .managed: "managed"
+        case .other(let name): name
+        }
+    }
+}

@@ -58,6 +58,22 @@ struct ClaudeProfileFilesTests {
         #expect(try files.names(in: one).sorted() == ["plugin", "to-plugin", "to-two"])
     }
 
+    @Test func anotherToolsFolderKeepsTheSameLimits() throws {
+        let home = try CleanupTempHome()
+        try home.file("tool/skills/review/SKILL.md", text: "review")
+        try home.file("secret/SKILL.md", text: "secret")
+        try home.symlink("tool/skills/linked", to: "review")
+        try home.symlink("tool/skills/escaping", to: "../../secret")
+        let files = ClaudeProfileFiles(root: home.url("tool"))
+
+        let skills = try files.folder(at: home.url("tool/skills").path)
+        let review = try files.folder("review", in: skills)
+        #expect(try files.read("SKILL.md", in: review) == Data("review".utf8))
+        #expect(try files.folder("linked", in: skills).path == review.path)
+        #expect(throws: Refusal.outside) { try files.folder("escaping", in: skills) }
+        #expect(throws: Refusal.outside) { try files.folder(at: home.url("secret").path) }
+    }
+
     @Test func theThreeFixedFilesOpenAlsoThroughALink() throws {
         let home = try CleanupTempHome()
         try home.file("dotfiles/settings.json", text: "settings")

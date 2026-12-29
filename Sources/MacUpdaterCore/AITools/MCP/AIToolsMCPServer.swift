@@ -1,0 +1,23 @@
+/// One MCP server as a client's configuration names it. What the configuration holds beside these
+/// fields (arguments, environment, headers, full addresses) can be a secret and has no place here.
+public struct AIToolsMCPServer: Equatable, Sendable {
+    public let name: String
+    public let client: AIToolsAgent
+    /// `nil` when the configuration does not say how the server starts.
+    public let launch: AIToolsMCPLaunch?
+
+    public init(name: String, client: AIToolsAgent, launch: AIToolsMCPLaunch?) {
+        self.name = name
+        self.client = client
+        self.launch = launch
+    }
+}
+
+public enum AIToolsMCPLaunch: Equatable, Sendable {
+    /// `program` is the last component of the command. `target` is the package, image or script that
+    /// a launcher known to the reader was given; for any other program it is `nil`, because an
+    /// argument of an unknown program can be a secret.
+    case command(program: String, target: String?)
+    /// Only the host: a path or a query can hold a token.
+    case remote(host: String?)
+}

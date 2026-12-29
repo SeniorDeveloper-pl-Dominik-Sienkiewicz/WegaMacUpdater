@@ -37,6 +37,9 @@ public struct ClaudeCatalogRefresh: AIToolsRefreshing {
 
     private func start(_ catalog: String) async -> AIToolsRefreshEnd {
         let catalogs = await knownCatalogs()
+        // A read that was cancelled may list nothing, which is not an unknown catalog.
+        guard !Task.isCancelled else { return .ended(.stopped) }
+
         guard let command = locateCommand() else { return .ended(.noCommand) }
         guard let known = catalogs.first(where: { $0.name == catalog }) else { return .ended(.unknownCatalog) }
         guard AIToolsCatalogName.isAccepted(catalog), known.refreshBlock == nil else { return .notStarted }
@@ -47,8 +50,9 @@ public struct ClaudeCatalogRefresh: AIToolsRefreshing {
     private func run(_ command: URL, catalog: String) async -> AIToolsRefreshOutcome {
         do {
             let result = try await runner.run(request(command, catalog: catalog))
-            return Self.outcome(of: result)
+            return Task.isCancelled ? .stopped : Self.outcome(of: result)
         } catch {
+            if Task.isCancelled || error is CancellationError { return .stopped }
             return switch error as? ProcessRunnerError {
             case .cancelled: .stopped
             case .timedOut, .idleTimedOut: .tooLong

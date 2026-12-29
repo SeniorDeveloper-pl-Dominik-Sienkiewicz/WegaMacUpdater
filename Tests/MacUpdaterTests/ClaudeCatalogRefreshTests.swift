@@ -106,6 +106,54 @@ struct ClaudeCatalogRefreshTests {
         }
     }
 
+    @Test func cancellingEndsAsStoppedInEveryPhase() async {
+        let untouched = FakeRefreshRunner(answering: Self.ok)
+        let beforeStart = await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await refresh(untouched).refresh(catalog: "sample-tools")
+        }.value
+        let whileListing = await Task {
+            await ClaudeCatalogRefresh(
+                runner: untouched, home: URL(filePath: "/sample/home"), locateCommand: { Self.command },
+                knownCatalogs: {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    return []
+                },
+                environment: [:]
+            ).refresh(catalog: "sample-tools")
+        }.value
+
+        #expect(beforeStart == .ended(.stopped))
+        #expect(whileListing == .ended(.stopped))
+        #expect(untouched.requests.isEmpty)
+
+        let endings: [(String, @Sendable () throws -> ProcessResult)] = [
+            ("the runner's cancellation", { throw ProcessRunnerError.cancelled }),
+            ("cancelled while queued", { throw CancellationError() }),
+            ("ended just before", { ProcessResult(exitCode: 0, stdout: Self.ok, stderr: "") }),
+            ("limit reached meanwhile", { throw ProcessRunnerError.timedOut(seconds: 110) }),
+        ]
+        for (name, ending) in endings {
+            let (started, hasStarted) = AsyncStream.makeStream(of: Void.self)
+            let (untilCancelled, keepOpen) = AsyncStream.makeStream(of: Void.self)
+            let runner = FakeRefreshRunner { _ in
+                hasStarted.yield()
+                for await _ in untilCancelled {}
+                _ = keepOpen
+                return try ending()
+            }
+            let running = Task {
+                let end = await refresh(runner).refresh(catalog: "sample-tools")
+                hasStarted.finish()
+                return end
+            }
+            for await _ in started { break }
+            running.cancel()
+
+            #expect(await running.value == .ended(.stopped), "\(name)")
+        }
+    }
+
     // MARK: Helpers
 
     private func refresh(

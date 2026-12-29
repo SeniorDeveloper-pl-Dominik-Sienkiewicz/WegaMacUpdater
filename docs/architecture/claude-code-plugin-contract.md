@@ -8,7 +8,7 @@ records what was measured about those files and commands, which command Wega run
 measured. The vendor release checkers have their own contract page, [release API contracts](release-api-contracts.md).
 
 **Measured version:** Claude Code 2.1.358, measured on 2026-12-29 on macOS 27.4 (Darwin 27.4.0). The measurements
-used isolated profiles with local fixture catalogs and a local Git server. Other versions, the managed scope and
+used isolated profiles with local fixture catalogs and a local Git server, and one refresh of the official catalog used the real network. Other versions, the managed scope and
 other profile folders are not covered; see [Not measured](#not-measured).
 
 Labels in Polish quotation marks, such as „Nie ustalono”, are the Polish labels that the app shows; the English
@@ -25,7 +25,7 @@ Every measured command has one rating:
 
 | Command | Rating | What it writes | Addresses it contacts |
 |---|---|---|---|
-| `claude plugin marketplace update <name> --json` | On demand | The local copy of that one catalog and its date in `known_marketplaces.json`. The installs and the settings stay as they were. | The source address of that catalog. Measured only against a local Git server. GitHub and the official catalog were not measured. |
+| `claude plugin marketplace update <name> --json` | On demand | The local copy of that one catalog and its date in `known_marketplaces.json`. The installs and the settings stay as they were. When `~/.claude.json` is missing, it creates that file, and a backup of it in `~/.claude/backups/`. | The source address of that catalog. Measured against a local Git server. For the official catalog, measured once on the real network, the address it contacted was not established (see Measured). |
 | `claude plugin list --json` | Excluded | After a catalog refresh, the next list writes a full copy of each newer plugin version into `plugins/cache/<catalog>/<plugin>/<version>/`, plus an `.in_use` folder. Without a profile it creates `~/.claude/`, `~/.claude.json` and a backup file. Without the quiet environment (below) it writes a file into the profile's `telemetry/` folder. | None under the quiet environment. Without it, `api.anthropic.com`. |
 | `claude plugin list --json --available` | Excluded | Not measured separately from the plain list. Excluded because it is the same list command, which writes into the plugin cache, and because it contacts addresses even under the quiet environment. | `storage.googleapis.com` and `api.anthropic.com`, also under the quiet environment. |
 | `claude plugin marketplace update` without a name | Excluded | The copy and the date of every catalog. | The source address of each catalog. Not measured separately. |
@@ -198,9 +198,9 @@ date from the files again. A failure names the date only when that catalog is st
 
 ## Measured
 
-Measured with Claude Code 2.1.358 on isolated profiles with local catalogs. The refresh items used a local Git server
-with smart HTTP; the items on broken or unreadable files used local fixture catalogs; the empty-profile item used a
-local Git server.
+Measured with Claude Code 2.1.358 on isolated profiles. The refresh items used a local Git server with smart HTTP; the
+items on broken or unreadable files used local fixture catalogs; the empty-profile item used a local Git server. One
+refresh of the official catalog used the real network; it is the last item of this section.
 
 - Ending a refresh during the download, politely (SIGTERM) or by force (SIGKILL), left the old catalog copy, its date
   in `known_marketplaces.json` and the installs as they were, also 4 seconds later. Nothing was left in `marketplaces/`,
@@ -228,11 +228,25 @@ local Git server.
   error text for that catalog. Wega reads the files itself and does not take the CLI's answer for these.
 - A profile with a catalog and no plugin has no `installed_plugins.json`. A profile that never touched plugins has no
   `plugins/` folder.
+- A refresh of the official catalog (`claude-plugins-official`) on the real network, with the quiet environment above,
+  gave outcome `done` after about one second. Setup: Claude Code 2.1.358, a throwaway profile without sign-in, and one
+  refresh started by a small command-line program with Wega's own `ClaudeCatalogRefresh` and `ProcessRunner`; `LANG`
+  was not set. The profile was prepared by hand: the catalog list named the official catalog with the source kind
+  `github`, and the local copy was a stub with one entry and a placeholder `.gcs-sha`. The copy then held 316 entries,
+  14 of them with a `version`. Its `.gcs-sha` held a new 40-character revision, there was still no
+  `.git`, and `lastUpdated` moved to the date of the refresh. The plugin list and `settings.json` were byte for byte the
+  same, no `plugins/cache` appeared, and no process was left. The check after the refresh compared two installed plugins,
+  installed at 0.0.1, with the new copy, which holds 1.0.1 and 1.1.1; both came out as newer. The profile had no
+  `~/.claude.json`, and the refresh created that file and a backup of it in `~/.claude/backups/`.
+- The address that the official catalog was downloaded from was not established. The catalog list names GitHub as its
+  source, but the copy has a `.gcs-sha` and no `.git`, so it is not a Git clone. The addresses that the command contacted
+  were not established either.
 
 ## Not measured
 
-- A refresh from GitHub.
-- A download of the official catalog with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`.
+- A refresh of a catalog that is a Git clone from GitHub.
+- The address that the official catalog is downloaded from. The catalog list names GitHub, but the copy is not a Git clone,
+  and the addresses that the command contacted were not established (see Measured).
 - A refresh ended at the moment when the new copy replaces the old one.
 - Whether two refreshes at once can lose one of the two dates.
 - `metadata.pluginRoot` of a catalog file.

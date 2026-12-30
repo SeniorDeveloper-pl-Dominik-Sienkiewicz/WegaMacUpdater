@@ -200,6 +200,50 @@ struct EditorExtensionReaderTests {
         #expect(try await list(of: .vsCode, in: home).hasRemoteWindows)
     }
 
+    /// Entries and `storage.json` as VS Code 1.151.1 wrote them, trimmed; the paths are not the real ones.
+    @Test func anExtensionForAllProfilesIsInEveryProfileThatHasItsOwnList() async throws {
+        let home = try CleanupTempHome()
+        try install(in: home, ".vscode", [written("wegalab.probe", "1.0.0")])
+        try home.directory(".vscode/extensions/wegalab.lang-1.0.0")
+        try home.file(
+            ".vscode/extensions/extensions.json",
+            text: array([written("wegalab.probe", "1.0.0"), written("wegalab.lang", "1.0.0", allProfiles: true)])
+        )
+        try writtenStorage(in: home)
+        try home.file("\(Self.code)/profiles/5e6f7a8b/extensions.json", text: "[]")
+
+        let list = try await list(of: .vsCode, in: home)
+
+        #expect(versions(list, profile: nil) == ["wegalab.lang@1.0.0", "wegalab.probe@1.0.0"])
+        // The first profile never had a list written, the second one has an empty list.
+        #expect(versions(list, profile: "-1a2b3c4d") == ["wegalab.lang@1.0.0"])
+        #expect(versions(list, profile: "5e6f7a8b") == ["wegalab.lang@1.0.0"])
+        #expect(versions(list, profile: "77aa88bb").isEmpty)
+        #expect(list.unreadableEntryCount == 0)
+    }
+
+    @Test func theCopyForAllProfilesTakesThePlaceOfAProfilesOwnCopy() async throws {
+        let home = try CleanupTempHome()
+        try install(in: home, ".vscode", [written("wegalab.probe", "1.0.0")])
+        try home.directory(".vscode/extensions/wegalab.probe-2.0.0")
+        try home.directory(".vscode/extensions/wegalab.shared-1.0.0")
+        try home.file(
+            ".vscode/extensions/extensions.json",
+            text: array([written("wegalab.probe", "1.0.0", allProfiles: true)])
+        )
+        try writtenStorage(in: home)
+        // A mark in a profile's own list, without the default list's, makes the editor skip the entry.
+        try home.file(
+            "\(Self.code)/profiles/-1a2b3c4d/extensions.json",
+            text: array([written("wegalab.probe", "2.0.0"), written("wegalab.shared", "1.0.0", allProfiles: true)])
+        )
+
+        let list = try await list(of: .vsCode, in: home)
+
+        #expect(versions(list, profile: "-1a2b3c4d") == ["wegalab.probe@1.0.0"])
+        #expect(list.unreadableEntryCount == 0)
+    }
+
     // MARK: - the files of an editor
 
     private struct Profile {
@@ -210,6 +254,26 @@ struct EditorExtensionReaderTests {
         init(_ id: String, _ name: String, shares: Bool = false) {
             (self.id, self.name, self.shares) = (id, name, shares)
         }
+    }
+
+    private func written(_ id: String, _ version: String, allProfiles: Bool = false) -> String {
+        let folder = "\(id)-\(version)"
+        let scope = allProfiles ? #","isApplicationScoped":true"# : ""
+        return #"{"identifier":{"id":"\#(id)"},"version":"\#(version)","#
+            + #""location":{"$mid":1,"path":"/x/extensions/\#(folder)","scheme":"file"},"relativeLocation":"\#(folder)","#
+            + #""metadata":{"installedTimestamp":1,"pinned":true,"source":"vsix"\#(scope)}}"#
+    }
+
+    private func writtenStorage(in home: CleanupTempHome) throws {
+        try home.file(
+            "\(Self.code)/globalStorage/storage.json",
+            text: #"{"userDataProfiles":[{"location":"-1a2b3c4d","name":"Work"},{"location":"5e6f7a8b","name":"Play"},"#
+                + #"{"location":"77aa88bb","name":"Sharing","useDefaultFlags":{"extensions":true}}]}"#
+        )
+    }
+
+    private func versions(_ list: EditorExtensionList, profile: String?) -> [String] {
+        list.extensions.filter { $0.profile == profile }.map { "\($0.id)@\($0.version)" }.sorted()
     }
 
     private func entry(_ id: String, _ version: String, folder: String) -> String {

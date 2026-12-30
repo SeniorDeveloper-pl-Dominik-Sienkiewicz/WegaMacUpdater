@@ -46,8 +46,10 @@ extension Translations {
             "This server is a script. I don't know where it comes from, so I don't update it.",
         "Z ustawień nie wynika, co naprawdę uruchamia ten serwer, więc nie mogę go aktualizować.":
             "The settings don't show what this server really runs, so I can't update it.",
-        "Ten serwer uruchamia program z narzędzia %@, zainstalowanego przez uv. Takich narzędzi jeszcze nie aktualizuję.":
-            "This server runs a program of the tool %@, installed by uv. I don't update such tools yet.",
+        "Ten serwer uruchamia program z narzędzia %@, zainstalowanego przez uv. Jego aktualizacja obejmie wszystkie serwery, które z niego korzystają: %@.":
+            "This server runs a program of the tool %@, installed by uv. Updating it changes every server that uses it: %@.",
+        "Ten serwer uruchamia program z pakietu %@ (%@). Korzystają z niego: %@. To jeden pakiet i jedna aktualizacja, a nowszą wersję pokażę w „Aktualizacjach”, jeśli ją znajdę.":
+            "This server runs a program from the package %@ (%@). It is used by: %@. It is one package and one update, and I will show a newer version in “Updates” if I find one.",
         "Ten serwer uruchamia program z pakietu %@ (%@). Ten pakiet sprawdzam w „Aktualizacjach” i tam pokażę nowszą wersję, jeśli ją znajdę.":
             "This server runs a program from the package %@ (%@). I check this package in “Updates” and will show a newer version there if I find one.",
         "Nie wiem, którą kopię programu uruchamia ten serwer, więc nie wiem, z jakiego pakietu pochodzi, i go nie aktualizuję.":
@@ -69,5 +71,20 @@ extension Translations {
         "Program": "Program",
         "Pakiet": "Package",
         "Ustawiony przez administratora": "Set by an administrator",
+
+        // After an update of a package that servers use.
+        "Korzystają z niego serwery MCP: %@.": "MCP servers that use it: %@.",
+        "Wersja na dysku: %@.": "Version on disk: %@.",
+        "Wersja na dysku: nadal starsza, %@.": "Version on disk: still an older one, %@.",
+        "Wersja na dysku: niepotwierdzona.": "Version on disk: not confirmed.",
+        "Działający program: nadal stary.": "Running program: still the old one.",
+        "Działający program: nieustalony, bo nie wiem, czy to już nowa wersja.":
+            "Running program: not established, because I can't tell if it is the new version yet.",
+        "Połączenie: jeszcze nie z nową wersją.": "Connection: not with the new version yet.",
+        "Połączenie: nieustalone.": "Connection: not established.",
+        "Żeby zadziałała nowa wersja, połącz je ponownie: %@. Sama niczego nie uruchamiam ponownie.":
+            "For the new version to work, connect them again: %@. I don't restart anything myself.",
+        "w %@ wpisz /mcp": "in %@, type /mcp",
+        "w %@ zacznij nową sesję": "in %@, start a new session",
     ]
 }

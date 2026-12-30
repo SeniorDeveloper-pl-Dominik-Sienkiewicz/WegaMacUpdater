@@ -32,6 +32,8 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
     var appStoreHandoff: AppStoreHandoff?
     /// Which copy Terminal runs after the update of an agent's package; `nil` for every other row.
     var agentCommand: AgentCLIUpdateCheck.Outcome?
+    /// What is known about the MCP servers of the package; `nil` when it has none.
+    var mcpServers: MCPPackageUpdateCheck?
     /// `.publisherChanged` only: what the check after the run said about it. `.confirmed` for
     /// every other verdict (Core's `applyRescan` already folded the check into those).
     let checkAnswer: UpdateRunCheckAnswer
@@ -144,7 +146,8 @@ struct UpdateRunReportEntry: Equatable, Sendable, Identifiable {
         }
         switch verdict {
         case .succeeded:
-            return updatedNote(undo: undo)
+            return [updatedNote(undo: undo), mcpServers.map(AIToolsMCPUpdateText.sentence)]
+                .compactMap(\.self).joined(separator: " · ")
         case .publisherChanged, .executionFailedWithPublisherChange, .publisherMismatchBeforeUpgrade:
             return publisherSettled ? tr("Zaufano nowemu podpisowi") : publisherSentence ?? ""
         case .publisherChangedAndRolledBack, .executionFailedAfterPublisherRollback:
@@ -217,6 +220,7 @@ struct UpdateRunReport: Equatable, Sendable {
                      skippedKeys: Set<String> = [], heldForPasswordKeys: Set<String> = [],
                      heldForSafetyKeys: Set<String> = [], appStoreHandoffs: [String: AppStoreHandoff] = [:],
                      agentCommands: [String: AgentCLIUpdateCheck.Outcome] = [:],
+                     mcpServers: [String: MCPPackageUpdateCheck] = [:],
                      wasStopped: Bool = false,
                      startedAt: Date? = nil, finishedAt: Date,
                      caskOperationID: UUID? = nil, caskAppPaths: [String: URL] = [:],
@@ -235,6 +239,7 @@ struct UpdateRunReport: Equatable, Sendable {
                 wasHeldForSafety: heldForSafetyKeys.contains(item.key),
                 appStoreHandoff: appStoreHandoffs[item.key],
                 agentCommand: agentCommands[item.key],
+                mcpServers: mcpServers[item.key],
                 checkAnswer: checkAnswer(for: verdict, key: item.key,
                                          stillOutdatedKeys: stillOutdatedKeys, confirmed: confirmed),
                 appPath: item.kind == .cask ? caskAppPaths[item.name] : nil,

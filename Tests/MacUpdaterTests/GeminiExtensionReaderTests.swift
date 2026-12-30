@@ -154,6 +154,22 @@ struct GeminiExtensionReaderTests {
         #expect(try await list(in: home).extensions.map(\.contents.contextFiles) == [nil])
     }
 
+    @Test func contextFilesTheGuardRefusesLeaveTheNumberUnknown() async throws {
+        let home = try CleanupTempHome()
+        try install(in: home, "tool")
+        try home.file("\(Self.root)/tool/GEMINI.md", text: "c")
+        // No startup disk among the mounts, as for a home folder on another volume.
+        let elsewhere = ProtectedLocationGuard(home: home.home, mounts: FixedMountTable([]))
+
+        let outcome = await GeminiExtensionReader(home: home.home, protectedLocations: elsewhere).read()
+
+        guard case .read(let list) = outcome else {
+            Issue.record("expected a list, got \(outcome)")
+            return
+        }
+        #expect(list.extensions.map(\.contents.contextFiles) == [nil])
+    }
+
     @Test func aDamagedExtensionCostsOnlyItself() async throws {
         let home = try CleanupTempHome()
         try install(in: home, "good")

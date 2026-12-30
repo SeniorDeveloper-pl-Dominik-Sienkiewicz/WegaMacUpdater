@@ -159,7 +159,7 @@ public struct MCPConfigReader: Sendable {
                 let source = record.source?.value ?? ""
                 let locations = ProtectedLocationGuard(home: home, mounts: LiveMountTable())
                 guard source.hasPrefix("/"),
-                      locations.readablePlace(of: URL(filePath: source, directoryHint: .isDirectory)) != nil
+                      (try? locations.readablePlace(of: URL(filePath: source, directoryHint: .isDirectory))) != nil
                 else { return false }
                 let linked = try files.folder(at: source)
                 return servers("gemini-extension.json", in: linked) == MCPConfigContent(state: .read)

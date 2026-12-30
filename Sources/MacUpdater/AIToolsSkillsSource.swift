@@ -52,13 +52,24 @@ struct AIToolsSkillsSource: AIToolsSourceProviding {
         let locations = ProtectedLocationGuard(home: home, mounts: LiveMountTable())
         for folder in projectFolders() {
             // A link on the way may have changed since the folder was chosen.
-            guard let place = locations.readablePlace(of: folder) else {
-                findings.problems.append(.init(place: .root, reason: .protectedLocation, project: folder))
+            let place: URL
+            do {
+                place = try locations.readablePlace(of: folder)
+            } catch {
+                findings.problems.append(.init(place: .root, reason: Self.reason(for: error), project: folder))
                 continue
             }
             let listing = try await inventory.project(at: place)
             addLinks(below: place, folders: SkillInventory.skillFolders, project: folder, into: &findings)
             add(listing, project: folder, into: &findings)
+        }
+    }
+
+    private static func reason(for refusal: ProtectedLocationGuard.Refusal) -> SkillInventory.Reason {
+        switch refusal {
+        case .protectedLocation: .protectedLocation
+        case .noPermission: .noPermission
+        case .unreadable: .unreadable
         }
     }
 

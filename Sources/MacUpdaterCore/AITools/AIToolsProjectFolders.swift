@@ -14,7 +14,7 @@ public enum AIToolsProjectFolders {
     public static func add(
         _ url: URL, to defaults: UserDefaults, protectedLocations: ProtectedLocationGuard
     ) -> CleanupProjectRootRejection? {
-        guard protectedLocations.readablePlace(of: url) != nil else { return .protectedLocation }
+        guard (try? protectedLocations.readablePlace(of: url)) != nil else { return .protectedLocation }
         let current = folders(from: defaults)
         let candidate = CleanupPathText.components(of: url.path)
         guard !current.contains(where: { CleanupPathText.components(of: $0.path) == candidate }) else {

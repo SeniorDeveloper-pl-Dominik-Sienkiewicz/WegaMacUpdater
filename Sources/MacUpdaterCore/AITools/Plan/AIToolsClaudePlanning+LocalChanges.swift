@@ -24,12 +24,12 @@ extension AIToolsClaudePlanning {
     /// difference, so they give `nil`.
     func hasLocalChanges(_ installs: [ClaudeInstalledPlugins.Entry], place: CatalogPlace?) async -> Bool? {
         guard let install = installs.agreed, let revision = install.facts.revision,
-              let installed = folder(of: install), let place, let path = place.path else { return nil }
+              let installed = folder(of: install), let place else { return nil }
         do {
             if ClaudeCatalogCopy.isGitClone(place.folder, files: reader.files) {
                 guard let git = git() else { return nil }
                 do {
-                    return try await differs(installed, fromCommit: revision, at: path, in: place.folder, git: git)
+                    return try await differs(installed, fromCommit: revision, at: place.path, in: place.folder, git: git)
                 } catch is RevisionMissing {
                     return try differs(installed, fromSaved: install)
                 }
@@ -50,16 +50,17 @@ extension AIToolsClaudePlanning {
     private func differs(
         _ installed: ClaudeProfileFiles.Folder,
         fromCommit revision: String,
-        at path: String,
+        at path: String?,
         in catalog: ClaudeProfileFiles.Folder,
         git: URL
     ) async throws -> Bool? {
+        guard let path else { throw try await failure(toRead: revision, git: git, in: catalog, within: Self.timeLimit) }
         let folder = try Self.repositoryFolder(path)
         let originals = try await originals(in: revision, at: folder, git: git, in: catalog)
         let (edited, isCertain) = try Self.compare(installed, with: originals)
         guard !edited.isEmpty else { return isCertain ? false : nil }
         guard edited.allSatisfy({ originals[$0] != nil }) else { return true }
-        return try await convertedPaths(edited, at: folder, git: git, in: catalog).isEmpty ? true : nil
+        return try await convertedPaths(edited, at: folder, by: revision, git: git, in: catalog).isEmpty ? true : nil
     }
 
     private func differs(
@@ -122,25 +123,34 @@ extension AIToolsClaudePlanning {
         return parts.joined(separator: "/")
     }
 
-    /// Throws `RevisionMissing` only when Git itself says that it does not have the revision.
     func originals(
         in revision: String, at folder: String, git: URL, in repository: ClaudeProfileFiles.Folder,
         within limit: TimeInterval = Self.timeLimit
     ) async throws -> [String: Original] {
-        let listing = try await run(git, repository, ["ls-tree", "-r", "-z", "\(revision):\(folder)"], within: limit)
+        // A listing cut between two files would look whole, so the output is read to its end.
+        let command = ["ls-tree", "-r", "-z", "\(revision):\(folder)"]
+        let listing = try await run(git, repository, command, within: limit, drainLimit: nil)
         if listing.exitCode == 0 { return try Self.originals(listing.stdout) }
-        let search = try await run(git, repository, ["rev-parse", "--verify", "--quiet", "\(revision)^{commit}"], within: limit)
-        throw search.exitCode == 1 ? RevisionMissing() : NoBasis()
+        throw try await failure(toRead: revision, git: git, in: repository, within: limit)
     }
 
-    /// Those of `paths`, given from `folder`, that Git converts: such a file, for example one in large
-    /// file storage, differs from its commit untouched.
+    /// `RevisionMissing` only when Git itself says that it does not have the revision.
+    private func failure(
+        toRead revision: String, git: URL, in repository: ClaudeProfileFiles.Folder, within limit: TimeInterval
+    ) async throws -> any Error {
+        let search = try await run(git, repository, ["rev-parse", "--verify", "--quiet", "\(revision)^{commit}"], within: limit)
+        return search.exitCode == 1 ? RevisionMissing() : NoBasis()
+    }
+
+    /// Those of `paths`, given from `folder`, that Git converts by the rules of `revision`: such a file,
+    /// for example one in large file storage, differs from its commit untouched. Git before 2.40 does
+    /// not know `--source` and fails.
     func convertedPaths(
-        _ paths: [String], at folder: String, git: URL, in repository: ClaudeProfileFiles.Folder,
+        _ paths: [String], at folder: String, by revision: String, git: URL, in repository: ClaudeProfileFiles.Folder,
         within limit: TimeInterval = Self.timeLimit
     ) async throws -> Set<String> {
         let prefix = folder.isEmpty ? "" : folder + "/"
-        let command = ["check-attr", "-z"] + Self.convertingAttributes + ["--"] + paths.map { prefix + $0 }
+        let command = ["check-attr", "-z", "--source=\(revision)"] + Self.convertingAttributes + ["--"] + paths.map { prefix + $0 }
         let output = try await run(git, repository, command, within: limit)
         let fields = output.stdout.split(separator: "\0", omittingEmptySubsequences: false)
         // Three fields for each path and attribute, and the empty one after the last terminator.
@@ -153,6 +163,7 @@ extension AIToolsClaudePlanning {
     }
 
     private static func originals(_ listing: String) throws -> [String: Original] {
+        guard listing.hasSuffix("\0") else { throw NoBasis() }
         var result: [String: Original] = [:]
         for record in listing.split(separator: "\0") {
             let halves = record.split(separator: "\t", maxSplits: 1)
@@ -167,7 +178,8 @@ extension AIToolsClaudePlanning {
     /// Asks only what Git answers from its objects and attributes, which runs no program the
     /// repository names. No protocol is allowed, so a missing object is never fetched.
     private func run(
-        _ git: URL, _ repository: ClaudeProfileFiles.Folder, _ command: [String], within limit: TimeInterval
+        _ git: URL, _ repository: ClaudeProfileFiles.Folder, _ command: [String],
+        within limit: TimeInterval, drainLimit: TimeInterval? = 2
     ) async throws -> ProcessResult {
         let options = [
             "--no-optional-locks", "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
@@ -183,7 +195,7 @@ extension AIToolsClaudePlanning {
         )
         request.standardInput = .nullDevice
         request.outputLogging = .suppressed
-        request.outputDrainLimit = 2
+        request.outputDrainLimit = drainLimit
         // A diagnostics trace would record the paths.
         return try await UpdateDiagnostics.$current.withValue(nil) { [request] in
             try await runner.run(request)

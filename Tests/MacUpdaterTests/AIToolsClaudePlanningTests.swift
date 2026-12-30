@@ -119,7 +119,7 @@ struct AIToolsClaudePlanningTests {
             },
             Edit(name: "other line endings", expected: nil) { try $0.fixture.write("old\r\n", to: skill) },
             Edit(name: "other mode", expected: nil) { try $0.fixture.setPermissions(0o755, at: skill) },
-            Edit(name: "converted by Git", expected: nil) {
+            Edit(name: "converted only by a rule the revision does not have", expected: true) {
                 try $0.fixture.write("*.md filter=lfs\n", to: "\(Profile.catalog)/.gitattributes")
                 try $0.fixture.write("large", to: skill)
             },
@@ -137,6 +137,14 @@ struct AIToolsClaudePlanningTests {
             try row.make(profile)
             #expect(await profile.facts().hasLocalChanges == row.expected, "\(row.name)")
         }
+    }
+
+    @Test func aFileTheInstalledRevisionConvertsIsNotTakenForAnEdit() async throws {
+        let profile = try await Profile(attributes: "*.md filter=lfs\n")
+        defer { profile.tearDown() }
+        try profile.fixture.write("large", to: "\(Profile.install)/skills/format/SKILL.md")
+
+        #expect(await profile.facts().hasLocalChanges == nil)
     }
 
     @Test func withoutGitAClonedCatalogProvesNothing() async throws {
@@ -295,7 +303,7 @@ struct AIToolsClaudePlanningTests {
     }
 
     /// `formatter` installed at 1.0.0 from the first commit of its catalog, whose second commit
-    /// offers 1.1.0 with one changed skill.
+    /// offers 1.1.0 with one changed skill. `attributes` are in the first commit only.
     struct Profile {
         static let git = URL(filePath: "/usr/bin/git")
         static let plugin = AIToolsPlanSamples.identity("formatter@tools")
@@ -308,7 +316,7 @@ struct AIToolsClaudePlanningTests {
         let fixture: ClaudeProfileFixture
         let revision: String
 
-        init() async throws {
+        init(attributes: String? = nil) async throws {
             fixture = try ClaudeProfileFixture("planning")
             let repository = fixture.home.appending(path: Self.catalog).path
             func commit() async throws -> String {
@@ -321,7 +329,10 @@ struct AIToolsClaudePlanningTests {
             }
             try Self.writeEntry(fixture, #""source": "./plugins/formatter""#)
             try await Self.run(["init", "--quiet", "--initial-branch=fixture"], in: repository)
+            let rules = "\(Self.catalog)/.gitattributes"
+            if let attributes { try fixture.write(attributes, to: rules) }
             revision = try await commit()
+            if attributes != nil { try fixture.remove(rules) }
             try Self.writePlugin(fixture, "\(Self.catalog)/plugins/formatter", version: "1.1.0", skill: "new\n")
             _ = try await commit()
             try writeCatalogList(source: Self.gitHub)

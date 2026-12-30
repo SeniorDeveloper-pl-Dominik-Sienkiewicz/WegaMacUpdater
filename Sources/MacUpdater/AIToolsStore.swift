@@ -52,6 +52,8 @@ final class AIToolsStore {
     @ObservationIgnored var endedRefresh: AIToolsRefreshEnd?
     /// The number taken when the switch was last turned off; a refresh confirmed before it is dropped.
     @ObservationIgnored private(set) var switchedOffRun = 0
+    /// Called each time the user switches the section on.
+    @ObservationIgnored var whenSwitchedOn: @MainActor () -> Void = {}
     @ObservationIgnored private var subscriptions: [AnyCancellable] = []
 
     private let reader: any AIToolsReading
@@ -148,6 +150,7 @@ final class AIToolsStore {
         defaults.set(on, forKey: Self.settingKey)
         setting = on
         if on {
+            whenSwitchedOn()
             startCheck()
         } else {
             switchedOffRun = replaceRunningCheck()

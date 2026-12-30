@@ -174,12 +174,12 @@ struct UVToolChangeProviderTests {
         let mac = try Mac()
         defer { mac.remove() }
         #expect(try await mac.provider(hasUV: false).finding(for: target) == .blocked(.toolMissing))
-        for line in ["uv 0.15.0\n", "uv 0.140.0\n", "uv 1.14.0\n", "uv-wrapper 0.14.0\n", "uv 0.14\n", ""] {
+        for line in ["uv 0.14.1\n", "uv 0.14.7\n", "uv 0.14.00\n", "uv 0.15.0\n", "uv 0.140.0\n", "uv 1.14.0\n", "uv-wrapper 0.14.0\n", "uv 0.14\n", ""] {
             let index = UVToolIndex()
             #expect(try await mac.provider(UVToolRunner(version: line), index).finding(for: target) == .blocked(.toolVersionUnchecked))
             #expect(index.requests.isEmpty)
         }
-        #expect(try await plan(mac.provider(UVToolRunner(version: "uv 0.14.7\n"))).candidate?.version == "1.1.0")
+        #expect(try await plan(mac.provider(UVToolRunner(version: "uv 0.14.0\n"))).candidate?.version == "1.1.0")
     }
 
     // MARK: - The command
@@ -273,6 +273,48 @@ struct UVToolChangeProviderTests {
             let mac = try Mac()
             defer { mac.remove() }
             #expect(try await end(mac) { try mac.upgrade(); try change(mac) } == .ended(.unconfirmed, command: .done))
+        }
+    }
+
+    @Test func otherPackagesUnderAnUnchangedToolAreNotNothing() async throws {
+        let changes: [@Sendable (Mac) throws -> Void] = [
+            { try $0.addPackage("extra", version: "1", to: "docs-tool") },
+            { try $0.files.remove("\(Mac.packages)/loose_lib-2.0.dist-info") },
+            {
+                try $0.files.remove("\(Mac.packages)/helper_lib-0.3.dist-info")
+                try $0.addPackage("helper-lib", version: "0.4", to: "docs-tool")
+            },
+        ]
+        for (index, change) in changes.enumerated() {
+            let mac = try Mac()
+            defer { mac.remove() }
+            try mac.addPackage("loose-lib", version: "2.0", to: "docs-tool")
+            #expect(try await end(mac) { try change(mac) } == .ended(.unconfirmed, command: .done), "change \(index)")
+        }
+    }
+
+    @Test func aNeededPackageThatIsGoneAfterTheUpdateLeavesTheOutcomeOpen() async throws {
+        struct Case {
+            let need: String?
+            let isGone: Bool
+            let outcome: AIToolsOperationOutcome
+        }
+        let marked = "Mac_Lib>=1; sys_platform == 'darwin'"
+        let cases = [
+            Case(need: marked, isGone: true, outcome: .unconfirmed),
+            Case(need: marked, isGone: false, outcome: .updated),
+            Case(need: nil, isGone: true, outcome: .updated),
+            Case(need: "mac-lib; extra == 'all'", isGone: true, outcome: .updated),
+        ]
+        for each in cases {
+            let mac = try Mac()
+            defer { mac.remove() }
+            try mac.addPackage("mac-lib", version: "1.0", to: "docs-tool")
+            let end = try await end(mac) {
+                try mac.upgrade(needs: ["helper-lib"] + [each.need].compactMap { $0 })
+                if each.isGone { try mac.files.remove("\(Mac.packages)/mac_lib-1.0.dist-info") }
+            }
+            #expect(end == .ended(each.outcome, command: .done), "\(each)")
         }
     }
 

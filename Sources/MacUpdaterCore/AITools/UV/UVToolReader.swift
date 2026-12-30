@@ -7,6 +7,9 @@ struct UVToolInstall: Equatable, Sendable {
     let interpreter: UVToolInterpreter
     let receipt: UVToolReceipt
     let receiptHash: String
+    /// The name and the version of every package in the tool's own environment.
+    let packages: [String]
+    let absentConditionalNeeds: Set<String>
 }
 
 /// What must stay as it is while one tool is changed.
@@ -96,7 +99,10 @@ struct UVToolReader: Sendable {
         guard let own = packages.all.first(where: { $0.name == name }) else { throw AIToolsChangeBlock.unreadable }
         guard let version = own.version, !own.hasOtherSource else { throw AIToolsChangeBlock.notSupported }
         try requireLaunchers(receipt, of: folder)
-        return UVToolInstall(version: version, interpreter: interpreter, receipt: receipt, receiptHash: Self.hash(data))
+        return UVToolInstall(
+            version: version, interpreter: interpreter, receipt: receipt, receiptHash: Self.hash(data),
+            packages: packages.all.map(\.label).sorted(), absentConditionalNeeds: packages.absentConditionalNeeds
+        )
     }
 
     private func interpreter(of folder: ClaudeProfileFiles.Folder, _ files: ClaudeProfileFiles) throws -> UVToolInterpreter {

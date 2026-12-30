@@ -62,7 +62,7 @@ public final class AIToolsChangeExecutor: Sendable {
             operation = try await journal.start(plan, at: now())
         } catch {
             Self.logFailure("start could not be saved", error)
-            return .notStarted(.startNotSaved)
+            return .notStarted(error as? AIToolsOperationJournalError == .earlierAttemptOpen ? .earlierChangeOpen : .startNotSaved)
         }
         if let halt = await prepare(plan, operation: operation, progress: progress) {
             await finish(operation, as: .unchanged)

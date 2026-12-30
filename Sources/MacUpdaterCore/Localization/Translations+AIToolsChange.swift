@@ -41,8 +41,8 @@ extension Translations {
             "I agree to the new content, although it can't be seen before the install",
         "Skill to instrukcje i skrypty, których słuchają Twoi agenci. Nowych nie sprawdzam.":
             "A skill is instructions and scripts that your agents follow. I don't check the new ones.",
-        "Nowych pakietów nie sprawdzam, a przy instalacji mogą uruchomić własny kod. Zamknij najpierw programy, które korzystają z tego narzędzia. Przerwanie w trakcie wymiany może zepsuć to narzędzie.":
-            "I don't check the new packages, and they may run their own code while being installed. First close the programs that use this tool. An interruption during the exchange may break the tool.",
+        "Nowych pakietów nie sprawdzam, a przy instalacji mogą uruchomić własny kod. Zamknij najpierw programy, które korzystają z tego narzędzia. Polecenie z nowej wersji może zastąpić plik o tej samej nazwie w folderze poleceń uv. Przerwanie w trakcie wymiany może zepsuć to narzędzie.":
+            "I don't check the new packages, and they may run their own code while being installed. First close the programs that use this tool. A command of the new version may replace a file of the same name in uv's folder of commands. An interruption during the exchange may break the tool.",
         "Zgadzam się na nowe instrukcje i skrypty, których Wega nie sprawdza":
             "I agree to the new instructions and scripts, which Wega doesn't check",
         "Zgadzam się na nowe wersje narzędzia i jego pakietów, których Wega nie sprawdza":
@@ -141,6 +141,8 @@ extension Translations {
         "Ta zmiana wymaga zgody, której nie mam, więc jej nie zaczęłam. Otwórz podgląd jeszcze raz.":
             "This change needs a consent I don't have, so I didn't start it. Open the preview again.",
         "Nie udało mi się zapisać, że zaczynam, więc niczego nie zmieniłam.": "I couldn't save that I was starting, so I changed nothing.",
+        "Nie wiem jeszcze, jak skończyła się wcześniejsza zmiana, więc nowej nie zaczęłam. Sprawdzę to przy następnym uruchomieniu Wegi.":
+            "I don't know yet how the earlier change ended, so I didn't start a new one. I'll check it the next time Wega starts.",
         "Pod tym tagiem jest teraz inna zawartość niż przedtem.": "This tag now holds other content than before.",
         "Masz teraz co innego niż przedtem.": "You now have something other than before.",
         "Pod tym tagiem jest to samo, co było.": "This tag holds the same as it did.",

@@ -120,7 +120,7 @@ enum AIToolsChangeText {
         case .skill:
             tr("Skill to instrukcje i skrypty, których słuchają Twoi agenci. Nowych nie sprawdzam.")
         case .uvTool:
-            tr("Nowych pakietów nie sprawdzam, a przy instalacji mogą uruchomić własny kod. Zamknij najpierw programy, które korzystają z tego narzędzia. Przerwanie w trakcie wymiany może zepsuć to narzędzie.")
+            tr("Nowych pakietów nie sprawdzam, a przy instalacji mogą uruchomić własny kod. Zamknij najpierw programy, które korzystają z tego narzędzia. Polecenie z nowej wersji może zastąpić plik o tej samej nazwie w folderze poleceń uv. Przerwanie w trakcie wymiany może zepsuć to narzędzie.")
         case .model, .plugin, .agentCLI, .mcpServer, .editorExtension:
             nil
         }

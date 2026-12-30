@@ -6,7 +6,10 @@ struct UVToolPackages {
         let name: UVToolName
         let version: UVToolVersion?
         let hasOtherSource: Bool
+        /// The name and the version as recorded, separated by a tab.
+        let label: String
         fileprivate let needs: [UVToolName]
+        fileprivate let conditionalNeeds: [UVToolName]
     }
 
     private static let recordEnding = ".dist-info"
@@ -23,6 +26,12 @@ struct UVToolPackages {
         guard names.count == all.count, all.flatMap(\.needs).allSatisfy({ names.contains($0.text) }) else {
             throw AIToolsChangeBlock.unreadable
         }
+    }
+
+    /// The packages that are needed only on some Macs or Pythons and are not there. The condition is not
+    /// worked out, so one of these is missing only if it was there before.
+    var absentConditionalNeeds: Set<String> {
+        Set(all.flatMap(\.conditionalNeeds).map(\.text)).subtracting(all.map(\.name.text))
     }
 
     /// The names of the records, each with the package's name and version.
@@ -45,14 +54,19 @@ struct UVToolPackages {
               UVToolVersion(version) == UVToolVersion(recorded[1])
         else { throw AIToolsChangeBlock.unreadable }
         try requireFiles(of: files.read(record + "/RECORD", in: place), in: place, of: tool)
+        let needs = values("Requires-Dist").map { $0.split(separator: ";", maxSplits: 1) }
         return Package(
             name: name, version: UVToolVersion(version),
             hasOtherSource: try files.names(in: files.folder(record, in: place)).contains("direct_url.json"),
-            // A condition is not worked out, so what it guards is not looked for.
-            needs: values("Requires-Dist").filter { !$0.contains(";") }.compactMap { need in
-                need.prefixMatch(of: /[A-Za-z0-9][A-Za-z0-9._-]*/).flatMap { UVToolName(normalising: $0.output) }
-            }
+            label: name.text + "\t" + version,
+            needs: needs.filter { $0.count == 1 }.compactMap(name(ofNeed:)),
+            // What belongs to an optional extra is not needed by the package itself.
+            conditionalNeeds: needs.filter { $0.count == 2 && !$0[1].contains(/\bextra\b/) }.compactMap(name(ofNeed:))
         )
+    }
+
+    private static func name(ofNeed need: [Substring]) -> UVToolName? {
+        need.first?.prefixMatch(of: /[A-Za-z0-9][A-Za-z0-9._-]*/).flatMap { UVToolName(normalising: $0.output) }
     }
 
     private static func requireFiles(

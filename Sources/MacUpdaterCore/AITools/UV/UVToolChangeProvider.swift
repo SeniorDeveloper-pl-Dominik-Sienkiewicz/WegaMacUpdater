@@ -34,7 +34,7 @@ public struct UVToolChangeProvider: AIToolsChangeProviding {
 
     /// The releases of uv whose `tool upgrade` was tried in an isolated home: what it changes, what it
     /// saves in the receipt and what an interruption leaves. Add one only after the same trial with it.
-    private static let checkedReleases: Set<String> = ["0.14"]
+    private static let checkedReleases: Set<String> = ["0.14.0"]
     private static let versionTimeLimit: TimeInterval = 20
     /// uv ends a stalled download by itself after about two minutes, and stopping it while it replaces
     /// files breaks the tool, so this limit only keeps a hung command from staying for ever.
@@ -101,7 +101,7 @@ public struct UVToolChangeProvider: AIToolsChangeProviding {
             return false
         }
         guard result.exitCode == 0,
-              let release = result.stdout.prefixMatch(of: /uv ([0-9]+\.[0-9]+)\.[0-9]+(?=\s|$)/)?.output.1 else { return false }
+              let release = result.stdout.prefixMatch(of: /uv ([0-9]+\.[0-9]+\.[0-9]+)(?=\s|$)/)?.output.1 else { return false }
         return Self.checkedReleases.contains(String(release))
     }
 
@@ -157,8 +157,12 @@ public struct UVToolChangeProvider: AIToolsChangeProviding {
               let surroundings = try? reader.surroundings(of: name, install) else { return nil }
         let before = Evidence(lines: plan.evidence)
         guard surroundings.otherTools == before.otherTools,
-              before.otherCommands.isDisjoint(with: install.receipt.commands) else { return nil }
-        return AIToolsChangeState(version: install.version.text)
+              before.otherCommands.isDisjoint(with: install.receipt.commands),
+              before.packageNames.isDisjoint(with: install.absentConditionalNeeds) else { return nil }
+        let state = AIToolsChangeState(version: install.version.text)
+        // The tool's own version alone would report changed packages as no change.
+        guard state != plan.installed || install.packages == before.packages else { return nil }
+        return state
     }
 
     public func state(of item: AIToolsItem) async throws -> AIToolsChangeState? {
@@ -172,6 +176,7 @@ public struct UVToolChangeProvider: AIToolsChangeProviding {
     private struct Evidence {
         private static let tool = "tool\t"
         private static let command = "command\t"
+        private static let package = "package\t"
 
         let lines: [String]
 
@@ -180,11 +185,13 @@ public struct UVToolChangeProvider: AIToolsChangeProviding {
         }
 
         init(_ install: UVToolInstall, _ surroundings: UVToolSurroundings) {
-            lines = ["receipt\t" + install.receiptHash] + surroundings.otherTools.map { Self.tool + $0 }
-                + surroundings.otherCommands.sorted().map { Self.command + $0 }
+            lines = ["receipt\t" + install.receiptHash] + install.packages.map { Self.package + $0 }
+                + surroundings.otherTools.map { Self.tool + $0 } + surroundings.otherCommands.sorted().map { Self.command + $0 }
         }
 
         var otherTools: [String] { values(Self.tool) }
+        var packages: [String] { values(Self.package) }
+        var packageNames: Set<String> { Set(packages.map { String($0.prefix { $0 != "\t" }) }) }
         var otherCommands: Set<String> { Set(values(Self.command)) }
 
         private func values(_ kind: String) -> [String] {

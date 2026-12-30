@@ -10,9 +10,9 @@ extension Translations {
         "Przerwałam czytanie listy modeli": "I stopped reading the list of models",
         "Ollama działa, ale nie ma jeszcze żadnego modelu.": "Ollama is running, but it has no models yet.",
         "Pominęłam to, czego nie umiem odczytać na liście Ollamy: %@.": "I left out what I can't read in Ollama's list: %@.",
-        "Nie wiem, czy dla któregoś modelu jest nowsza wersja: Ollama nie mówi tego bez pobierania.":
-            "I don't know whether any model has a newer version: Ollama doesn't say without downloading.",
-        "Ponowne pobieranie modeli dodam później.": "I'll add downloading models again later.",
+        "Nie wiem z góry, czy dla któregoś modelu jest nowsza wersja. Dopiero gdy naciśniesz „Pobierz ponownie…”, pytam rejestr Ollamy o ten tag.":
+            "I don't know in advance whether any model has a newer version. Only when you press “Download again…” do I ask Ollama's registry about that tag.",
+        "Żadnego modelu nie uruchamiam i żadnego nie usuwam.": "I don't run any model and I don't delete any.",
         "Nie mam pełnej listy modeli": "I don't have the full list of models",
         "Model bez nazwy do pokazania": "A model with no name to show",
         "Rodzaj modelu": "Kind of model",
@@ -24,6 +24,8 @@ extension Translations {
         "Model w chmurze": "Cloud model",
         "Ten model leży na tym Macu. Nie ustaliłam, czy pochodzi z biblioteki Ollamy, czy powstał tutaj.":
             "This model is on this Mac. I haven't established whether it comes from the Ollama library or was made here.",
+        "Jeśli powstał tutaj, ponowne pobranie może zastąpić go innym modelem o tej samej nazwie.":
+            "If it was made here, downloading it again may replace it with another model of the same name.",
         "To Twój własny wariant modelu %@.": "This is your own variant of the model %@.",
         "To Twój własny wariant. Nazwy modelu, z którego powstał, nie pokazuję.":
             "This is your own variant. I don't show the name of the model it was made from.",

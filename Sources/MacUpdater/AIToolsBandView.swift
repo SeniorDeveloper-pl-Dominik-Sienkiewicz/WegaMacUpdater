@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The tool band of „Narzędzia AI”. Where the column is too narrow for its one line, the summary and
-/// the button move under the band, so no text is cut. A check that starts or ends never changes which
-/// of the two it is, so the list below stays where it is.
+/// the button move under the band, so no text is cut. With the same summary, a check that starts or
+/// ends does not change which of the two it is; a summary of another length still can.
 struct AIToolsBandView: View {
     let title: String
     let summary: String

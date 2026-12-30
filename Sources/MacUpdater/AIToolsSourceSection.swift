@@ -31,7 +31,7 @@ struct AIToolsSourceSection: View {
             sources.open(sources.page)
         }
         .onChange(of: sources.isSwitchedOff) { _, isOff in
-            if !isOff { sources.open(sources.page) }
+            if isOff { changes?.sectionSwitchedOff() } else { sources.open(sources.page) }
         }
     }
 

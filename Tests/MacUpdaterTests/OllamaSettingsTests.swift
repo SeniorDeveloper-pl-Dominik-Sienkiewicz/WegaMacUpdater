@@ -37,12 +37,12 @@ struct OllamaSettingsTests {
         #expect(OllamaSettings.address(host: setting) == nil)
     }
 
-    @Test func launchdIsAskedForWhatWegasOwnEnvironmentDoesNotSay() async throws {
+    @Test func launchdIsAskedWithoutLeavingATrace() async {
         let runner = StubLaunchd(["OLLAMA_HOST": " \"127.0.0.1:11500\"\n", "OLLAMA_MODELS": "/Volumes/Big/models\n"])
 
-        let settings = await OllamaSettings.read(home: home, environment: ["OLLAMA_HOST": ""], runner: runner)
+        let settings = await OllamaSettings.read(home: home, environment: [:], runner: runner)
 
-        #expect(settings.address?.port == 11500)
+        #expect(settings.address == server(11500))
         #expect(Set(settings.modelsFolders.map(\.path)) == ["/Volumes/Big/models", "/Users/sample/.ollama/models"])
         for request in runner.requests {
             #expect(request.executableURL.path == "/bin/launchctl")
@@ -53,45 +53,67 @@ struct OllamaSettingsTests {
         }
     }
 
-    @Test func wegasOwnEnvironmentComesFirstAndEveryFolderStaysACandidate() async {
-        let runner = StubLaunchd(["OLLAMA_HOST": "127.0.0.1:1", "OLLAMA_MODELS": "/Volumes/B"])
+    @Test func whatLaunchdHasNowWinsOverWhatWegaInherited() async {
+        let inherited = ["OLLAMA_HOST": "127.0.0.1:2", "OLLAMA_MODELS": "/Volumes/A"]
+        let current = StubLaunchd(["OLLAMA_HOST": "127.0.0.1:1", "OLLAMA_MODELS": "/Volumes/B"])
 
-        let settings = await OllamaSettings.read(
-            home: home, environment: ["OLLAMA_HOST": "127.0.0.1:2", "OLLAMA_MODELS": "/Volumes/A"], runner: runner)
+        let both = await OllamaSettings.read(home: home, environment: inherited, runner: current)
+        let inheritedOnly = await OllamaSettings.read(home: home, environment: inherited, runner: StubLaunchd([:]))
 
-        #expect(settings.address?.port == 2)
-        #expect(Set(settings.modelsFolders.map(\.path)) == ["/Volumes/A", "/Volumes/B", "/Users/sample/.ollama/models"])
+        #expect(both.address == server(1))
+        #expect(Set(both.modelsFolders.map(\.path)) == ["/Volumes/B", "/Users/sample/.ollama/models"])
+        #expect(inheritedOnly.address == server(2))
+        #expect(Set(inheritedOnly.modelsFolders.map(\.path)) == ["/Volumes/A", "/Users/sample/.ollama/models"])
+    }
+
+    @Test func aSettingThatCouldNotBeReadIsNotTakenForAMissingOne() async {
+        let inherited = ["OLLAMA_HOST": "127.0.0.1:2", "OLLAMA_MODELS": "/Volumes/A"]
+
+        for runner in [StubLaunchd([:], exitCode: 1), StubLaunchd([:], error: CocoaError(.featureUnsupported))] {
+            let settings = await OllamaSettings.read(home: home, environment: inherited, runner: runner)
+
+            #expect(settings == OllamaSettings(address: .unreadable, modelsFolders: []))
+        }
     }
 
     @Test func anAddressElsewhereInLaunchdIsNotReplacedByTheUsualOne() async {
         let settings = await OllamaSettings.read(
             home: home, environment: [:], runner: StubLaunchd(["OLLAMA_HOST": "example.invalid:11434"]))
 
-        #expect(settings.address == nil)
+        #expect(settings.address == .elsewhere)
     }
 
     @Test func withoutSettingsTheDocumentedPlacesRemain() async {
         let settings = await OllamaSettings.read(
             home: home, environment: ["OLLAMA_MODELS": "relative/models"], runner: StubLaunchd([:]))
 
-        #expect(settings.address?.absoluteString == "http://127.0.0.1:11434")
+        #expect(settings.address == server(11434))
         #expect(settings.modelsFolders.map(\.path) == ["/Users/sample/.ollama/models"])
+    }
+
+    private func server(_ port: Int) -> OllamaAddress? {
+        URL(string: "http://127.0.0.1:\(port)").map(OllamaAddress.thisMac)
     }
 }
 
 private final class StubLaunchd: ProcessRunning {
     private let values: [String: String]
+    private let exitCode: Int32
+    private let error: (any Error)?
     private let sent = Mutex<[ProcessRequest]>([])
 
     var requests: [ProcessRequest] { sent.withLock { $0 } }
 
-    init(_ values: [String: String]) {
+    init(_ values: [String: String], exitCode: Int32 = 0, error: (any Error)? = nil) {
         self.values = values
+        self.exitCode = exitCode
+        self.error = error
     }
 
     func run(_ request: ProcessRequest) async throws -> ProcessResult {
         sent.withLock { $0.append(request) }
-        return ProcessResult(exitCode: 0, stdout: values[request.arguments.last ?? ""] ?? "", stderr: "")
+        if let error { throw error }
+        return ProcessResult(exitCode: exitCode, stdout: values[request.arguments.last ?? ""] ?? "", stderr: "")
     }
 
     func events(for request: ProcessRequest) -> AsyncThrowingStream<ProcessOutputEvent, Error> {

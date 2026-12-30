@@ -116,7 +116,7 @@ struct OllamaModelListerTests {
 
     @Test func asksTheSameServerForItsVersion() async throws {
         let transport = StubOllamaModelTransport(body: #"{"version":"0.40.1-rc1"}"#)
-        let lister = OllamaModelLister(address: { URL(string: "http://127.0.0.1:11500") }, transport: transport)
+        let lister = OllamaModelLister(address: URL(string: "http://127.0.0.1:11500"), transport: transport)
 
         #expect(try await lister.version() == "0.40.1-rc1")
         #expect(transport.requests.map(\.url?.absoluteString) == ["http://127.0.0.1:11500/api/version"])
@@ -131,6 +131,15 @@ struct OllamaModelListerTests {
         let transport = StubOllamaModelTransport(status: status, body: body)
 
         #expect(try await OllamaModelLister(transport: transport).version() == nil)
+    }
+
+    @Test func anAddressThatCouldNotBeReadIsNamedAndNothingIsAsked() async throws {
+        let transport = StubOllamaModelTransport(body: #"{"models":[]}"#)
+        let lister = OllamaModelLister(address: OllamaAddress.unreadable, transport: transport)
+
+        #expect(try await lister.list() == .failed(.addressUnknown))
+        #expect(try await lister.version() == nil)
+        #expect(transport.requests.isEmpty)
     }
 
     @Test func aRefusedAddressGetsNoRequestForTheVersion() async throws {

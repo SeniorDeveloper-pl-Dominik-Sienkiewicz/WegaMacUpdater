@@ -1,18 +1,28 @@
 import Foundation
 import Network
 
+/// Where Wega may ask Ollama.
+public enum OllamaAddress: Equatable, Sendable {
+    /// On the loopback interface.
+    case thisMac(URL)
+    /// Ollama is set to an address that Wega does not ask.
+    case elsewhere
+    /// The setting could not be read, so no address may be assumed.
+    case unreadable
+}
+
 /// Where Ollama's own settings say that it answers and keeps its models, as far as this Mac tells
 /// Wega. The values are never logged or shown.
 public struct OllamaSettings: Equatable, Sendable {
     private static let hostName = "OLLAMA_HOST"
     private static let modelsName = "OLLAMA_MODELS"
 
-    /// On the loopback interface; `nil` when Ollama is set to an address that Wega does not ask.
-    public let address: URL?
+    public let address: OllamaAddress
     /// Where the models may be. None of them is certain: the server's own environment is not read.
+    /// Empty when the setting could not be read.
     public let modelsFolders: [URL]
 
-    public init(address: URL?, modelsFolders: [URL]) {
+    public init(address: OllamaAddress, modelsFolders: [URL]) {
         self.address = address
         self.modelsFolders = modelsFolders
     }
@@ -25,19 +35,27 @@ public struct OllamaSettings: Equatable, Sendable {
     }
 
     /// Ollama's documentation has the settings of its app put into launchd's environment of the user.
+    /// That comes first: Wega's own holds what launchd had when Wega started.
     public static func read(
         home: URL, environment: [String: String], runner: any ProcessRunning
     ) async -> OllamaSettings {
-        var host = plain(environment[hostName])
-        if host == nil { host = await launchdValue(of: hostName, runner: runner) }
-        let session = await launchdValue(of: modelsName, runner: runner)
-        let environments = [environment, session.map { [modelsName: $0] } ?? [:], [:]]
+        func value(of name: String) async throws -> String? {
+            try await launchdValue(of: name, runner: runner) ?? plain(environment[name])
+        }
+        var address = OllamaAddress.unreadable
+        if let host = try? await value(of: hostName) ?? "" {
+            address = Self.address(host: host).map(OllamaAddress.thisMac) ?? .elsewhere
+        }
+        // Without this setting an old copy in the usual folder could not be told from the real one.
+        guard let models = try? await value(of: modelsName) ?? "" else {
+            return OllamaSettings(address: address, modelsFolders: [])
+        }
         var folders: [URL] = []
-        for folder in environments.compactMap({ OllamaTransferCost.modelsFolder(home: home, environment: $0) })
+        for folder in [models, ""].compactMap({ OllamaTransferCost.modelsFolder(home: home, environment: [modelsName: $0]) })
         where !folders.contains(folder) {
             folders.append(folder)
         }
-        return OllamaSettings(address: address(host: host ?? ""), modelsFolders: folders)
+        return OllamaSettings(address: address, modelsFolders: folders)
     }
 
     /// Reads the text the way Ollama does; `nil` unless it leads to this Mac over plain HTTP.
@@ -86,7 +104,10 @@ public struct OllamaSettings: Equatable, Sendable {
         return "[::1]"
     }
 
-    private static func launchdValue(of name: String, runner: any ProcessRunning) async -> String? {
+    private struct Unreadable: Error {}
+
+    /// `nil` when launchd has no such setting, which it says with success and no text.
+    private static func launchdValue(of name: String, runner: any ProcessRunning) async throws -> String? {
         var request = ProcessRequest(
             executableURL: SystemPaths.launchctl, arguments: ["getenv", name],
             inheritParentEnvironment: false, timeouts: .quick
@@ -95,10 +116,11 @@ public struct OllamaSettings: Equatable, Sendable {
         request.outputLogging = .suppressed
         do {
             let result = try await runner.run(request)
-            return result.exitCode == 0 ? plain(result.stdout) : nil
+            guard result.exitCode == 0 else { throw Unreadable() }
+            return plain(result.stdout)
         } catch {
             WegaLog.warning(.app, "A setting of Ollama could not be read from launchd: \(type(of: error))")
-            return nil
+            throw error
         }
     }
 }

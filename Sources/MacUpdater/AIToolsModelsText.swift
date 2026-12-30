@@ -72,7 +72,7 @@ enum AIToolsModelsText {
             explanation: [
                 tr("Ta Ollama odpowiada teraz na tym Macu. Nie sprawdzam tutaj, czy jest nowsza wersja."),
                 version == nil ? tr("Nie udało mi się odczytać jej wersji.") : nil,
-                hasPackage ? nil : tr("Nie znalazłam jej w Homebrew, więc jej nie zaktualizuję."),
+                hasPackage ? nil : tr("Nie znalazłam jej wśród programów z Homebrew."),
             ].compactMap { $0 }.joined(separator: " "))
     }
 
@@ -172,6 +172,7 @@ enum AIToolsModelsText {
     private static func sentence(_ failure: OllamaModelListFailure) -> String {
         switch failure {
         case .addressNotLocal: tr("Ollama jest ustawiona na inny adres niż ten, o który mogę pytać na tym Macu, więc o nic jej nie pytam.")
+        case .addressUnknown: tr("Nie udało mi się ustalić, pod jakim adresem działa Ollama, więc o nic jej nie pytam.")
         case .redirected: tr("To, co odpowiada w miejscu Ollamy, odsyła mnie gdzie indziej. Nie idę tam.")
         case .timedOut: tr("Ollama nie odpowiedziała na czas.")
         case .answerTooLarge: tr("Odpowiedź Ollamy jest za duża, więc przestałam ją czytać.")

@@ -35,6 +35,8 @@ extension AIToolsItem {
             return .editorExtension(id: fields[2], editor: editor, profile: fields[1].isEmpty ? nil : fields[1])
         case ("model", 1):
             return fields[0].isEmpty ? nil : .model(name: fields[0])
+        case ("uv", 1):
+            return fields[0].isEmpty ? nil : .uvTool(name: fields[0])
         default:
             return nil
         }

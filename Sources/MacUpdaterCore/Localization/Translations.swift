@@ -45,6 +45,7 @@ public enum Translations {
         ("aiToolsCodexEditors", aiToolsCodexEditors),
         ("aiToolsCLI", aiToolsCLI),
         ("aiToolsSkills", aiToolsSkills),
+        ("aiToolsChange", aiToolsChange),
         ("updateTable", updateTable),
         ("updateChrome", updateChrome),
         ("operations", operations),

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Settles what an earlier run of Wega started and never finished, by a fresh read of what is
-/// installed. It is given nothing that could run a command.
+/// Settles the plugin updates an earlier run of Wega started and never finished, by a fresh read of what is
+/// installed. ``AIToolsInterruptedChanges`` does the same for skills, uv tools and models. It is given nothing that could run a command.
 public struct AIToolsInterruptedOperations: Sendable {
     public struct Settled: Equatable, Sendable {
         public let operation: AIToolsOperationRecord
@@ -29,7 +29,7 @@ public struct AIToolsInterruptedOperations: Sendable {
     /// next launch. Throws when the journal cannot be read, or on cancellation, which settles nothing more.
     @discardableResult
     public func settle() async throws -> [Settled] {
-        let operations = try await journal.interrupted()
+        let operations = try await journal.interrupted().filter { $0.changedItem == nil }
         guard !operations.isEmpty else { return [] }
 
         let plugins = try await installedPlugins()

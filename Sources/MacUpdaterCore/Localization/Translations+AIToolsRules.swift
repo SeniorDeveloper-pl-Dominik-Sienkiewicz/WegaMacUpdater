@@ -12,6 +12,7 @@ extension Translations {
         "Serwer MCP · %@": "MCP server · %@",
         "Rozszerzenie · %@": "Extension · %@",
         "Model · %@": "Model · %@",
+        "Program · %@": "Program · %@",
         "Trzyma dokładnie %@. Inne wydania ukrywa do usunięcia reguły.":
             "Holds exactly %@. Hides other releases until you remove the rule.",
         "Nie umiem sprawdzić, czy ta reguła się trzyma.": "I can't check whether this rule holds.",

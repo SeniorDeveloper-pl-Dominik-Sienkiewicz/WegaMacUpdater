@@ -47,6 +47,8 @@ struct AIToolsSourceEntry: Equatable, Identifiable, Sendable {
     let explanation: String
     var rows: [AIToolsDetailsRow] = []
     var action: AIToolsSourceAction?
+    /// Shown under the first one, such as taking back the last update.
+    var secondAction: AIToolsSourceAction?
     /// What a saved rule names; `nil` where no rule applies.
     var item: AIToolsItem?
 }
@@ -61,4 +63,6 @@ enum AIToolsSourceAction: Equatable, Sendable {
     case showUpdate(key: String)
     case showPlugin(AIToolsPluginIdentity)
     case openPage(URL)
+    /// Opens the preview of one change; nothing changes before the user confirms it there.
+    case change(AIToolsChangeTarget)
 }

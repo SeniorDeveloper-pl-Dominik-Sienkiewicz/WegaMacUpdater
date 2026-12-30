@@ -222,6 +222,8 @@ struct DetailColumn: View {
             sources.open(.plugins)
         case .openPage(let url):
             WorkspaceURLOpener().open(url)
+        case .change:
+            break
         }
     }
 

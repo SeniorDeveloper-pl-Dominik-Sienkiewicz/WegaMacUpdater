@@ -11,6 +11,8 @@ public enum AIToolsItem: Hashable, Sendable {
     /// `profile` is the editor's own identifier of a profile, `nil` for its default one.
     case editorExtension(id: String, editor: AIToolsAgent, profile: String?)
     case model(name: String)
+    /// A program installed by `uv tool`, by the name of its package.
+    case uvTool(name: String)
 
     /// Stays the same between checks and versions. No key of an app or a package begins with `ai:`.
     public var key: String {
@@ -24,6 +26,7 @@ public enum AIToolsItem: Hashable, Sendable {
         case .editorExtension(let id, let editor, let profile):
             ["extension", editor.rawValue, profile ?? "", id.lowercased()]
         case .model(let name): ["model", name]
+        case .uvTool(let name): ["uv", name]
         }
         return (["ai"] + parts.map(Self.escaped)).joined(separator: ":")
     }

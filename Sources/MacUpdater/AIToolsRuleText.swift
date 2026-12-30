@@ -16,13 +16,14 @@ enum AIToolsRuleText {
         case .mcpServer(_, let agent, _, _): return trf("Serwer MCP · %@", productName(agent))
         case .editorExtension(_, let editor, _): return trf("Rozszerzenie · %@", productName(editor))
         case .model: return trf("Model · %@", "Ollama")
+        case .uvTool: return trf("Program · %@", "uv")
         }
     }
 
     static func name(of item: AIToolsItem) -> String {
         switch item {
         case .plugin(let identity, _): identity.name
-        case .skill(let name, _), .mcpServer(let name, _, _, _), .model(let name): name
+        case .skill(let name, _), .mcpServer(let name, _, _, _), .model(let name), .uvTool(let name): name
         case .agentCLI(let agent): productName(agent)
         case .editorExtension(let id, _, _): id
         }

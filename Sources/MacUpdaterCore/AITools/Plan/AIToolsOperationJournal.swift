@@ -14,8 +14,10 @@ public struct AIToolsOperationRecord: Codable, Equatable, Sendable, Identifiable
     public fileprivate(set) var finishedAt: Date?
     /// `nil` while nobody has told how the operation ended.
     public fileprivate(set) var outcome: AIToolsOperationOutcome?
+    /// Whether nobody could tell in advance what comes, so that any other state counts as updated.
+    public let takesAnyChange: Bool?
     /// How far the operation got; `nil` in a file from before phases were saved.
-    public let phase: AIToolsOperationPhase?
+    public fileprivate(set) var phase: AIToolsOperationPhase?
     /// The operation this one takes back. It may already be gone from the file.
     public let undoes: UUID?
 
@@ -33,8 +35,22 @@ public struct AIToolsOperationRecord: Codable, Equatable, Sendable, Identifiable
             candidateRevision = AIToolsRevision.hasForm(revision) ? revision : nil
         }
         self.startedAt = startedAt
+        takesAnyChange = nil
         phase = .running
         undoes = nil
+    }
+
+    fileprivate init(id: UUID, change plan: AIToolsChangePlan, startedAt: Date) {
+        self.id = id
+        item = plan.item.key
+        previousVersion = plan.installed.version
+        previousRevision = plan.installed.revision
+        candidateVersion = plan.candidate?.version
+        candidateRevision = plan.candidate?.revision
+        self.startedAt = startedAt
+        takesAnyChange = plan.candidate == nil ? true : nil
+        phase = .planned
+        undoes = if case .undo(let operation) = plan.target { operation } else { nil }
     }
 
     /// What a read made after the operation proves; `nil` stands for a read that failed. A command's
@@ -47,8 +63,18 @@ public struct AIToolsOperationRecord: Codable, Equatable, Sendable, Identifiable
         )
     }
 
+    /// The same for a change of a skill, a uv tool or a model.
+    public func outcome(after now: AIToolsChangeState?) -> AIToolsOperationOutcome {
+        .proven(
+            by: now,
+            previous: AIToolsChangeState(version: previousVersion, revision: previousRevision),
+            candidate: takesAnyChange == true
+                ? nil : AIToolsChangeState(version: candidateVersion, revision: candidateRevision)
+        )
+    }
+
     /// Another program wrote the text, so an address, a path or a sentence in it is not saved.
-    private static func versionLabel(_ text: String?) -> String? {
+    static func versionLabel(_ text: String?) -> String? {
         guard let text, text.utf8.count <= 96, text.wholeMatch(of: /[0-9A-Za-z][0-9A-Za-z.,+_~-]*/) != nil else { return nil }
         return text
     }
@@ -118,7 +144,27 @@ public actor AIToolsOperationJournal: AIToolsOperationJournaling {
     }
 
     public func start(_ plan: AIToolsOperationPlan, at time: Date) throws -> UUID {
-        let record = AIToolsOperationRecord(id: UUID(), item: try Self.item(of: plan), plan: plan, startedAt: time)
+        try start(AIToolsOperationRecord(id: UUID(), item: try Self.item(of: plan), plan: plan, startedAt: time))
+    }
+
+    /// Saves the change as planned. `advance` has to save `running` before anything is replaced.
+    public func start(_ plan: AIToolsChangePlan, at time: Date) throws -> UUID {
+        guard Self.isAccepted(plan.item) else { throw AIToolsOperationJournalError.itemNotAccepted }
+        return try start(AIToolsOperationRecord(id: UUID(), change: plan, startedAt: time))
+    }
+
+    /// Returns only once the phase is saved. When it throws, the next step must not begin.
+    public func advance(_ operation: UUID, to phase: AIToolsOperationPhase) throws {
+        guard running.contains(operation) else { throw AIToolsOperationJournalError.notOpen }
+        try change(operation) { $0.phase = phase }
+    }
+
+    /// Records that a later operation brought back what was there before this one.
+    public func markUndone(_ operation: UUID) throws {
+        try change(operation) { $0.phase = .undone }
+    }
+
+    private func start(_ record: AIToolsOperationRecord) throws -> UUID {
         var records = try load()
         guard !records.contains(where: { $0.item == record.item && $0.outcome == nil }) else {
             throw AIToolsOperationJournalError.earlierAttemptOpen
@@ -146,6 +192,24 @@ public actor AIToolsOperationJournal: AIToolsOperationJournaling {
     }
 
     @discardableResult
+    public func settle(
+        _ operation: UUID, state now: AIToolsChangeState?, at time: Date
+    ) throws -> AIToolsOperationOutcome {
+        guard !running.contains(operation) else { throw AIToolsOperationJournalError.notOpen }
+        return try close(operation, at: time) { $0.outcome(after: now) }
+    }
+
+    private func change(_ operation: UUID, _ edit: (inout AIToolsOperationRecord) -> Void) throws {
+        var records = try load()
+        guard let index = records.firstIndex(where: { $0.id == operation }) else {
+            throw AIToolsOperationJournalError.notOpen
+        }
+        edit(&records[index])
+        try save(records, operation: operation)
+        notifyChange()
+    }
+
+    @discardableResult
     private func close(
         _ operation: UUID, at time: Date, as outcome: (AIToolsOperationRecord) -> AIToolsOperationOutcome
     ) throws -> AIToolsOperationOutcome {
@@ -165,6 +229,15 @@ public actor AIToolsOperationJournal: AIToolsOperationJournaling {
     private func notifyChange() {
         guard let file = storage as? FileUpdateJournalStorage, file.fileURL == Self.defaultFileURL else { return }
         NotificationCenter.default.post(name: Self.didChange, object: nil)
+    }
+
+    private static func isAccepted(_ item: AIToolsItem) -> Bool {
+        switch item {
+        case .skill(let name, _), .uvTool(let name): AIToolsCatalogName.isAccepted(name)
+        case .model(let name):
+            name.utf8.count <= 200 && name.wholeMatch(of: /[0-9A-Za-z][0-9A-Za-z._:\/-]*/) != nil && !name.contains("//")
+        case .plugin, .agentCLI, .mcpServer, .editorExtension: false
+        }
     }
 
     private static func item(of plan: AIToolsOperationPlan) throws -> AIToolsItem {

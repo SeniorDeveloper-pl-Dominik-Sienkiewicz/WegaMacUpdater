@@ -48,6 +48,9 @@ enum AIToolsSourceText {
         switch action {
         case .showUpdate: tr("Pokaż aktualizację")
         case .showPlugin: tr("Pokaż plugin")
+        case .change(.update(.model)): tr("Pobierz ponownie…")
+        case .change(.update): tr("Aktualizuj…")
+        case .change(.undo): tr("Cofnij aktualizację…")
         case .openPage(let url):
             ["https", "http"].contains(url.scheme?.lowercased()) ? tr("Otwórz stronę") : nil
         }

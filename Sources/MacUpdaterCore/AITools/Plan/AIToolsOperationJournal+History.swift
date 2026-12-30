@@ -59,4 +59,13 @@ extension AIToolsOperationRecord {
         else { return nil }
         return identity
     }
+
+    /// The skill, uv tool or model this operation was for; `nil` for a plugin or an unknown item.
+    public var changedItem: AIToolsItem? {
+        guard let item = AIToolsItem(key: item) else { return nil }
+        return switch item {
+        case .skill, .uvTool, .model: item
+        case .plugin, .agentCLI, .mcpServer, .editorExtension: nil
+        }
+    }
 }

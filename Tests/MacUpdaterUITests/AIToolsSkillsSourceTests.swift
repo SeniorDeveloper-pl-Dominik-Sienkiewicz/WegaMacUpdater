@@ -103,6 +103,32 @@ struct AIToolsSkillsSourceTests {
         }
     }
 
+    @Test func theFoldersOfGeminiAndCursorAreOnThePageWithProjectsAndBrokenLinksToldOnce() async throws {
+        let fixture = try ClaudeProfileFixture("page-agents")
+        defer { fixture.tearDown() }
+        try Self.skill(fixture, ".gemini/skills/by-hand")
+        try Self.skill(fixture, ".agents/skills/review")
+        try fixture.link(".gemini/skills/review", to: Self.url(fixture, ".agents/skills/review"))
+        try fixture.link(".cursor/skills/review", to: Self.url(fixture, ".agents/skills/review"))
+        try fixture.link(".cursor/skills/gone", to: Self.url(fixture, "nowhere"))
+        try fixture.link("work/shop/.gemini/skills/lost", to: Self.url(fixture, "work/shop/nowhere"))
+
+        let reading = await Self.source(fixture, projects: [Self.url(fixture, "work/shop")]).read()
+
+        withLanguage(.pl) {
+            let page = reading.page()
+            let entries = Self.entries(page)
+            #expect(entries.map(\.name).sorted() == ["by-hand", "gone", "lost", "review"])
+            #expect(entries.first { $0.name == "by-hand" }?.detail == "Gemini CLI")
+            #expect(entries.first { $0.name == "by-hand" }?.action == nil)
+            #expect(entries.first { $0.name == "review" }?.detail?.contains("Cursor, Gemini CLI") == true)
+            #expect(entries.first { $0.name == "gone" }?.explanation.contains("donikąd") == true)
+            #expect(!page.notes.contains { $0.contains("gone") || $0.contains("lost") })
+            #expect(page.notes.contains { $0.contains("Gemini CLI") && $0.contains("Cursor czyta też") })
+            #expect(!Self.text(page).contains("jeszcze nie czytam"))
+        }
+    }
+
     @Test func aSkillOfACodexPluginOffersNoPluginOfClaudeCode() throws {
         let plugin = try #require(AIToolsPluginIdentity(key: "review@market", scope: .user))
         let skill = AIToolsSkill(name: "check", agent: .codex, origin: .plugin(plugin), folder: "/nowhere/check", isLink: false)
@@ -217,6 +243,10 @@ struct AIToolsSkillsSourceTests {
             Refused(skills: [Self.found(Self.cli, .claudeCode)], state: .unchanged, reason: "poza folderem wspólnym"),
             Refused(skills: [Self.found(Self.cli, nil), namesake], state: .unchanged, reason: "pod tą nazwą"),
             Refused(skills: [Self.found(Self.cli, nil), Self.found(Self.cli, .codex, isLink: true)], state: .unchanged, reason: "pod tą nazwą"),
+            Refused(skills: [Self.found(Self.cli, nil), Self.found(Self.cli, .cursor, isLink: true)], state: .unchanged, reason: "pod tą nazwą"),
+            Refused(skills: [Self.found(Self.cli, nil), Self.found(Self.cli, .geminiCLI, isLink: true)], state: .unchanged, reason: "pod tą nazwą"),
+            Refused(skills: [Self.found(Self.git, .cursor)], state: .unchanged, reason: "jeszcze nie sprawdziłam"),
+            Refused(skills: [Self.found(Self.git, .geminiCLI)], state: .unchanged, reason: "jeszcze nie sprawdziłam"),
         ]
         withLanguage(.pl) {
             for refused in cases {

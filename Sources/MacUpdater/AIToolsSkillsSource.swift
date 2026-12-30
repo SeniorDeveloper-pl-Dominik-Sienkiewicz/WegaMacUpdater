@@ -43,7 +43,7 @@ struct AIToolsSkillsSource: AIToolsSourceProviding {
         let global = try await inventory.global()
         addLinks(
             below: home,
-            folders: [(".agents/skills", nil), (".claude/skills", .claudeCode), (".codex/skills", .codex)],
+            folders: SkillInventory.skillFolders + [(".codex/skills", .codex)],
             project: nil, into: &findings
         )
         add(global, project: nil, into: &findings)
@@ -52,10 +52,7 @@ struct AIToolsSkillsSource: AIToolsSourceProviding {
         for folder in projectFolders() {
             let name = folder.lastPathComponent
             let listing = try await inventory.project(at: folder)
-            addLinks(
-                below: folder, folders: [(".agents/skills", nil), (".claude/skills", .claudeCode)],
-                project: name, into: &findings
-            )
+            addLinks(below: folder, folders: SkillInventory.skillFolders, project: name, into: &findings)
             add(listing, project: name, into: &findings)
         }
     }

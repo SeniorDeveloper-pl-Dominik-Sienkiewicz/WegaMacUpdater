@@ -216,7 +216,7 @@ enum AIToolsSkillsText {
 
     /// What the read already shows to stand in the way of an update.
     private enum Obstacle {
-        case plugin, project, unknownSource, changed, unproven, outsideSharedFolder, namesake
+        case plugin, project, unknownSource, changed, unproven, outsideSharedFolder, uncheckedFolder, namesake
 
         /// `nil` where the words about the origin already say it.
         var words: String? {
@@ -227,6 +227,8 @@ enum AIToolsSkillsText {
             case .changed: tr("Aktualizacja mogłaby zastąpić te zmiany, więc jej nie proponuję.")
             case .unproven: tr("Bez pewności, że nic się w nim nie zmieniło, aktualizacji nie proponuję.")
             case .outsideSharedFolder: tr("Skills CLI trzyma go poza folderem wspólnym, a takich jeszcze nie aktualizuję.")
+            case .uncheckedFolder:
+                tr("Aktualizacji skilli z folderów Gemini CLI i Cursor jeszcze nie sprawdziłam, więc jej nie proponuję.")
             case .namesake:
                 tr("Agenci mają pod tą nazwą jeszcze inny folder albo dowiązanie, które Skills CLI mogłoby usunąć lub zastąpić, więc aktualizacji nie proponuję.")
             }
@@ -256,10 +258,13 @@ enum AIToolsSkillsText {
         case .changed: return .changed
         case .noBasis, nil: return .unproven
         }
-        guard isFromCLI else { return nil }
+        // The update of a Git copy was tried with none of the folders of these agents.
+        guard isFromCLI else { return agent == .geminiCLI || agent == .cursor ? .uncheckedFolder : nil }
         if agent != nil { return .outsideSharedFolder }
-        // The Skills CLI deletes such a link from the folder of Codex.
-        return hasNamesake || install.places.contains { $0.agent == .codex && $0.name == name } ? .namesake : nil
+        // The Skills CLI deletes such a link from the own folders of these agents.
+        let cleared: [AIToolsAgent?] = [.codex, .cursor, .geminiCLI]
+        let isCleared = install.places.contains { cleared.contains($0.agent) && $0.name == name }
+        return hasNamesake || isCleared ? .namesake : nil
     }
 
     private static func words(forUndoBlockedBy block: AIToolsChangeBlock) -> String {
@@ -451,7 +456,7 @@ enum AIToolsSkillsText {
         if findings.unreadableCodexCount > 0 {
             notes.append(trf("Pozycje Codex, których nie udało mi się odczytać: %@", "\(findings.unreadableCodexCount)"))
         }
-        notes.append(tr("Pokazuję skille Claude Code, Codex i z folderu wspólnego. Własnych folderów Gemini CLI i Cursor jeszcze nie czytam."))
+        notes.append(tr("Pokazuję skille Claude Code, Codex, Gemini CLI, Cursor i z folderu wspólnego. Cursor czyta też foldery Claude Code i Codex."))
         var seen: Set<String> = []
         return notes.filter { seen.insert($0).inserted }
     }

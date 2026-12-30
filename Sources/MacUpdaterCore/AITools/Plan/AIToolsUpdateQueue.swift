@@ -78,7 +78,8 @@ private extension AIToolsExecutionBlock {
         switch self {
         // Somebody else's command is changing it right now.
         case .alreadyRunning: true
-        case .stopped, .noCommand, .stateUnreadable, .changed, .needsConsent, .refused, .startNotSaved: false
+        case .stopped, .noCommand, .stateUnreadable, .changed, .needsConsent, .refused, .startNotSaved,
+             .earlierChangeOpen: false
         }
     }
 }

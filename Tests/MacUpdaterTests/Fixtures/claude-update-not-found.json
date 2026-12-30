@@ -1,0 +1,9 @@
+{
+  "command": "update",
+  "outcome": "failed",
+  "plugin": "formatter@sample-tools",
+  "pluginId": "formatter@sample-tools",
+  "scope": "user",
+  "message": "Plugin \"formatter\" not found",
+  "failureCode": "not_found"
+}

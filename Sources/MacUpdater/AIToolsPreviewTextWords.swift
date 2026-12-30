@@ -16,7 +16,7 @@ enum AIToolsPreviewTextWords {
     static var reading: String { tr("Czytam…") }
 
     static func authorText(_ state: AIToolsPreviewTextState) -> String? {
-        guard case .read(let text) = state, case .described(let words, _) = text.release else { return nil }
+        guard case .read(let text) = state, case .described(let words, _, _) = text.release else { return nil }
         return AIToolsUpdateText.visibleLines(words)
     }
 
@@ -26,13 +26,19 @@ enum AIToolsPreviewTextWords {
         case .unavailable: return [tr("Nie udało mi się pobrać słów autora, więc nie wiem, co pisze o tej aktualizacji.")]
         case .read(let text):
             switch text.release {
-            case .described(_, let isCut):
-                let owner = tr("To słowa autora, nie moje. Nie sprawdzam, czy są prawdziwe.")
-                return isCut ? [owner, tr("To nie cały opis autora. Jego koniec się nie zmieścił.")] : [owner]
+            case .described(_, let isCut, let gaps):
+                return [
+                    tr("To słowa autora, nie moje. Nie sprawdzam, czy są prawdziwe."),
+                    gaps.contains(.offeredVersion)
+                        ? tr("Nie znalazłam u autora opisu samej nowej wersji. Pokazuję tylko wydania przed nią.") : nil,
+                    gaps.contains(.unclearText)
+                        ? tr("Autor napisał coś jeszcze, ale nie wiem, którego wydania to dotyczy, więc tego nie pokazuję.") : nil,
+                    isCut ? tr("To nie cały opis autora. Jego koniec się nie zmieścił.") : nil,
+                ].compactMap(\.self)
             case .notDescribed:
-                return [tr("Autor nie opisał wydań między Twoją wersją a nową. To nie znaczy, że nic się nie zmienia.")]
+                return [tr("Nie znalazłam u autora opisu wydań między Twoją wersją a nową. To nie znaczy, że nic się nie zmienia.")]
             case .unreadable:
-                return [tr("Nie udało mi się odczytać opisu autora, więc nie wiem, co w nim jest.")]
+                return [tr("Nie udało mi się odczytać słów autora, więc nie wiem, co pisze o tej aktualizacji.")]
             }
         }
     }

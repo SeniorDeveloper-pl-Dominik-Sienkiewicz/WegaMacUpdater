@@ -153,6 +153,26 @@ struct AIToolsPreviewTextTests {
         }
     }
 
+    @Test func whatIsMissingFromTheAuthorsWordsIsSaid() {
+        func notes(_ release: AIToolsReleaseText) -> [String] {
+            Words.authorNotes(.read(.init(release: release, files: [], isComplete: true)))
+        }
+        withLanguage(.pl) {
+            #expect(notes(.notDescribed) == [
+                "Nie znalazłam u autora opisu wydań między Twoją wersją a nową. To nie znaczy, że nic się nie zmienia.",
+            ])
+            #expect(notes(.unreadable) == [
+                "Nie udało mi się odczytać słów autora, więc nie wiem, co pisze o tej aktualizacji.",
+            ])
+            #expect(notes(.described("a", isCut: true, gaps: [.unclearText, .offeredVersion])) == [
+                "To słowa autora, nie moje. Nie sprawdzam, czy są prawdziwe.",
+                "Nie znalazłam u autora opisu samej nowej wersji. Pokazuję tylko wydania przed nią.",
+                "Autor napisał coś jeszcze, ale nie wiem, którego wydania to dotyczy, więc tego nie pokazuję.",
+                "To nie cały opis autora. Jego koniec się nie zmieścił.",
+            ])
+        }
+    }
+
     @Test func theAuthorsWordsAreMarkedAsTheAuthorsAndShownAsTyped() {
         withLanguage(.pl) {
             let text = AIToolsPreviewText(

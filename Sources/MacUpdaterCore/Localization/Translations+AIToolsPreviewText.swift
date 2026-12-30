@@ -12,10 +12,15 @@ extension Translations {
             "These are the author's words, not mine. I don't check whether they are true.",
         "To nie cały opis autora. Jego koniec się nie zmieścił.":
             "This is not the author's whole description. Its end did not fit.",
-        "Autor nie opisał wydań między Twoją wersją a nową. To nie znaczy, że nic się nie zmienia.":
-            "The author describes no release between your version and the new one. That does not mean nothing changes.",
-        "Nie udało mi się odczytać opisu autora, więc nie wiem, co w nim jest.":
-            "I couldn't read the author's description, so I don't know what is in it.",
+        "Nie znalazłam u autora opisu samej nowej wersji. Pokazuję tylko wydania przed nią.":
+            "I found no description by the author of the new version itself. I show only the releases before it.",
+        "Autor napisał coś jeszcze, ale nie wiem, którego wydania to dotyczy, więc tego nie pokazuję.":
+            "The author wrote something more, but I don't know which release it is about, so I don't show it.",
+        "Nie znalazłam u autora opisu wydań między Twoją wersją a nową. To nie znaczy, że nic się nie zmienia.":
+            "I found no description by the author of the releases between your version and the new one. "
+                + "That does not mean nothing changes.",
+        "Nie udało mi się odczytać słów autora, więc nie wiem, co pisze o tej aktualizacji.":
+            "I couldn't read the author's words, so I don't know what they say about this update.",
         "Nie udało mi się odczytać treści zmienionych plików. To nie znaczy, że nic się w nich nie zmienia.":
             "I couldn't read the changed files. That does not mean nothing changes in them.",
         "To nie wszystko: nie mam treści zmienionych plików. To nie znaczy, że nic się w nich nie zmienia.":

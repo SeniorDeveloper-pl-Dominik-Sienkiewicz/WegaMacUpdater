@@ -1,0 +1,60 @@
+/// The words behind an update: what its author says about it and what the changed files say. It is
+/// kept in memory while the preview is open and never enters a plan, a log or the history.
+public struct AIToolsPreviewText: Equatable, Sendable {
+    public let release: AIToolsReleaseText
+    public let files: [AIToolsFileText]
+    /// `false` when a changed file is missing from `files`.
+    public let isComplete: Bool
+
+    public init(release: AIToolsReleaseText, files: [AIToolsFileText], isComplete: Bool) {
+        self.release = release
+        self.files = files
+        self.isComplete = isComplete
+    }
+}
+
+public enum AIToolsReleaseText: Equatable, Sendable {
+    /// The author's own words as plain text; `isCut` when the end was left out.
+    case described(String, isCut: Bool)
+    /// The author describes no release between the installed version and the new one.
+    case notDescribed
+    case unreadable
+}
+
+/// How one text file differs.
+public struct AIToolsFileText: Equatable, Sendable {
+    public enum Content: Equatable, Sendable {
+        /// `isCut` when the size limit left lines out.
+        case lines([AIToolsTextLine], isCut: Bool)
+        /// Not text, or not readable as UTF-8.
+        case notText
+        case tooLarge
+    }
+
+    /// A path relative to the compared folder, as in ``AIToolsContentChange/name``.
+    public let name: String
+    public let kind: AIToolsContentChange.Kind
+    public let content: Content
+
+    public init(name: String, kind: AIToolsContentChange.Kind, content: Content) {
+        self.name = name
+        self.kind = kind
+        self.content = content
+    }
+}
+
+public struct AIToolsTextLine: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case same, added, removed
+        /// Unchanged lines left out here.
+        case gap
+    }
+
+    public let kind: Kind
+    public let text: String
+
+    public init(_ kind: Kind, _ text: String) {
+        self.kind = kind
+        self.text = text
+    }
+}

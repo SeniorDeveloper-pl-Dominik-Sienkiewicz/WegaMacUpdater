@@ -54,7 +54,7 @@ struct AIToolsHistoryText: Equatable {
         case .skill: return isUndo ? tr("Cofnięcie aktualizacji skilla") : tr("Aktualizacja skilla")
         case .uvTool: return isUndo ? tr("Cofnięcie aktualizacji narzędzia") : tr("Aktualizacja narzędzia")
         case .model: return isUndo ? tr("Cofnięcie pobrania modelu") : tr("Ponowne pobranie modelu")
-        case .plugin, .agentCLI, .mcpServer, .editorExtension: return isUndo ? tr("Cofnięcie zmiany") : tr("Zmiana")
+        case .plugin, .agentCLI, .mcpServer, .editorExtension, .geminiExtension: return isUndo ? tr("Cofnięcie zmiany") : tr("Zmiana")
         }
     }
 

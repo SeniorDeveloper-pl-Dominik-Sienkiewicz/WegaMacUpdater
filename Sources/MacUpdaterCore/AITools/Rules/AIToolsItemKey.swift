@@ -37,6 +37,8 @@ extension AIToolsItem {
             return fields[0].isEmpty ? nil : .model(name: fields[0])
         case ("uv", 1):
             return fields[0].isEmpty ? nil : .uvTool(name: fields[0])
+        case ("gemini-extension", 1):
+            return fields[0].isEmpty ? nil : .geminiExtension(name: fields[0])
         default:
             return nil
         }

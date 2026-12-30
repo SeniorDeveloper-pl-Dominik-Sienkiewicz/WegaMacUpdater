@@ -223,6 +223,8 @@ struct DetailColumn: View {
             sources.open(.plugins)
         case .openPage(let url):
             WorkspaceURLOpener().open(url)
+        case .openInEditor:
+            break
         case .change(let target):
             guard case .source(let source) = sources.page else { return }
             let entry = sources.readings[source]?.page().groups.lazy.flatMap(\.entries)

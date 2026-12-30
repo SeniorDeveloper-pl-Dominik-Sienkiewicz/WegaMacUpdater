@@ -20,6 +20,7 @@ enum AIToolsSourceText {
         case .skills: tr("Skille")
         case .agentCLIs: tr("Programy")
         case .codexPlugins: tr("Pluginy Codex")
+        case .geminiExtensions: tr("Rozszerzenia Gemini CLI")
         case .editorExtensions: tr("Rozszerzenia")
         case .mcpServers: tr("Serwery MCP")
         case .models: tr("Modele")
@@ -31,6 +32,7 @@ enum AIToolsSourceText {
         case .skills: "graduationcap"
         case .agentCLIs: "terminal"
         case .codexPlugins: "puzzlepiece.extension"
+        case .geminiExtensions: "sparkle"
         case .editorExtensions: "chevron.left.forwardslash.chevron.right"
         case .mcpServers: "server.rack"
         case .models: "cube"
@@ -51,6 +53,7 @@ enum AIToolsSourceText {
         case .change(.update(.model)): tr("Pobierz ponownie…")
         case .change(.update): tr("Aktualizuj…")
         case .change(.undo): tr("Cofnij aktualizację…")
+        case .openInEditor: nil
         case .openPage(let url):
             ["https", "http"].contains(url.scheme?.lowercased()) ? tr("Otwórz stronę") : nil
         }

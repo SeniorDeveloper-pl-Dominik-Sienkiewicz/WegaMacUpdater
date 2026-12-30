@@ -3,7 +3,7 @@ import MacUpdaterCore
 
 /// The sources of „Narzędzia AI” beside the plugins of Claude Code.
 enum AIToolsSource: String, CaseIterable, Identifiable, Sendable {
-    case skills, agentCLIs, codexPlugins, editorExtensions, mcpServers, models
+    case skills, agentCLIs, codexPlugins, geminiExtensions, editorExtensions, mcpServers, models
 
     var id: String { rawValue }
 }
@@ -69,6 +69,8 @@ enum AIToolsSourceAction: Equatable, Sendable {
     case showUpdate(key: String)
     case showPlugin(AIToolsPluginIdentity)
     case openPage(URL)
+    /// Opens the extension's page in the editor that has it, by the extension's identifier.
+    case openInEditor(AIToolsAgent, extensionID: String)
     /// Opens the preview of one change; nothing changes before the user confirms it there.
     case change(AIToolsChangeTarget)
 }

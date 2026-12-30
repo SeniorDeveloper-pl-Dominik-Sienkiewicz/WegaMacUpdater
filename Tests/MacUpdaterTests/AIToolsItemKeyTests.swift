@@ -19,6 +19,7 @@ struct AIToolsItemKeyTests {
         .model(name: "llama3.2:latest"),
         .model(name: "hf.co/org/repo:Q4%"),
         .uvTool(name: "mcp-server-git"),
+        .geminiExtension(name: "security:100%"),
     ]
 
     @Test(arguments: items)
@@ -27,7 +28,7 @@ struct AIToolsItemKeyTests {
     }
 
     @Test(arguments: [
-        "c:zoom", "manual:com.example|/Applications/A.app", "ai", "ai:", "ai:plugin", "ai:model", "ai:model:", "ai:uv", "ai:uv:",
+        "c:zoom", "manual:com.example|/Applications/A.app", "ai", "ai:", "ai:plugin", "ai:model", "ai:model:", "ai:uv", "ai:uv:", "ai:gemini-extension:",
         "ai:tool:x", "ai:cli:unknown-agent", "ai:cli:codex:extra", "ai:plugin:claude-code:user:no-catalog",
         "ai:skill:nobody:name", "ai:mcp:codex:user", "ai:model:llama3:latest", "ai:model:100%",
         "ai:extension:vs-code::Upper.Case", "AI:model:x",

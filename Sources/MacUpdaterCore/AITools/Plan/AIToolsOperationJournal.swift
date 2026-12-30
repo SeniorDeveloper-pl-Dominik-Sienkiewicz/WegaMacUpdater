@@ -249,7 +249,7 @@ public actor AIToolsOperationJournal: AIToolsOperationJournaling {
 
     private static func isAccepted(_ item: AIToolsItem) -> Bool {
         switch item {
-        case .skill(let name, _), .uvTool(let name): AIToolsCatalogName.isAccepted(name)
+        case .skill(let name, _), .uvTool(let name), .geminiExtension(let name): AIToolsCatalogName.isAccepted(name)
         case .model(let name):
             name.utf8.count <= 200 && name.wholeMatch(of: /[0-9A-Za-z][0-9A-Za-z._:\/-]*/) != nil && !name.contains("//")
         case .plugin, .agentCLI, .mcpServer, .editorExtension: false

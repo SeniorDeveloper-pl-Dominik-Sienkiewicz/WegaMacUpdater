@@ -33,7 +33,7 @@ public struct AIToolsChangeProviders: Sendable {
         case .skill: skillsCLI.isRecorded(item) ? skillsCLI : gitCopies
         case .uvTool: uvTools
         case .model: models
-        case .plugin, .agentCLI, .mcpServer, .editorExtension: nil
+        case .plugin, .agentCLI, .mcpServer, .editorExtension, .geminiExtension: nil
         }
     }
 }

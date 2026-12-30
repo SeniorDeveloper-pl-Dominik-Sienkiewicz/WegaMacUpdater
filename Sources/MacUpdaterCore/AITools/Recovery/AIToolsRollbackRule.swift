@@ -33,6 +33,8 @@ public struct AIToolsRollbackRule: Equatable, Sendable {
         case .ollama:
             // A model's name always gives the newest build.
             Self(installsOlderVersion: false, restoresContentWithRecord: false, verifiesRestore: true)
+        case .geminiCLI:
+            Self(installsOlderVersion: false, restoresContentWithRecord: false, verifiesRestore: false)
         case .restore:
             // What an undo replaces is not copied, so an undo is final.
             Self(installsOlderVersion: false, restoresContentWithRecord: false, verifiesRestore: true)

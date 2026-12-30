@@ -13,6 +13,8 @@ public enum AIToolsItem: Hashable, Sendable {
     case model(name: String)
     /// A program installed by `uv tool`, by the name of its package.
     case uvTool(name: String)
+    /// An extension of Gemini CLI of the user's scope, by its own name.
+    case geminiExtension(name: String)
 
     /// Stays the same between checks and versions. No key of an app or a package begins with `ai:`.
     public var key: String {
@@ -27,6 +29,7 @@ public enum AIToolsItem: Hashable, Sendable {
             ["extension", editor.rawValue, profile ?? "", id.lowercased()]
         case .model(let name): ["model", name]
         case .uvTool(let name): ["uv", name]
+        case .geminiExtension(let name): ["gemini-extension", name]
         }
         return (["ai"] + parts.map(Self.escaped)).joined(separator: ":")
     }

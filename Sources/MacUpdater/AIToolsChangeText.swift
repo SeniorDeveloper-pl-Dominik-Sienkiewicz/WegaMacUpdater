@@ -87,7 +87,7 @@ enum AIToolsChangeText {
             tr("Zmiana obejmie wszystkie programy, które korzystają z tego narzędzia, także serwery MCP. Razem z nim mogą się zmienić pakiety, których używa.")
         case .model:
             tr("Zmiana obejmie wszystkie programy, które korzystają z tego modelu.")
-        case .plugin, .agentCLI, .mcpServer, .editorExtension:
+        case .plugin, .agentCLI, .mcpServer, .editorExtension, .geminiExtension:
             nil
         }
     }
@@ -109,7 +109,7 @@ enum AIToolsChangeText {
         switch method {
         case .ollama:
             tr("Ollama pobierze ten model jeszcze raz pod tym samym tagiem. Nikt nie powie z góry, ile to danych. Ja nie ładuję modelu do pamięci i niczego nie usuwam.")
-        case .skillsCLI, .git, .uv, .restore:
+        case .skillsCLI, .git, .uv, .geminiCLI, .restore:
             nil
         }
     }
@@ -133,7 +133,7 @@ enum AIToolsChangeText {
             tr("Skill to instrukcje i skrypty, których słuchają Twoi agenci. Nowych nie sprawdzam.")
         case .uvTool:
             tr("Nowych pakietów nie sprawdzam, a przy instalacji mogą uruchomić własny kod. Zamknij najpierw programy, które korzystają z tego narzędzia. Polecenie z nowej wersji może zastąpić plik o tej samej nazwie w folderze poleceń uv. Przerwanie w trakcie wymiany może zepsuć to narzędzie.")
-        case .model, .plugin, .agentCLI, .mcpServer, .editorExtension:
+        case .model, .plugin, .agentCLI, .mcpServer, .editorExtension, .geminiExtension:
             nil
         }
     }

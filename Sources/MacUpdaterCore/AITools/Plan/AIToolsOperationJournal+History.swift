@@ -60,11 +60,11 @@ extension AIToolsOperationRecord {
         return identity
     }
 
-    /// The skill, uv tool or model this operation was for; `nil` for a plugin or an unknown item.
+    /// The skill, uv tool, model or Gemini CLI extension this operation was for; `nil` for a plugin or an unknown item.
     public var changedItem: AIToolsItem? {
         guard let item = AIToolsItem(key: item) else { return nil }
         return switch item {
-        case .skill, .uvTool, .model: item
+        case .skill, .uvTool, .model, .geminiExtension: item
         case .plugin, .agentCLI, .mcpServer, .editorExtension: nil
         }
     }

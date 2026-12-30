@@ -26,7 +26,7 @@ enum AIToolsChangeRunText {
             switch plan.method {
             case .ollama: tr("Czekam, aż Ollama pobierze model.")
             case .restore: tr("Przywracam poprzednią zawartość.")
-            case .skillsCLI, .git, .uv: tr("Robię zmianę.")
+            case .skillsCLI, .git, .uv, .geminiCLI: tr("Robię zmianę.")
             }
         case .verifying: tr("Sprawdzam, co jest teraz zainstalowane.")
         }
@@ -74,7 +74,7 @@ enum AIToolsChangeRunText {
         case .uv: tr("Zatrzymanie w trakcie wymiany może zepsuć to narzędzie.")
         case .skillsCLI where !canStop(plan, at: step):
             tr("Tej zmiany już nie zatrzymam, bo skill mógłby zostać bez części plików. Poczekaj do końca.")
-        case .skillsCLI, .git, .restore: nil
+        case .skillsCLI, .git, .geminiCLI, .restore: nil
         }
     }
 
@@ -207,6 +207,7 @@ enum AIToolsChangeRunText {
         case .git: "Git"
         case .uv: "uv"
         case .ollama: "Ollama"
+        case .geminiCLI: "Gemini CLI"
         case .restore: nil
         }
     }

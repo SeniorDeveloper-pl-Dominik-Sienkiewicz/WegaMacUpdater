@@ -24,6 +24,10 @@ extension Translations {
         "Nie udało mi się ustalić, czy to mój npm ją zainstalował, więc jej nie zaktualizuję.":
             "I couldn't tell whether the npm I check installed it, so I won't update it.",
         "Aktualizuje ją instalator producenta, nie ja.": "The vendor's installer updates it, not me.",
+        "Według producenta taka instalacja domyślnie sama aktualizuje się w tle. Ja jej nie zmieniam.":
+            "According to the vendor, an install like this updates itself in the background by default. I don't change it.",
+        "Według producenta zaktualizuje ją ponowne uruchomienie jego instalatora. Ja go nie uruchamiam.":
+            "According to the vendor, running its installer again updates it. I don't run it.",
         "Aktualizuje ją aplikacja %@, nie ja.": "The app %@ updates it, not me.",
         "Należy do projektu w Twoim folderze, więc jej nie zmieniam.":
             "It belongs to a project in your folder, so I leave it alone.",

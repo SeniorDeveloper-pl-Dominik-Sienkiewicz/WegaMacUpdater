@@ -4,9 +4,10 @@ import MacUpdaterCore
 extension AIToolsAgentCLISource {
     /// The source of the running app. Each read asks the login shell for its `PATH`, the same way
     /// „Porządki” does, and nothing of the answer is kept.
-    static func live(vendorPage: @escaping @Sendable (AIToolsAgent) -> URL? = { _ in nil }) -> Self {
+    static func live() -> Self {
         AIToolsAgentCLISource(
-            scan: liveScan, checkedNpmPrefix: { await AgentCLIPackageLink.checkedNpmPrefix() }, vendorPage: vendorPage
+            scan: liveScan, checkedNpmPrefix: { await AgentCLIPackageLink.checkedNpmPrefix() },
+            vendorPage: { AppEndpoints.shared.agentUpdatePageURL($0) }
         )
     }
 

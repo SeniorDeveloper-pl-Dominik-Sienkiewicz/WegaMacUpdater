@@ -57,6 +57,9 @@ public struct AppEndpoints: Decodable, Sendable, Equatable {
     public let adobeProductCatalog: String
     /// Where an Adobe update is actually applied. Nothing else can install one.
     public let adobeCreativeCloud: String
+    /// The vendors' pages on updating a copy their own installer made. Wega only opens them.
+    public let claudeCodeUpdatePage: String
+    public let codexUpdatePage: String
     public let projectRepository: String
     public let projectIssues: String
     /// Prefilled "new issue" endpoint the UX-14 Inventory report button targets via
@@ -115,6 +118,15 @@ public struct AppEndpoints: Decodable, Sendable, Equatable {
 
     public func discordUpdateURL(channel: String, version: String) -> URL? {
         URL(string: Self.fill(discordUpdate, ["channel": channel, "version": version]))
+    }
+
+    /// The vendor's page on updating a copy its own installer made; `nil` where Wega has none.
+    public func agentUpdatePageURL(_ agent: AIToolsAgent) -> URL? {
+        switch agent {
+        case .claudeCode: URL(string: claudeCodeUpdatePage)
+        case .codex: URL(string: codexUpdatePage)
+        case .claudeDesktop, .copilot, .cursor, .geminiCLI, .vsCode: nil
+        }
     }
 
     public func braveVersionsURL(platform: String) -> URL? {
@@ -402,7 +414,7 @@ extension AppEndpoints {
             return override
         }
 
-        // This provider's package evidence and download destination must stay on their original HTTPS origins.
+        // Package evidence, download destinations and vendor pages must stay on their original HTTPS origins.
         func sameHTTPSOrigin(_ override: String?, _ base: String) -> String {
             guard let override, let candidate = URLComponents(string: override),
                   let baseline = URLComponents(string: base), candidate.scheme?.lowercased() == "https",
@@ -444,6 +456,8 @@ extension AppEndpoints {
             googleDriveDownload: validURL(other.googleDriveDownload, googleDriveDownload),
             adobeProductCatalog: validURL(other.adobeProductCatalog, adobeProductCatalog),
             adobeCreativeCloud: validURL(other.adobeCreativeCloud, adobeCreativeCloud),
+            claudeCodeUpdatePage: sameHTTPSOrigin(other.claudeCodeUpdatePage, claudeCodeUpdatePage),
+            codexUpdatePage: sameHTTPSOrigin(other.codexUpdatePage, codexUpdatePage),
             projectRepository: validURL(other.projectRepository, projectRepository),
             projectIssues: validURL(other.projectIssues, projectIssues),
             projectNewIssue: validURL(other.projectNewIssue, projectNewIssue),
@@ -509,6 +523,8 @@ public struct AppEndpointsOverlay: Decodable, Sendable, Equatable {
     // compiling without listing the Adobe keys.
     public var adobeProductCatalog: String? = nil
     public var adobeCreativeCloud: String? = nil
+    public var claudeCodeUpdatePage: String? = nil
+    public var codexUpdatePage: String? = nil
     public let projectRepository: String?
     public let projectIssues: String?
     // Defaulted (like `obsidianDesktopReleases`) so existing memberwise-init call sites keep

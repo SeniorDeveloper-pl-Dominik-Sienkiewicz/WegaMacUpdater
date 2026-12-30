@@ -61,6 +61,21 @@ struct AIToolsAgentCLISourceTests {
         #expect(without.groups.first?.entries.first?.action == nil)
     }
 
+    @Test(arguments: [
+        (AIToolsAgent.claudeCode,
+         "Według producenta taka instalacja domyślnie sama aktualizuje się w tle. Ja jej nie zmieniam."),
+        (.codex, "Według producenta zaktualizuje ją ponowne uruchomienie jego instalatora. Ja go nie uruchamiam."),
+    ])
+    func aVendorCopySaysWhatTheVendorDocuments(agent: AIToolsAgent, sentence: String) async throws {
+        let install = AgentCLIInstall(
+            agent: agent, commandPath: "/fixture/command", realPath: "/fixture/real",
+            version: "1.0.0", owner: .vendorInstaller, isActive: true
+        )
+        let entry = try #require(await Self.page(Self.scan([install])).groups.first?.entries.first)
+
+        #expect(entry.explanation.hasSuffix(tr(sentence)))
+    }
+
     @Test
     func aCopyOfAnotherNpmHasNoAction() async {
         let page = await Self.page(Self.scan([Self.npm]), npmPrefix: "/fixture/elsewhere")

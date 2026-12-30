@@ -32,6 +32,7 @@ public struct AgentCLIScanner: Sendable {
     private let classifier: CleanupSourceClassifier
     private let projectFolders: [[String]]
     private let knownDirectories: [String]
+    private let codexStandalone: [String]
 
     /// Without `knownDirectories` the places installers use are looked at besides `PATH`.
     public init(
@@ -49,6 +50,7 @@ public struct AgentCLIScanner: Sendable {
         let real = { (url: URL) in (try? disk.realpath(url)) ?? url }
         self.fileSystem = disk
         classifier = CleanupSourceClassifier(home: real(home), brewPrefix: brewPrefix.map(real))
+        codexStandalone = CleanupPathText.components(of: real(home.appending(path: ".codex/packages/standalone")).path)
         self.projectFolders = projectFolders.map { CleanupPathText.components(of: real($0).path) }
         self.knownDirectories = knownDirectories?.map(\.path)
             ?? BinaryLocator.claudeCandidates(home: home).map { $0.deletingLastPathComponent().path }
@@ -126,6 +128,9 @@ public struct AgentCLIScanner: Sendable {
         if classifier.shimManager(ofCopyAt: shim) != nil {
             return (.notEstablished(.versionManager), nil)
         }
+        if command.agent == .codex, CleanupSourceClassifier.isUnder(components, codexStandalone) {
+            return codexInstallerOwnership(of: Array(components.dropFirst(codexStandalone.count)))
+        }
         let source = classifier.classify(real)
         let pathVersion = CleanupVersionExtractor.version(fromRealpath: real, source: source)
         let unconfirmed: (AgentCLIOwner, String?) = (.notEstablished(.packageNotConfirmed), nil)
@@ -149,6 +154,15 @@ public struct AgentCLIScanner: Sendable {
         case .system, .standalone, .packageManager:
             return (.notEstablished(isLocalPackage(components) ? .projectFolder : .unknownLocation), nil)
         }
+    }
+
+    /// Codex's own installer keeps each release in `releases/<version>-<target>` of its folder.
+    private func codexInstallerOwnership(of rest: [String]) -> (AgentCLIOwner, String?) {
+        let targets = ["-aarch64-apple-darwin", "-x86_64-apple-darwin"]
+        guard rest.count > 2, rest[0] == "releases", [["bin", "codex"], ["codex"]].contains(Array(rest.dropFirst(2))),
+              let target = targets.first(where: rest[1].hasSuffix)
+        else { return (.notEstablished(.packageNotConfirmed), nil) }
+        return (.vendorInstaller, String(rest[1].dropLast(target.count)))
     }
 
     /// A global npm keeps its packages in `lib/node_modules`; a project keeps them in `node_modules`.

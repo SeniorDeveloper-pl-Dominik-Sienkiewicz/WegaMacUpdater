@@ -35,6 +35,37 @@ struct AgentCLIScannerTests {
         #expect(scan.installs.map(\.version) == ["2.1.0", "0.74.1"])
     }
 
+    @Test(arguments: ["bin/codex", "codex"])
+    func codexFromItsOwnInstallerIsRecognisedWithTheVersionOfItsFolder(file: String) throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let releases = "home/.codex/packages/standalone/releases"
+        try mac.executable("\(releases)/0.150.0-aarch64-apple-darwin/\(file)")
+        try mac.link("home/.codex/packages/standalone/current", to: "\(releases)/0.150.0-aarch64-apple-darwin")
+        try mac.link("home/.local/bin/codex", to: "home/.codex/packages/standalone/current/\(file)")
+
+        let install = try #require(mac.scan(["home/.local/bin"]).installs.first)
+
+        #expect(install.owner == .vendorInstaller)
+        #expect(install.version == "0.150.0")
+    }
+
+    @Test(arguments: [
+        "releases/0.150.0-aarch64-apple-darwin/tools/codex",
+        "releases/nightly/bin/codex",
+        "codex",
+    ])
+    func anotherFileInTheFolderOfTheCodexInstallerIsNotConfirmed(file: String) throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        try mac.executable("home/.codex/packages/standalone/\(file)")
+        try mac.link("home/.local/bin/codex", to: "home/.codex/packages/standalone/\(file)")
+
+        let install = try #require(mac.scan(["home/.local/bin"]).installs.first)
+
+        #expect(install.owner == .notEstablished(.packageNotConfirmed))
+    }
+
     @Test
     func copyKeptByAnAppBelongsToThatAppAndStatesItsBundleVersion() throws {
         let mac = try FakeMac()

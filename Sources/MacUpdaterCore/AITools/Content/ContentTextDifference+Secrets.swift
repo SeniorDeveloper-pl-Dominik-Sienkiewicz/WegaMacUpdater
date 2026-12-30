@@ -13,31 +13,68 @@ extension ContentTextDifference {
             "age", "asc", "cer", "crt", "der", "gpg", "jks", "kdbx", "key", "keystore", "mobileprovision", "ovpn", "p12", "p8",
             "pem", "pfx", "pgp", "ppk",
         ]
-        /// Without the extension.
-        private static let stems: Set<String> = [
+        /// Words that name a key or a password, or a file known to hold one.
+        private static let secretWords: Set<String> = [
+            "accesskey", "apikey", "apikeys", "authtoken", "boto", "config", "credential", "credentials", "dockercfg", "dsa",
+            "ecdsa", "ed25519", "envrc", "gitconfig", "htpasswd", "keys", "netrc", "passphrase", "passwd", "password", "passwords",
+            "pgpass", "privatekey", "rsa", "s3cfg", "secret", "secretkey", "secrets", "token", "tokens",
+        ]
+        /// A source or a text for reading is withheld only for its whole name: `token-counter.py` and
+        /// `api-key.md` are about keys, `secrets.py` holds them.
+        private static let secretStems: Set<String> = [
             "credential", "credentials", "passwd", "password", "passwords", "secret", "secrets",
         ]
-        private static let names: Set<String> = [
-            ".boto", ".dockercfg", ".envrc", ".git-credentials", ".gitconfig", ".htpasswd", ".pgpass", ".s3cfg", "_netrc", "config",
+        private static let readable: Set<String> = [
+            "applescript", "bash", "bat", "c", "cjs", "cmd", "cpp", "css", "cts", "fish", "go", "h", "htm", "html", "java", "js", "jsx",
+            "kt", "lua", "markdown", "md", "mdx", "mjs", "mts", "php", "pl", "ps1", "py", "rb", "rs", "rst", "scss", "sh", "sql",
+            "svelte", "swift", "ts", "tsx", "vue", "zsh",
         ]
         private static let folders: Set<String> = [".aws", ".docker", ".gnupg", ".kube", ".ssh", "credentials", "secrets"]
-        private static let sshKeys = ["id_dsa", "id_ecdsa", "id_ed25519", "id_rsa"]
 
-        /// The files the plugin declares its hooks, servers and settings in; a manifest may give them any name.
-        private let declared: Set<String>
+        private let roots: [String]
+        /// The files the plugin declares its hooks, servers and settings in, whatever their names, and
+        /// what these files and the ones withheld for their name lead to when they are links.
+        private let places: Set<String>
 
-        init(declared: Set<String>) {
-            self.declared = Set(declared.map(Self.normal))
+        init(declared: Set<String>, trees: [ContentComparison.Tree]) {
+            roots = trees.map(\.root.path)
+            let paths = declared.union(trees.flatMap(\.files).filter { Self.isWithheld(Self.normal($0)) })
+            var places = Set(paths.map(Self.normal))
+            for root in roots {
+                for path in paths {
+                    if case .inside(let place) = Self.place(of: path, in: root) { places.insert(place) }
+                }
+            }
+            self.places = places
         }
 
-        func contains(_ path: String, in folders: [ClaudeProfileFiles.Folder]) -> Bool {
-            let path = Self.normal(path)
-            if declared.contains(path) || Self.isWithheld(path) { return true }
-            // A link shows the content of the file it leads to.
-            return folders.contains { folder in
-                let place = URL(filePath: folder.path).appending(path: path).resolvingSymlinksInPath()
-                return Self.isWithheld(Self.normal(place.lastPathComponent))
+        func contains(_ path: String) -> Bool {
+            let name = Self.normal(path)
+            return places.contains(name) || Self.isWithheld(name) || roots.contains { root in
+                switch Self.place(of: path, in: root) {
+                case .missing: false
+                case .outside: true
+                case .inside(let place): places.contains(place) || Self.isWithheld(place)
+                }
             }
+        }
+
+        private enum Place {
+            case missing, outside
+            /// Relative to the folder, every link followed.
+            case inside(String)
+        }
+
+        private static func place(of path: String, in root: String) -> Place {
+            guard let place = resolved(root + "/" + path) else { return .missing }
+            guard let root = resolved(root), place.utf8.starts(with: (root + "/").utf8) else { return .outside }
+            return .inside(normal(String(decoding: place.utf8.dropFirst(root.utf8.count + 1), as: UTF8.self)))
+        }
+
+        private static func resolved(_ path: String) -> String? {
+            guard let place = realpath(path, nil) else { return nil }
+            defer { free(place) }
+            return String(cString: place)
         }
 
         private static func normal(_ path: String) -> String {
@@ -49,17 +86,18 @@ extension ContentTextDifference {
         }
 
         private static func isWithheld(_ path: String) -> Bool {
-            let parts = path.split(separator: "/").map(String.init)
+            let parts = path.split(separator: "/")
             guard let name = parts.last else { return false }
-            // `settings.json.bak` and `.env~` hold what the file they were copied from holds.
-            let pieces = name.split(separator: ".").map { $0.trimmingCharacters(in: ["~", "#"]) }
-            let suffixes = name.hasPrefix(".") ? pieces[...] : pieces.dropFirst()
-            return names.contains(name)
-                || suffixes.contains(where: formats.contains)
-                || pieces.first.map(stems.contains) == true
-                || name.hasPrefix(".") && pieces.first?.hasSuffix("rc") == true
-                || sshKeys.contains(where: name.hasPrefix)
-                || parts.dropLast().contains(where: folders.contains)
+            if parts.dropLast().contains(where: { folders.contains(String($0)) }) { return true }
+            let isHidden = name.hasPrefix(".")
+            let pieces = name.split(separator: ".").map(String.init)
+            if !isHidden, let last = pieces.last, pieces.count > 1, readable.contains(last) {
+                return secretStems.contains(pieces[0]) || pieces.dropFirst().contains(where: formats.contains)
+            }
+            // A copy such as `settings.json_bak` or `.env-prod` holds what the file it was made from holds.
+            let words = name.split { ".-_~# ".contains($0) }.map(String.init)
+            return words.contains { formats.contains($0) || secretWords.contains($0) }
+                || isHidden && words.first?.hasSuffix("rc") == true
         }
     }
 

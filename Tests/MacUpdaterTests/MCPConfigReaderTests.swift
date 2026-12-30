@@ -211,6 +211,37 @@ struct MCPConfigReaderTests {
         #expect(await reader.geminiCLI(project: nil).state(of: .extensions) == .incomplete)
     }
 
+    @Test(arguments: [
+        (#"{ "mcpServers": { "l": { "command": "l" } } }"#, "linked", MCPConfigState.incomplete),
+        (#"{ "name": "plain" }"#, "linked", .read),
+        (#"{ "name": "plain" }"#, "gone", .incomplete),
+    ])
+    func geminiLooksForALinkedExtensionsServersInTheFolderItNames(
+        manifest: String, folder: String, state: MCPConfigState
+    ) async throws {
+        let fixture = try ClaudeProfileFixture("mcp-gemini-link")
+        defer { fixture.tearDown() }
+        try fixture.write(manifest, to: "dev/linked/gemini-extension.json")
+        let source = fixture.home.appending(path: "dev/\(folder)").path
+        try fixture.write(
+            #"{ "type": "link", "source": "\#(source)" }"#,
+            to: ".gemini/extensions/linked/.gemini-extension-install.json"
+        )
+
+        #expect(await Self.reader(fixture).geminiCLI(project: nil).state(of: .extensions) == state)
+    }
+
+    @Test func geminiDoesNotFollowALinkedExtensionOutOfTheHomeFolder() async throws {
+        let fixture = try ClaudeProfileFixture("mcp-gemini-outside")
+        defer { fixture.tearDown() }
+        try fixture.write(
+            #"{ "type": "link", "source": "/private/etc" }"#,
+            to: ".gemini/extensions/linked/.gemini-extension-install.json"
+        )
+
+        #expect(await Self.reader(fixture).geminiCLI(project: nil).state(of: .extensions) == .incomplete)
+    }
+
     // MARK: - failures
 
     @Test func oneDamagedFileLeavesTheOthersAndIsNotWritten() async throws {

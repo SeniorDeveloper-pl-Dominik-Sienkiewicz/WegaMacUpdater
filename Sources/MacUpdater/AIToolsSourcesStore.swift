@@ -25,6 +25,7 @@ final class AIToolsSourcesStore {
     private(set) var isOtherToolFound: Bool
 
     @ObservationIgnored private var newestRun = 0
+    @ObservationIgnored private var look: Task<Void, Never>?
     @ObservationIgnored private var newestRuns: [AIToolsSource: Int] = [:]
 
     private let providers: [AIToolsSource: any AIToolsSourceProviding]
@@ -92,8 +93,17 @@ final class AIToolsSourcesStore {
     }
 
     /// Looks for the other tools without reading them.
-    func probeAgain() {
-        isOtherToolFound = !providers.isEmpty && findOtherTool()
+    /// The last answer stands until the new one is there, so a home folder on a disk that does not
+    /// answer cannot freeze the window. Returns the look under way.
+    @discardableResult
+    func probeAgain() -> Task<Void, Never>? {
+        guard !providers.isEmpty, look == nil else { return look }
+        look = Task { [weak self, findOtherTool] in
+            let found = await Task.detached { findOtherTool() }.value
+            self?.isOtherToolFound = found
+            self?.look = nil
+        }
+        return look
     }
 
     // MARK: - Private

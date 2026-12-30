@@ -50,6 +50,8 @@ struct AIToolsUpdateCheckbox: View {
                     set: { updates.store.select(identity, $0) }
                 )) { EmptyView() }
                     .toggleStyle(WegaCheckboxToggleStyle(spacing: 0))
+                    // Space on the row ticks it, as on „Aktualizacje”.
+                    .focusable(false)
                     .disabled(updates.store.isOpen)
                     .accessibilityLabel(trf("Wybierz %@ do aktualizacji", AIToolsUpdateText.plain(plugin.displayName)))
             } else {

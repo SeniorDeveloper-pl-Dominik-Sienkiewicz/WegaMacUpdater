@@ -7,7 +7,8 @@ extension AIToolsStore {
     static let shared: AIToolsStore = {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let reader = ClaudePluginReader(home: home)
-        return AIToolsStore(
+        let (changes, change) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        let store = AIToolsStore(
             reader: reader,
             refresher: ClaudeCatalogRefresh(
                 runner: ProcessRunner(),
@@ -17,9 +18,14 @@ extension AIToolsStore {
                 environment: ProcessInfo.processInfo.environment
             ),
             results: AIToolsSavedResult.live(),
-            prober: ClaudeCodeProbe(home: home),
+            prober: AIToolsBackgroundProbe(ClaudeCodeProbe(home: home)) { change.yield() },
             defaults: .standard,
             now: { Date() }
         )
+        // A new answer is acted on by a check, which also covers Claude Code that went away.
+        Task { @MainActor in
+            for await _ in changes { store.startCheck() }
+        }
+        return store
     }()
 }

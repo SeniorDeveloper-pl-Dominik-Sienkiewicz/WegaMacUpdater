@@ -2,6 +2,12 @@ import CryptoKit
 import Foundation
 import MacUpdaterCore
 
+/// Whether the last update of a skill can be taken back.
+enum AIToolsSkillUndo: Equatable, Sendable {
+    case offered(operation: UUID)
+    case blocked(AIToolsChangeBlock)
+}
+
 /// What a read of the skills found. It holds paths of this Mac, which the page never shows.
 struct AIToolsSkillsFindings: Sendable {
     struct Found: Sendable {
@@ -27,6 +33,7 @@ struct AIToolsSkillsFindings: Sendable {
     var managed: [Found] = []
     /// By the folder of the install.
     var states: [String: AIToolsSkillLocalState] = [:]
+    var undos: [AIToolsItem: AIToolsSkillUndo] = [:]
     var links: [Link] = []
     var problems: [Problem] = []
     var unreadableCodexCount = 0
@@ -62,16 +69,33 @@ enum AIToolsSkillsText {
         return known.count == 1 ? known[0] : nil
     }
 
+    /// The skills an update or an undo can name.
+    static func items(of findings: AIToolsSkillsFindings) -> [AIToolsItem] {
+        SkillGroups(of: findings.skills.map(\.skill)).installs.compactMap { install in
+            item(for: install, found: findings.skills.filter { $0.skill.folder == install.folder })
+        }
+    }
+
     static func page(for findings: AIToolsSkillsFindings) -> AIToolsSourcePage {
         let installs = SkillGroups(of: findings.skills.map(\.skill))
         let duplicated = Set(installs.duplicates.flatMap(\.folders))
+        // No update touches the same name in a project or in a plugin.
+        let global = SkillGroups(of: findings.skills.filter { found in
+            if case .plugin = found.skill.origin { false } else { found.project == nil }
+        }.map(\.skill))
+        let duplicatedGlobally = Set(global.duplicates.flatMap(\.folders))
         var entries: [Section: [AIToolsSourceEntry]] = [:]
 
         for install in installs.installs {
             let found = findings.skills.filter { $0.skill.folder == install.folder }
+            let state = findings.states[install.folder]
+            let item = item(for: install, found: found)
+            let obstacle = obstacle(
+                for: install, item: item, state: state, hasNamesake: duplicatedGlobally.contains(install.folder)
+            )
             let (section, entry) = entry(
-                for: install, found: found, state: findings.states[install.folder],
-                isDuplicate: duplicated.contains(install.folder)
+                for: install, found: found, state: state, isDuplicate: duplicated.contains(install.folder),
+                update: Update(item: item, obstacle: obstacle, undo: item.flatMap { findings.undos[$0] })
             )
             entries[section, default: []].append(entry)
         }
@@ -187,14 +211,88 @@ enum AIToolsSkillsText {
         }
     }
 
+    // MARK: - updates
+
+    /// What the read already shows to stand in the way of an update.
+    private enum Obstacle {
+        case plugin, project, unknownSource, changed, unproven, outsideSharedFolder, namesake
+
+        /// `nil` where the words about the origin already say it.
+        var words: String? {
+            switch self {
+            case .plugin: nil
+            case .project: tr("Skille z projektów zostawiam bez aktualizacji, bo to zmieniłoby pliki projektu.")
+            case .unknownSource: tr("Nie wiem, skąd wziąć nowszą wersję, więc aktualizacji nie proponuję.")
+            case .changed: tr("Aktualizacja mogłaby zastąpić te zmiany, więc jej nie proponuję.")
+            case .unproven: tr("Bez pewności, że nic się w nim nie zmieniło, aktualizacji nie proponuję.")
+            case .outsideSharedFolder: tr("Skills CLI trzyma go poza folderem wspólnym, a takich jeszcze nie aktualizuję.")
+            case .namesake:
+                tr("Agenci mają pod tą nazwą jeszcze inny folder albo dowiązanie, które Skills CLI mogłoby usunąć lub zastąpić, więc aktualizacji nie proponuję.")
+            }
+        }
+    }
+
+    private struct Update {
+        let item: AIToolsItem?
+        let obstacle: Obstacle?
+        let undo: AIToolsSkillUndo?
+    }
+
+    private static func obstacle(
+        for install: SkillGroups.Install, item: AIToolsItem?, state: AIToolsSkillLocalState?, hasNamesake: Bool
+    ) -> Obstacle? {
+        let origin = origin(of: install.places)
+        if case .plugin = origin { return .plugin }
+        guard case .skill(let name, let agent)? = item else { return .project }
+        let isFromCLI: Bool
+        switch origin {
+        case nil, .copiedFolder, .plugin: return .unknownSource
+        case .skillsCLI: isFromCLI = true
+        case .gitCopy: isFromCLI = false
+        }
+        switch state {
+        case .unchanged: break
+        case .changed: return .changed
+        case .noBasis, nil: return .unproven
+        }
+        guard isFromCLI else { return nil }
+        if agent != nil { return .outsideSharedFolder }
+        // The Skills CLI deletes such a link from the folder of Codex.
+        return hasNamesake || install.places.contains { $0.agent == .codex && $0.name == name } ? .namesake : nil
+    }
+
+    private static func words(forUndoBlockedBy block: AIToolsChangeBlock) -> String {
+        switch block {
+        case .copyGone: tr("Ostatniej aktualizacji już nie cofnę, bo nie mam kopii sprzed niej.")
+        case .copyDamaged: tr("Ostatniej aktualizacji nie cofnę, bo kopia sprzed niej jest uszkodzona.")
+        case .editedLater: tr("Ostatniej aktualizacji nie cofnę, bo po niej te pliki jeszcze się zmieniły.")
+        case .newerOperation: tr("Tej wcześniejszej aktualizacji nie cofnę, bo po niej była już następna zmiana.")
+        case .permissionsChanged: tr("Ostatniej aktualizacji nie cofnę, bo od tamtej pory zmieniły się uprawnienia do tych plików.")
+        default: tr("Ostatniej aktualizacji nie umiem teraz cofnąć.")
+        }
+    }
+
     // MARK: - entries
+
+    /// The real folder of a skill, where there is one, over a link to it.
+    private static func place(of install: SkillGroups.Install) -> AIToolsSkill {
+        install.places.first { !$0.isLink } ?? install.places[0]
+    }
+
+    /// `nil` for a plugin's skill, which follows its plugin, and for a project's, which nothing names yet.
+    private static func item(for install: SkillGroups.Install, found: [AIToolsSkillsFindings.Found]) -> AIToolsItem? {
+        let global = found.filter { $0.project == nil }.map(\.skill)
+        if case .plugin = origin(of: install.places) { return nil }
+        guard !global.isEmpty else { return nil }
+        let place = place(of: install)
+        return .skill(name: place.name, agent: global.contains { $0.agent == nil } ? nil : place.agent)
+    }
 
     private static func entry(
         for install: SkillGroups.Install, found: [AIToolsSkillsFindings.Found],
-        state: AIToolsSkillLocalState?, isDuplicate: Bool
+        state: AIToolsSkillLocalState?, isDuplicate: Bool, update: Update
     ) -> (Section, AIToolsSourceEntry) {
-        // The real folder of a skill, where there is one, over a link to it.
-        let place = install.places.first { !$0.isLink } ?? install.places[0]
+        let place = place(of: install)
         let global = found.filter { $0.project == nil }.map(\.skill)
         let agents = Set((global.isEmpty ? install.places : global).compactMap(\.agent))
             .map(name).sorted().joined(separator: ", ")
@@ -217,11 +315,21 @@ enum AIToolsSkillsText {
             access = trf("Używa go: %@.", agents)
         }
 
+        var undoAction: AIToolsSourceAction?
+        var undoWords: String?
+        switch update.undo {
+        case .offered(let operation)?: undoAction = .change(.undo(operation))
+        case .blocked(let block)?: undoWords = words(forUndoBlockedBy: block)
+        case nil: break
+        }
+
         let sentences = [
             access,
             words(for: origin),
             state.map { words(for: $0, of: origin) } ?? tr("Nie zdążyłam sprawdzić, czy się zmienił."),
             isDuplicate ? tr("Pod tą samą nazwą jest jeszcze inny folder, więc to możliwy duplikat. Niczego nie łączę.") : nil,
+            update.obstacle.map(\.words) ?? tr("Czy jest nowsza wersja, sprawdzę dopiero, gdy naciśniesz przycisk."),
+            undoWords,
         ]
         let detail = [
             agents.isEmpty ? nil : agents,
@@ -230,6 +338,9 @@ enum AIToolsSkillsText {
             isDuplicate ? tr("możliwy duplikat") : nil,
         ]
 
+        // `showPlugin` names no client, and only the plugins of Claude Code have a list to show.
+        let pluginAction = place.agent == .codex ? nil : plugin.map { AIToolsSourceAction.showPlugin($0) }
+        let updateAction = update.obstacle == nil ? update.item.map { AIToolsSourceAction.change(.update($0)) } : nil
         let entry = AIToolsSourceEntry(
             id: id(of: install.folder),
             name: place.name,
@@ -237,10 +348,9 @@ enum AIToolsSkillsText {
             badge: badge(state),
             explanation: sentences.compactMap { $0 }.joined(separator: " "),
             rows: rows(state),
-            // The action names no client, and only the plugins of Claude Code have a list to show.
-            action: place.agent == .codex ? nil : plugin.map { .showPlugin($0) },
-            // A plugin's skill follows its plugin, and no rule names a project's skill yet.
-            item: plugin != nil || global.isEmpty ? nil : .skill(name: place.name, agent: isShared ? nil : place.agent)
+            action: pluginAction ?? updateAction,
+            secondAction: undoAction,
+            item: update.item
         )
         let section: Section = plugin != nil ? .plugin : global.isEmpty ? .project : isShared ? .shared : .own
         return (section, entry)
@@ -325,7 +435,6 @@ enum AIToolsSkillsText {
             notes.append(trf("Pozycje Codex, których nie udało mi się odczytać: %@", "\(findings.unreadableCodexCount)"))
         }
         notes.append(tr("Pokazuję skille Claude Code, Codex i z folderu wspólnego. Własnych folderów Gemini CLI i Cursor jeszcze nie czytam."))
-        notes.append(tr("Aktualizowania skilli jeszcze nie obsługuję, więc żadnej aktualizacji tu nie proponuję."))
         var seen: Set<String> = []
         return notes.filter { seen.insert($0).inserted }
     }

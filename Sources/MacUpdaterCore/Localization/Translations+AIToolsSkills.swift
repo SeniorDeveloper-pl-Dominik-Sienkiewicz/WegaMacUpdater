@@ -143,7 +143,31 @@ extension Translations {
             "Codex items I could not read: %@",
         "Pokazuję skille Claude Code, Codex i z folderu wspólnego. Własnych folderów Gemini CLI i Cursor jeszcze nie czytam.":
             "I show the skills of Claude Code, of Codex and of the shared folder. I do not read Gemini CLI's and Cursor's own folders yet.",
-        "Aktualizowania skilli jeszcze nie obsługuję, więc żadnej aktualizacji tu nie proponuję.":
-            "I cannot update skills yet, so I offer no update here.",
+        "Czy jest nowsza wersja, sprawdzę dopiero, gdy naciśniesz przycisk.":
+            "I will check for a newer version only when you press the button.",
+        "Skille z projektów zostawiam bez aktualizacji, bo to zmieniłoby pliki projektu.":
+            "I leave skills of projects without updates, because that would change the project's files.",
+        "Nie wiem, skąd wziąć nowszą wersję, więc aktualizacji nie proponuję.":
+            "I do not know where to get a newer version, so I offer no update.",
+        "Aktualizacja mogłaby zastąpić te zmiany, więc jej nie proponuję.":
+            "An update could replace these changes, so I do not offer one.",
+        "Bez pewności, że nic się w nim nie zmieniło, aktualizacji nie proponuję.":
+            "I cannot be sure that nothing in it has changed, so I offer no update.",
+        "Skills CLI trzyma go poza folderem wspólnym, a takich jeszcze nie aktualizuję.":
+            "The Skills CLI keeps it outside the shared folder, and I do not update such skills yet.",
+        "Agenci mają pod tą nazwą jeszcze inny folder albo dowiązanie, które Skills CLI mogłoby usunąć lub zastąpić, więc aktualizacji nie proponuję.":
+            "Agents have another folder or a link under this name, which the Skills CLI could delete or replace, so I offer no update.",
+        "Ostatniej aktualizacji już nie cofnę, bo nie mam kopii sprzed niej.":
+            "I can no longer undo the last update, because I have no copy from before it.",
+        "Ostatniej aktualizacji nie cofnę, bo kopia sprzed niej jest uszkodzona.":
+            "I will not undo the last update, because the copy from before it is damaged.",
+        "Ostatniej aktualizacji nie cofnę, bo po niej te pliki jeszcze się zmieniły.":
+            "I will not undo the last update, because these files changed again after it.",
+        "Tej wcześniejszej aktualizacji nie cofnę, bo po niej była już następna zmiana.":
+            "I will not undo that earlier update, because another change came after it.",
+        "Ostatniej aktualizacji nie cofnę, bo od tamtej pory zmieniły się uprawnienia do tych plików.":
+            "I will not undo the last update, because the permissions of these files have changed since.",
+        "Ostatniej aktualizacji nie umiem teraz cofnąć.":
+            "I cannot undo the last update right now.",
     ]
 }

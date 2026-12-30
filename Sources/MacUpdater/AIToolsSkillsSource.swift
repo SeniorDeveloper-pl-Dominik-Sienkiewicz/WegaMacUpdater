@@ -11,6 +11,8 @@ struct AIToolsSkillsSource: AIToolsSourceProviding {
     var projectFolders: @Sendable () -> [URL] = { [] }
     var git: @Sendable () -> URL? = { AIToolsSkillsSource.commandLineGit() }
     var runner: any ProcessRunning = ProcessRunner()
+    /// Whether the last update of each of these skills can be taken back; a skill without one is left out.
+    var undos: @Sendable ([AIToolsItem]) async -> [AIToolsItem: AIToolsSkillUndo] = { _ in [:] }
 
     var source: AIToolsSource { .skills }
 
@@ -24,6 +26,7 @@ struct AIToolsSkillsSource: AIToolsSourceProviding {
         do {
             try await list(into: &findings)
             findings.states = await states(of: findings.skills)
+            findings.undos = await undos(AIToolsSkillsText.items(of: findings))
         } catch {
             findings.isInterrupted = true
         }

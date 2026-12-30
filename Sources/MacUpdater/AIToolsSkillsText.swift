@@ -196,7 +196,7 @@ enum AIToolsSkillsText {
         case .unreadable: tr("Nie da się tego przeczytać.")
         case .unknownFormat: tr("Jest zapisane w formacie, którego nie znam.")
         case .folderNotFound: tr("Nie znalazłam tego folderu.")
-        case .protectedLocation: tr("Ten katalog prowadzi do lokalizacji chronionej, więc go nie przeczytam.")
+        case .protectedLocation: tr("Ten folder prowadzi do lokalizacji chronionej, więc go nie przeczytam.")
         case .otherSkillPlaces: tr("Plugin wskazuje też własne miejsca na skille, więc lista może być niepełna.")
         }
     }

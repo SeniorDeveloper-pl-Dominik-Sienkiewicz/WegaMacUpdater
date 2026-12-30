@@ -519,8 +519,8 @@ shows what would change, and starts nothing until you confirm:
 - **Ollama models.** **Download again…** gets the current content of the same model name. The Ollama server
   must be running. If the size is unknown, that needs a separate consent. When Wega loses the connection, it
   says so and does not try again by itself. It removes no model data and reloads no model. The page shows the
-  version of the Ollama that answers. Wega follows the address set in `OLLAMA_HOST` only when it points to this
-  Mac over plain HTTP. It tells the free space only when it finds your models in a folder; otherwise a download
+  version of the Ollama that answers. Wega follows an `OLLAMA_HOST` set with `launchctl setenv`, as the Ollama
+  app does, and only when it points to this Mac over plain HTTP. One set only in a shell stays unknown to it. It tells the free space only when it finds your models in a folder; otherwise a download
   whose size is known does not start. A copy installed with Homebrew is updated in **Updates**.
 
 The **Update rule** menu of such an item can tell Wega not to offer its updates. A saved rule stops an update,

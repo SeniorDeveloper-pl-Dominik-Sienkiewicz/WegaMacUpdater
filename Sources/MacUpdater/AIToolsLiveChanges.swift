@@ -28,7 +28,8 @@ struct AIToolsLiveChanges {
     @Sendable
     func undos(of items: [AIToolsItem]) async -> [AIToolsItem: AIToolsSkillUndo] {
         var undos: [AIToolsItem: AIToolsSkillUndo] = [:]
-        for item in items {
+        // A skill that a broken update removed is in no folder any more, only in the history.
+        for item in Set(items).union(await restore.undoableSkills()) {
             guard let newest = await restore.undoOffers(for: item).last else { continue }
             undos[item] = newest.block.map(AIToolsSkillUndo.blocked) ?? .offered(operation: newest.operation)
         }
@@ -53,7 +54,8 @@ struct AIToolsLiveChanges {
     func settleInterrupted() async {
         do {
             try await AIToolsInterruptedChanges(
-                journal: AIToolsUpdateStore.journal, provider: { [providers] in providers.provider(reading: $0) }
+                journal: AIToolsUpdateStore.journal, provider: { [providers] in providers.provider(reading: $0) },
+                restore: restore
             ).settle()
         } catch {
             // The text of an error can hold a path.

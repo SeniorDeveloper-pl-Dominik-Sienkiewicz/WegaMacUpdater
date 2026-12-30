@@ -493,13 +493,16 @@ shows what would change, and starts nothing until you confirm:
   its folder is a Git clone that holds only this skill. It leaves a skill alone when its files were edited,
   when the clone is shared or has diverged, or when Wega can't tell. Wega uses no saved Git password or SSH
   agent, so a private repository is usually out of reach. Skills of projects are listed, not updated.
-- **Programs installed by `uv tool`** that start an MCP server. The version you pinned and tools with extra
+- **Programs installed by `uv tool`** (uv 0.14.0) that start an MCP server. The version you pinned and tools with extra
   options stay as they are. Close programs that use the tool first: stopping the update while files are
   being replaced can break it. The packages it needs are updated too, and may run their own code. After the
   update, reconnect the servers or start a new session. Wega restarts nothing.
 - **Ollama models.** **Download again…** gets the current content of the same model name. The Ollama server
   must be running. If the size is unknown, that needs a separate consent. When Wega loses the connection, it
   says so and does not try again by itself. It removes no model data and reloads no model.
+
+The **Update rule** menu of such an item can tell Wega not to offer its updates. A saved rule stops an update,
+never an undo.
 
 The result comes from reading the item again, so **Not confirmed** means that Wega could not prove what is
 installed now. It does not mean that the update failed.

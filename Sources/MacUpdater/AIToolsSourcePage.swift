@@ -51,6 +51,12 @@ struct AIToolsSourceEntry: Equatable, Identifiable, Sendable {
     var secondAction: AIToolsSourceAction?
     /// What a saved rule names; `nil` where no rule applies.
     var item: AIToolsItem?
+
+    /// What the rule menu of the details panel is for: something Wega itself can update from here.
+    var ruledItem: AIToolsItem? {
+        guard case .change(.update(let item)) = action else { return nil }
+        return item
+    }
 }
 
 struct AIToolsSourceBadge: Equatable, Sendable {

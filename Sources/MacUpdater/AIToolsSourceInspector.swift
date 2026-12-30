@@ -50,6 +50,7 @@ struct AIToolsSourceInspector: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            if let item = entry.ruledItem { AIToolsRuleMenu(item: item) }
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)

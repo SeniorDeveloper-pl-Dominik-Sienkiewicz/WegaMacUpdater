@@ -21,7 +21,7 @@ them verbatim under the new version heading, so that step is never done by hand 
 - **Skill updates with undo:** A skill installed by the Skills CLI 1.13.1, or kept in its own Git clone, can be updated one at a time. Wega shows the version and asks first, leaves edited, shared and diverged copies alone, and reports success only after reading the skill again. Before a Skills CLI update Wega keeps a private copy for 7 days, so you can undo it unless the skill was edited later.
 - **uv tools behind MCP servers:** A program installed by `uv tool` that starts an MCP server can be updated on its own. Wega names every server and client that uses a package, and after an update tells you to reconnect. It never restarts a server.
 - **Ollama models:** A model can be downloaded again when its name points to newer content, one at a time and only after you agree. A download of unknown size needs a separate consent. Wega removes no model data, and can't bring the earlier version back.
-- **Rules and history for plugins:** Update rules can skip or hold a plugin's version, and **Undo updates** lists plugin updates, including ones whose result Wega could not confirm.
+- **Rules and history for AI tools:** Update rules can skip or hold a plugin's version and stop updates of a skill, a uv tool or a model, and **Undo updates** lists plugin updates, including ones whose result Wega could not confirm.
 - **Agent programs after an update:** When a Homebrew or npm update of an agent program finishes, the summary says so if an older or different copy still runs under its command.
 
 ### Fixed

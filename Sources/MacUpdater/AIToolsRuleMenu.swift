@@ -5,8 +5,9 @@ import MacUpdaterCore
 /// still holds, and "Cofnij" for the change just made.
 struct AIToolsRuleMenu: View {
     let item: AIToolsItem
-    let installed: AIToolsInstalledFacts
-    let offered: AIToolsFact?
+    /// `nil` where the page does not read it: then nothing can be pinned here, nor set against a rule.
+    var installed: AIToolsInstalledFacts?
+    var offered: AIToolsFact?
 
     @EnvironmentObject private var scan: ScanStore
     @EnvironmentObject private var policies: UpdatePolicyStore
@@ -15,7 +16,9 @@ struct AIToolsRuleMenu: View {
         let entry = policies.entries[item.key]
         return VStack(alignment: .leading, spacing: 8) {
             Menu(tr("Reguła aktualizacji")) {
-                ForEach(AIToolsRuleChoice.available(for: item, installed: installed, offered: offered), id: \.self) { choice in
+                ForEach(AIToolsRuleChoice.available(
+                    for: item, installed: installed ?? .init(version: nil, gitCommitSha: nil), offered: offered
+                ), id: \.self) { choice in
                     Button(choice.title) { scan.applyAIToolsRule(choice, to: item) }
                 }
                 if let entry {
@@ -28,8 +31,9 @@ struct AIToolsRuleMenu: View {
             if let entry {
                 Text(AIToolsRuleText.description(of: entry))
                     .fixedSize(horizontal: false, vertical: true)
-                let standing = AIToolsItemRules.standing(of: item, installed: installed, rules: policies.entries)
-                if let words = AIToolsRuleText.standing(standing) {
+                if let installed, let words = AIToolsRuleText.standing(
+                    AIToolsItemRules.standing(of: item, installed: installed, rules: policies.entries)
+                ) {
                     Text(words).fixedSize(horizontal: false, vertical: true)
                 }
             }

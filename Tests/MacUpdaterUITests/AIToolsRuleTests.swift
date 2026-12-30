@@ -24,6 +24,16 @@ struct AIToolsRuleTests {
         #expect(AIToolsRuleText.listed(entry).displayName == name)
     }
 
+    @Test func onlyWhatWegaCanUpdateFromAPageHasARuleMenuThere() {
+        let model = AIToolsItem.model(name: "llama3.2:3b")
+        func entry(_ action: AIToolsSourceAction?) -> AIToolsSourceEntry {
+            AIToolsSourceEntry(id: "a", name: "a", explanation: "", action: action, item: model)
+        }
+        #expect(entry(.change(.update(model))).ruledItem == model)
+        #expect(entry(.change(.undo(UUID()))).ruledItem == nil)
+        #expect(entry(nil).ruledItem == nil)
+    }
+
     @Test func aDamagedKeyGetsTheNeutralLabelAndKeepsItsStoredName() {
         let entry = UpdatePolicyEntry(key: "ai:future:thing", displayName: "stored", policy: .ignored)
         #expect(RuleSubject.source(entry.key) == "Narzędzia AI")

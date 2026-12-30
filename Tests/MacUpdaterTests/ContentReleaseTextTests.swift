@@ -175,6 +175,8 @@ struct ContentReleaseTextTests {
             "## 1.1.0..1.4.0\n- many\n## 1.0.5\n- one\n",
             "## 1.2.0\n- two\n### 1.0.0 - First\n- old\n",
             "# one\n## 1.2.0\n- two\n# other\n## 1.1.0\n- not ours\n",
+            "## one\n## 1.2.0\n- two\n## other\n## 1.1.0\n- not ours\n",
+            "# 1.2.0\n- two\n## other\n## 1.1.1\n- not ours\n",
             "## @scope/one@1.2.0\n- two\n## other 1.1.0\n- one\n",
         ]
         for text in cases {
@@ -225,6 +227,33 @@ struct ContentReleaseTextTests {
             try file.truncate(atOffset: 17 * 1024 * 1024)
             try file.close()
         } == .unreadable)
+    }
+
+    @Test func aChangelogAboveTheSizeLimitIsNotRead() throws {
+        let section = "## 1.2.0\n- two\n## 1.0.0\n"
+        let limit = 256 * 1024
+        let whole = section + String(repeating: "a", count: limit - section.utf8.count)
+
+        #expect(try read(["CHANGELOG.md": whole]) == .described("## 1.2.0\n- two", isCut: false))
+        #expect(try read(["CHANGELOG.md": whole + "a"]) == .unreadable)
+    }
+
+    @Test func aCancelledReadingStops() async throws {
+        let release = try await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try read(["CHANGELOG.md": "## 1.2.0\n- two\n"])
+        }.value
+
+        #expect(release == .notDescribed)
+    }
+
+    @Test func usualHeadingsBetweenReleasesDoNotHideThem() throws {
+        for title in ["Unreleased", "Bug Fixes", "🚀 Features", "BREAKING CHANGES"] {
+            let changelog = "# 1.2.0\n- two\n# \(title)\n# 1.0.0\n- old\n"
+            #expect(try read(["CHANGELOG.md": changelog]) == .described("# 1.2.0\n- two", isCut: false), "\(title)")
+        }
+        let nested = "## 1.2.0\n### Anything\n- two"
+        #expect(try read(["CHANGELOG.md": nested + "\n## 1.0.0\n- old\n"]) == .described(nested, isCut: false))
     }
 
     @Test func aLongDescriptionIsCutAtALine() throws {

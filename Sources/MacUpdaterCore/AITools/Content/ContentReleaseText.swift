@@ -7,6 +7,7 @@ enum ContentReleaseText {
     private static let fileStems: Set<String> = ["changelog", "changes"]
     private static let fileExtensions: Set<String> = ["", "markdown", "md", "txt"]
     private static let characterLimit = 20_000
+    private static let fileSizeLimit = 256 * 1024
 
     /// The lines from one heading to the next that starts another part.
     private struct Section {
@@ -40,7 +41,7 @@ enum ContentReleaseText {
         } catch {
             return .unreadable
         }
-        guard let text = String(data: data, encoding: .utf8), !text.utf8.contains(0) else { return .unreadable }
+        guard data.count <= fileSizeLimit, let text = String(data: data, encoding: .utf8), !text.utf8.contains(0) else { return .unreadable }
         guard let sections = sections(of: plain(text)) else { return .notDescribed }
         return described(sections, after: installed, upTo: candidate)
     }
@@ -89,7 +90,8 @@ enum ContentReleaseText {
 
     /// The parts of the file in its order. The shallowest heading that is plainly a release sets the level
     /// of releases: a deeper one with a title of its own is text of the release above it. `nil` when a
-    /// code block or a comment never ends, or it cannot be told which releases a heading is about.
+    /// code block or a comment never ends, it cannot be told which releases a heading is about, or the
+    /// task was cancelled.
     private static func sections(of text: String) -> [Section]? {
         guard let lines = headedLines(of: text) else { return nil }
         let headings = lines.compactMap(\.heading)
@@ -99,19 +101,22 @@ enum ContentReleaseText {
 
         var sections: [Section] = []
         var hasRelease = false
-        var isInAnotherPart = false
+        var otherPartLevel: Int?
         for (line, heading) in lines {
             if let heading {
+                if heading.naming == nil, hasRelease, heading.level < releaseLevel || !heading.isUsualBesideReleases {
+                    otherPartLevel = min(heading.level, otherPartLevel ?? heading.level)
+                }
                 switch part(startedBy: heading, releaseLevel: releaseLevel) {
                 case .undecidable: return nil
                 case .text: break
                 case .section(let owner):
                     if case .release = owner {
-                        // Below a higher heading the releases may be those of another package.
-                        guard !isInAnotherPart else { return nil }
+                        // Below or beside a heading that names something else, such as another package,
+                        // the release may be that one's.
+                        if let level = otherPartLevel, level <= heading.level { return nil }
                         hasRelease = true
-                    } else if hasRelease, heading.level < releaseLevel {
-                        isInAnotherPart = true
+                        otherPartLevel = nil
                     }
                     sections.append(Section(owner: owner, lines: []))
                 }
@@ -150,6 +155,7 @@ enum ContentReleaseText {
         var fence: String?
         var isComment = false
         for (index, line) in lines.enumerated() {
+            guard !Task.isCancelled else { return nil }
             let bare = line.drop(while: \.isWhitespace)
             var heading: ContentReleaseHeading?
             if let open = fence {
@@ -158,7 +164,7 @@ enum ContentReleaseText {
                 isComment = !line.contains("-->")
             } else if let opened = openedFence(bare) {
                 fence = opened
-            } else if opensComment(line) {
+            } else if ContentReleaseComment.staysOpen(after: Array(line.utf8)) {
                 isComment = true
             } else if isLinkDefinition(line) {
                 continue
@@ -176,13 +182,6 @@ enum ContentReleaseText {
         let marks = line.prefix { $0 == mark }
         guard marks.count >= 3, mark == "~" || !line.dropFirst(marks.count).contains("`") else { return nil }
         return String(marks)
-    }
-
-    private static func opensComment(_ line: String) -> Bool {
-        guard line.contains("<!--") else { return false }
-        let line = line.replacingOccurrences(of: #"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)"#, with: "", options: .regularExpression)
-        guard let start = line.range(of: "<!--", options: .backwards) else { return false }
-        return !line[start.upperBound...].contains("-->")
     }
 
     private static func isLinkDefinition(_ line: String) -> Bool {

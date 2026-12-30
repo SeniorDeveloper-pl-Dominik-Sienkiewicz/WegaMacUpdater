@@ -32,6 +32,21 @@ struct ContentReleaseHeading {
         Self.matches(title, #"^\[?unreleased\b"#)
     }
 
+    /// A heading that groups changes or announces the next release, and so names no other package.
+    var isUsualBesideReleases: Bool {
+        let words = title.lowercased().replacing("\u{2019}", with: "'").split { !$0.isLetter && $0 != "'" }
+        return isUnreleased || Self.usualTitles.contains(words.joined(separator: " "))
+    }
+
+    private static let usualTitles: Set<String> = [
+        "added", "changed", "deprecated", "removed", "fixed", "security",
+        "breaking", "breaking changes", "bug fixes", "changes", "code refactoring", "continuous integration",
+        "contributors", "dependencies", "documentation", "enhancements", "features", "fixes", "highlights",
+        "improvements", "internal changes", "migration", "migration guide", "migration notes", "miscellaneous chores",
+        "new contributors", "new features", "notes", "other changes", "performance", "performance improvements",
+        "reverts", "upcoming", "upgrade notes", "what's changed", "what's new",
+    ]
+
     // MARK: - Patterns
 
     private static let start = #"^\[?(?:(?:version|release)\s+)?v?"#

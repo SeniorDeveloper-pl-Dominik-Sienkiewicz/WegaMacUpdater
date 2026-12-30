@@ -41,7 +41,8 @@ enum ContentTextDifference {
               !old.files.isEmpty, !new.files.isEmpty else { return ([], false) }
 
         let withheld = Withheld(
-            declared: ContentComparison.Declarations.compare(installed, new: target, files: files).sources
+            declared: ContentComparison.Declarations.compare(installed, new: target, files: files).sources,
+            trees: [old, new]
         )
         var found: [AIToolsFileText] = []
         var isComplete = old.isComplete && new.isComplete
@@ -77,7 +78,7 @@ enum ContentTextDifference {
                 kind = .changed
             }
             guard found.count < limits.files else { return (found, false) }
-            let (content, mayShowKeptLines) = withheld.contains(path, in: [installed, target])
+            let (content, mayShowKeptLines) = withheld.contains(path)
                 ? (.withheld, false) : content(before, after, limits: limits, budget: &budget)
             found.append(AIToolsFileText(name: path, kind: kind, content: content, mayShowKeptLines: mayShowKeptLines))
         }

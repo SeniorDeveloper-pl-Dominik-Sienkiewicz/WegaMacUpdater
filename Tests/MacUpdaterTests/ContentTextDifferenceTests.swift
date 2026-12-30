@@ -166,6 +166,8 @@ struct ContentTextDifferenceTests {
         "settings.json", ".claude/settings.local.json", "a/b/.env", ".Env.Local", "prod.env", ".envrc", ".npmrc", "a/.netrc", "_netrc",
         ".pypirc", ".git-credentials", ".aws/credentials", ".ssh/config", "certs/Server.PEM", "server.key", "a/id_ed25519", "store.p12",
         "deploy.yaml", "app.toml", "secrets.txt", "settings.json.bak", ".mcp.json~", "secrets/prod.txt",
+        ".env-prod", ".env_local", "settings.json_bak", "env", "token.txt", "api_key.txt", "apiKey.txt", "aws_credentials",
+        "secrets.py", "old-id_rsa", ".npmrc-old", "kube-config",
     ])
     func aFileThatCanHoldKeysIsListedWithoutItsContent(_ path: String) throws {
         let old = ["k": "k", path: "OLD=1\n"], new = ["k": "k", path: "NEW=1\n"]
@@ -180,6 +182,7 @@ struct ContentTextDifferenceTests {
 
     @Test(arguments: [
         "README.md", "hooks/run.sh", "src/config.ts", "vite.config.js", "tokenizer.py", "environment.md", "skills/keys/SKILL.md", "Makefile",
+        "token-counter.py", "keyboard.ts", "secret-scanning/SKILL.md", "api-key.md", "environment.txt", "monkey", "LICENSE",
     ])
     func aFileOfAnotherKindIsShown(_ path: String) throws {
         let fixture = try Fixture(installed: ["k": "k"], target: ["k": "k", path: "a\n"])
@@ -204,6 +207,38 @@ struct ContentTextDifferenceTests {
         )
 
         #expect(try fixture.compare().files == [FileText(name: "notes.md", kind: .added, content: .withheld)])
+    }
+
+    @Test(arguments: [(".aws/work", "a.md", ".aws/work"), ("Servers.txt", "a.md", "Servers.txt"), (".aws/work", "docs", ".aws")])
+    func aLinkIsJudgedByTheWholePlaceItLeadsTo(file: String, link: String, destination: String) throws {
+        let content = [
+            ".claude-plugin/plugin.json": #"{"name": "p", "mcpServers": "./Servers.txt"}"#, "Servers.txt": "{}", ".aws/work": "a",
+        ]
+        let fixture = try Fixture(installed: content, target: content)
+        try FileManager.default.createSymbolicLink(
+            atPath: fixture.target.appending(path: link).path, withDestinationPath: destination
+        )
+
+        let files = try fixture.compare().files
+
+        #expect(files.count == 1)
+        #expect(files.allSatisfy { $0.name.hasPrefix(link) && $0.content == .withheld })
+    }
+
+    @Test(arguments: [".env", "Servers.txt"])
+    func whatAWithheldNameLeadsToIsWithheldUnderItsOwnNameToo(_ link: String) throws {
+        let manifest = #"{"name": "p", "mcpServers": "./Servers.txt"}"#
+        let fixture = try Fixture(
+            installed: [".claude-plugin/plugin.json": manifest, "Plain.txt": "{}"],
+            target: [".claude-plugin/plugin.json": manifest, "Plain.txt": #"{"mcpServers": {}}"#]
+        )
+        for folder in [fixture.installed, fixture.target] {
+            try FileManager.default.createSymbolicLink(atPath: folder.appending(path: link).path, withDestinationPath: "Plain.txt")
+        }
+
+        #expect(try fixture.compare().files == [link, "Plain.txt"].sorted().map {
+            FileText(name: $0, kind: .changed, content: .withheld)
+        })
     }
 
     @Test(arguments: ["", "RSA ", "OPENSSH "], [true, false])

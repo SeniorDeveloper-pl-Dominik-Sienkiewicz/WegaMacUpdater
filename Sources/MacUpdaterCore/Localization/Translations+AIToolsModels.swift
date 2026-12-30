@@ -41,9 +41,11 @@ extension Translations {
             "If I know the size of a download in advance, I won't start it, because I can't check whether it fits.",
         "Ta Ollama odpowiada teraz na tym Macu. Nie sprawdzam tutaj, czy jest nowsza wersja.":
             "This Ollama is answering on this Mac now. I don't check here whether there is a newer version.",
-        "Nie znalazłam jej w Homebrew, więc jej nie zaktualizuję.": "I didn't find it in Homebrew, so I won't update it.",
+        "Nie znalazłam jej wśród programów z Homebrew.": "I didn't find it among the programs from Homebrew.",
         "Ollama jest ustawiona na inny adres niż ten, o który mogę pytać na tym Macu, więc o nic jej nie pytam.":
             "Ollama is set to an address other than the ones I may ask on this Mac, so I ask it nothing.",
+        "Nie udało mi się ustalić, pod jakim adresem działa Ollama, więc o nic jej nie pytam.":
+            "I couldn't find out at which address Ollama runs, so I ask it nothing.",
         "To, co odpowiada w miejscu Ollamy, odsyła mnie gdzie indziej. Nie idę tam.":
             "What answers in Ollama's place sends me somewhere else. I don't go there.",
         "Ollama nie odpowiedziała na czas.": "Ollama didn't answer in time.",

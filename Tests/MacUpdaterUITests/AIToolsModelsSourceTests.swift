@@ -13,7 +13,7 @@ struct AIToolsModelsSourceTests {
         kind: .local)
 
     private static let failures: [OllamaModelListFailure] = [
-        .addressNotLocal, .redirected, .timedOut, .answerTooLarge, .unexpectedStatus(503), .unreadableAnswer,
+        .addressNotLocal, .addressUnknown, .redirected, .timedOut, .answerTooLarge, .unexpectedStatus(503), .unreadableAnswer,
         .connectionFailed,
     ]
 
@@ -117,7 +117,7 @@ struct AIToolsModelsSourceTests {
 
         #expect(shown.map(\.version) == ["0.40.1", "0.40.2", nil])
         #expect(shown.map(\.action) == [nil, .showUpdate(key: "f:ollama"), .showUpdate(key: "c:ollama-app")])
-        #expect(shown.allSatisfy { $0.ruledItem == nil && !$0.explanation.contains("Nie znalazłam jej w Homebrew") })
+        #expect(shown.allSatisfy { $0.ruledItem == nil && !$0.explanation.contains("Nie znalazłam jej") })
         #expect(shown[2].explanation.contains("Nie udało mi się odczytać jej wersji."))
     }
 
@@ -127,7 +127,8 @@ struct AIToolsModelsSourceTests {
         #expect(entry.version == nil)
         #expect(entry.action == nil)
         #expect(entry.explanation.contains("Nie udało mi się odczytać jej wersji."))
-        #expect(entry.explanation.contains("Nie znalazłam jej w Homebrew"))
+        #expect(entry.explanation.contains("Nie znalazłam jej wśród programów z Homebrew."))
+        #expect(!entry.explanation.contains("nie zaktualizuję"))
         #expect(entry.explanation.contains("Nie sprawdzam tutaj, czy jest nowsza wersja."))
     }
 
@@ -219,12 +220,14 @@ struct AIToolsModelsSourceTests {
         try FileManager.default.createDirectory(
             at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("abc".utf8).write(to: manifest)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1_798_621_200)], ofItemAtPath: manifest.path)
         let digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         let address = try #require(URL(string: "http://127.0.0.1:11500"))
         let source = AIToolsModelsSource(
-            settings: { OllamaSettings(address: address, modelsFolders: [folder]) },
+            settings: { OllamaSettings(address: .thisMac(address), modelsFolders: [folder]) },
             transport: StubOllamaAnswer(port: 11500, bodies: [
-                "/api/tags": #"{"models":[{"name":"m:1b","size":10,"digest":"\#(digest)"}]}"#,
+                "/api/tags": #"{"models":[{"name":"m:1b","size":10,"digest":"\#(digest)","modified_at":"2026-12-30T09:00:00Z"}]}"#,
                 "/api/version": #"{"version":"0.40.1"}"#,
             ]),
             packages: { [] },
@@ -240,7 +243,7 @@ struct AIToolsModelsSourceTests {
 
     @Test func anotherAddressIsRefusedAndNotShown() async {
         let source = AIToolsModelsSource(
-            settings: { OllamaSettings(address: nil, modelsFolders: []) },
+            settings: { OllamaSettings(address: .elsewhere, modelsFolders: []) },
             transport: StubOllamaAnswer(port: 11434, bodies: [:]), packages: { [] }, probe: { _ in nil })
 
         let page = await source.read().page()

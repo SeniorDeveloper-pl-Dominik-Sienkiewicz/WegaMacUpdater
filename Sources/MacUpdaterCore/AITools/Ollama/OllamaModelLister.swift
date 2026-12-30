@@ -12,22 +12,21 @@ public struct OllamaModelLister: Sendable {
         return components.url
     }
 
-    private let address: @Sendable () async -> URL?
+    private let address: OllamaAddress
     private let transport: HTTPTransport
 
     public init(address: URL? = defaultAddress, transport: HTTPTransport = OllamaModelTransport()) {
-        self.init(address: { address }, transport: transport)
+        self.init(address: address.map(OllamaAddress.thisMac) ?? .elsewhere, transport: transport)
     }
 
-    /// `address` is asked before every request.
-    public init(address: @escaping @Sendable () async -> URL?, transport: HTTPTransport = OllamaModelTransport()) {
+    public init(address: OllamaAddress, transport: HTTPTransport = OllamaModelTransport()) {
         self.address = address
         self.transport = transport
     }
 
     /// `nil` when the server gives no text of the shape of a version.
     public func version() async throws -> String? {
-        guard let url = Self.url("/api/version", at: await address()) else { return nil }
+        guard case .thisMac(let server) = address, let url = Self.url("/api/version", at: server) else { return nil }
         do {
             let (data, response) = try await transport.data(for: URLRequest(url: url))
             guard (response as? HTTPURLResponse)?.statusCode == 200,
@@ -42,7 +41,10 @@ public struct OllamaModelLister: Sendable {
     }
 
     public func list() async throws -> OllamaModelListing {
-        guard let url = Self.url("/api/tags", at: await address()) else { return Self.failed(.addressNotLocal) }
+        if address == .unreadable { return Self.failed(.addressUnknown) }
+        guard case .thisMac(let server) = address, let url = Self.url("/api/tags", at: server) else {
+            return Self.failed(.addressNotLocal)
+        }
         do {
             let (data, response) = try await transport.data(for: URLRequest(url: url))
             return Self.listing(data, response)
@@ -109,6 +111,7 @@ public struct OllamaModelLister: Sendable {
 
         private enum Key: String, CodingKey {
             case name, size, digest, details
+            case modifiedAt = "modified_at"
             case remoteModel = "remote_model"
             case remoteHost = "remote_host"
         }
@@ -138,7 +141,8 @@ public struct OllamaModelLister: Sendable {
                 .ownVariant(base: parent)
             }
             model = OllamaModel(
-                name: name, sizeInBytes: size, digest: try? row.decode(String.self, forKey: .digest), kind: kind
+                name: name, sizeInBytes: size, digest: try? row.decode(String.self, forKey: .digest), kind: kind,
+                manifestTime: (try? row.decode(String.self, forKey: .modifiedAt)).flatMap { OllamaFileTime($0) }
             )
         }
     }

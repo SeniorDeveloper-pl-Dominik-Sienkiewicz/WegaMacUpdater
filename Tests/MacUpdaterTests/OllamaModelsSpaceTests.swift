@@ -70,6 +70,7 @@ struct OllamaModelsSpaceTests {
         let digest = try disk.write("outside", "content")
         try disk.write("big/manifests/registry.ollama.ai/library/m/1b", "content")
         try disk.link("big/manifests/registry.ollama.ai/library/m/2b", to: "outside")
+        try disk.setTime(of: "big/manifests/registry.ollama.ai/library/m/2b", ModelsDisk.usualTime)
 
         #expect(disk.measured([model("../../../../outside:x", digest)], ["big"]) == .folderUnknown)
         #expect(disk.measured([model("m:2b", digest)], ["big"]) == .folderUnknown)
@@ -94,29 +95,59 @@ struct OllamaModelsSpaceTests {
         #expect(OllamaModelsSpace.found(freeBytes: bytes).freeBytes == nil)
     }
 
-    @Test func aDownloadIsHeldAgainstTheProvenDiskAndNoOther() async throws {
+    /// The texts are what Go writes for the time of a file, down to the nanosecond.
+    @Test(arguments: [
+        ("2026-12-30T10:00:00.123456789+01:00", 123_456_789, true),
+        ("2026-12-30T09:00:00.123456789Z", 123_456_789, true),
+        ("2026-12-30T09:00:00.12Z", 120_000_000, true),
+        ("2026-12-30T09:00:00Z", 0, true),
+        ("2026-12-30T09:00:00.123456788Z", 123_456_789, false),
+        ("2026-12-30T10:00:00.123456789Z", 123_456_789, false),
+        ("2026-12-30", 0, false),
+    ])
+    func aCopyWrittenAtAnotherTimeIsNotTheFolderOfTheServer(text: String, nanoseconds: Int, isProven: Bool) throws {
         let disk = try ModelsDisk()
         defer { disk.remove() }
-        let digest = try disk.write("big/manifests/registry.ollama.ai/library/m/1b", "content")
-        let answer = #"{"models":[{"name":"m:1b","digest":"\#(digest)"}]}"#
-        func bytes(among folders: [String], address: URL? = OllamaModelLister.defaultAddress) async -> Int64? {
-            await OllamaChangeConditions.availableBytes(
-                settings: OllamaSettings(address: address, modelsFolders: folders.map(disk.url)),
-                transport: FakeHTTPTransport([.success(.init(data: Data(answer.utf8), status: 200, headers: [:]))]),
-                probe: { _ in 7 })
+        let path = "big/manifests/registry.ollama.ai/library/m/1b"
+        let digest = try disk.write(path, "content")
+        try disk.setTime(of: path, OllamaFileTime(seconds: 1_798_621_200, nanoseconds: nanoseconds))
+        let model = OllamaModel(
+            name: "m:1b", sizeInBytes: 1, digest: digest, kind: .local, manifestTime: OllamaFileTime(text))
+
+        #expect(disk.measured([model], ["big"]) == (isProven ? .found(freeBytes: 7) : .folderUnknown))
+    }
+
+    /// Ollama 0.40 keeps a link to the content and gives the time of the link.
+    @Test func theTimeOfALinkedManifestIsTheOneOfTheLink() throws {
+        let disk = try ModelsDisk()
+        defer { disk.remove() }
+        let (link, content) = ("big/manifests-v2/ollama.com/library/m/1b", "big/blobs/content")
+        let digest = try disk.write(content, "content")
+        try disk.write("big/manifests-v2/ollama.com/library/m/other", "other")
+        try disk.link(link, to: content)
+        let ofLink = OllamaFileTime(seconds: 2, nanoseconds: 2)
+        let ofContent = OllamaFileTime(seconds: 1, nanoseconds: 1)
+        try disk.setTime(of: link, ofLink)
+        try disk.setTime(of: content, ofContent)
+        func space(at time: OllamaFileTime?) -> OllamaModelsSpace {
+            disk.measured(
+                [OllamaModel(name: "m:1b", sizeInBytes: 1, digest: digest, kind: .local, manifestTime: time)], ["big"])
         }
 
-        #expect(await bytes(among: ["other", "big"]) == 7)
-        #expect(await bytes(among: ["other"]) == nil)
-        #expect(await bytes(among: ["big"], address: nil) == nil)
+        #expect(space(at: ofLink) == .found(freeBytes: 7))
+        #expect(space(at: ofContent) == .folderUnknown)
+        #expect(space(at: nil) == .folderUnknown)
     }
 
     private func model(_ name: String, _ digest: String?) -> OllamaModel {
-        OllamaModel(name: name, sizeInBytes: 1, digest: digest, kind: .local)
+        OllamaModel(name: name, sizeInBytes: 1, digest: digest, kind: .local, manifestTime: ModelsDisk.usualTime)
     }
 }
 
 private struct ModelsDisk {
+    /// Every file gets it, so that a test of the content is not decided by the time.
+    static let usualTime = OllamaFileTime(seconds: 1_700_000_000, nanoseconds: 5)
+
     private let root: URL
 
     init() throws {
@@ -137,7 +168,15 @@ private struct ModelsDisk {
         let file = URL(filePath: "\(root.path)/\(path)")
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: file)
+        try setTime(of: path, Self.usualTime)
         return SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func setTime(of path: String, _ time: OllamaFileTime) throws {
+        let value = timespec(tv_sec: time.seconds, tv_nsec: time.nanoseconds)
+        guard utimensat(AT_FDCWD, "\(root.path)/\(path)", [value, value], AT_SYMLINK_NOFOLLOW) == 0 else {
+            throw CocoaError(.fileWriteUnknown)
+        }
     }
 
     func link(_ path: String, to target: String) throws {

@@ -9,6 +9,8 @@ public enum OllamaModelListing: Equatable, Sendable {
 
 public enum OllamaModelListFailure: Equatable, Sendable {
     case addressNotLocal
+    /// Where Ollama is set to answer could not be read.
+    case addressUnknown
     case redirected
     case timedOut
     case answerTooLarge

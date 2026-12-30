@@ -18,12 +18,17 @@ public struct OllamaModel: Equatable, Sendable {
     /// Identifies the listed content; it has no order.
     public let digest: String?
     public let kind: Kind
+    /// When the server's own file for this name was written; `nil` when it does not say.
+    public let manifestTime: OllamaFileTime?
 
-    public init(name: String, sizeInBytes: Int64?, digest: String?, kind: Kind) {
+    public init(
+        name: String, sizeInBytes: Int64?, digest: String?, kind: Kind, manifestTime: OllamaFileTime? = nil
+    ) {
         self.name = name
         self.sizeInBytes = sizeInBytes
         self.digest = digest
         self.kind = kind
+        self.manifestTime = manifestTime
     }
 
     /// A download by the name of the user's own variant could replace it with another model.

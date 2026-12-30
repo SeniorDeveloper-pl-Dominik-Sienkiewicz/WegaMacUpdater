@@ -2,7 +2,8 @@ import CryptoKit
 import Foundation
 
 /// The free space where Ollama keeps its models. The server does not say where that is, so a folder
-/// counts only when the models it lists are found there.
+/// counts only when the models it lists are found there, written at the times the server gives. A copy
+/// made with its times kept passes too, when the server alone knows of the real folder.
 public enum OllamaModelsSpace: Equatable, Sendable {
     case folderUnknown
     /// `nil` when the volume does not tell.
@@ -34,19 +35,21 @@ public enum OllamaModelsSpace: Equatable, Sendable {
         let files = ClaudeProfileFiles(root: folder)
         guard let root = try? files.folder(at: folder.path) else { return false }
         return models.allSatisfy { model in
-            guard let digest = model.digest?.replacing("sha256:", with: "", maxReplacements: 1).lowercased(),
-                  let content = manifest(of: model.name, files: files, root: root) else { return false }
-            return SHA256.hash(data: content).map { String(format: "%02x", $0) }.joined() == digest
+            guard let time = model.manifestTime, let digest = model.digest?.replacing("sha256:", with: "", maxReplacements: 1).lowercased(),
+                  let (path, content) = manifest(of: model.name, files: files, root: root) else { return false }
+            // The server gives the time of the link when the manifest is one.
+            return OllamaFileTime(ofFileAt: "\(root.path)/\(path)") == time
+                && SHA256.hash(data: content).map { String(format: "%02x", $0) }.joined() == digest
         }
     }
 
     /// The first place that has the file decides, as it does for Ollama.
     private static func manifest(
         of name: String, files: ClaudeProfileFiles, root: ClaudeProfileFiles.Folder
-    ) -> Data? {
+    ) -> (path: String, content: Data)? {
         for path in manifestPaths(of: name) {
             do throws(ClaudeProfileFiles.Refusal) {
-                return try files.read(path, in: root)
+                return (path, try files.read(path, in: root))
             } catch {
                 guard error == .missing else { return nil }
             }

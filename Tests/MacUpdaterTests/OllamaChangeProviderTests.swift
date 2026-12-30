@@ -26,15 +26,21 @@ struct OllamaChangeProviderTests {
         tags(row(name, digest), row("qwen3:8b", other))
     }
 
+    private static func set(to host: String) -> OllamaSettings {
+        OllamaSettings(
+            address: OllamaSettings.address(host: host).map(OllamaAddress.thisMac) ?? .elsewhere, modelsFolders: [])
+    }
+
     private func provider(
         tags: StubOllamaHTTP = usualTags(), registry: StubOllamaHTTP = StubOllamaHTTP(body: manifest),
         stream: StubOllamaStream = StubOllamaStream(), clock: OllamaPullClock = .awake(), freeBytes: Int64? = 1_000,
-        network: NetworkCondition = .unrestricted
+        network: NetworkCondition = .unrestricted,
+        settings: @escaping @Sendable () async -> OllamaSettings = { set(to: "") }
     ) -> OllamaChangeProvider {
         OllamaChangeProvider(
-            lister: OllamaModelLister(transport: tags), registry: OllamaRegistry(transport: registry),
+            settings: settings, transport: tags, registry: OllamaRegistry(transport: registry),
             pull: OllamaPull(transport: stream, clock: clock),
-            conditions: {
+            conditions: { _, _ in
                 OllamaChangeConditions(
                     availableBytes: freeBytes, network: network, power: .plugged, configuration: Self.configuration)
             }
@@ -52,25 +58,103 @@ struct OllamaChangeProviderTests {
 
     // MARK: - The address
 
-    @Test func theDownloadIsAskedOfTheServerThatOllamaIsSetTo() async {
+    @Test func theDownloadIsAskedOfTheServerItIsGiven() async throws {
         let stream = StubOllamaStream([#"{"status":"success"}"#])
-        let pull = OllamaPull(transport: stream, address: { URL(string: "http://127.0.0.1:4567") })
+        let server = try #require(URL(string: "http://127.0.0.1:4567"))
 
-        let end = await pull.run(model: Self.name, expected: []) { _ in }
+        let end = await OllamaPull(transport: stream).run(model: Self.name, at: server, expected: []) { _ in }
 
         #expect(end == .done)
         #expect(stream.requests.map(\.url?.absoluteString) == ["http://127.0.0.1:4567/api/pull"])
     }
 
-    @Test(arguments: ["http://192.168.1.5:11434", nil])
-    func noDownloadIsAskedOfAnotherComputer(address: String?) async {
+    @Test(arguments: ["http://192.168.1.5:11434", "https://127.0.0.1:11434"])
+    func noDownloadIsAskedOfAnotherComputer(address: String) async throws {
         let stream = StubOllamaStream([#"{"status":"success"}"#])
-        let pull = OllamaPull(transport: stream, address: { address.flatMap(URL.init(string:)) })
+        let server = try #require(URL(string: address))
 
-        let end = await pull.run(model: Self.name, expected: []) { _ in }
+        let end = await OllamaPull(transport: stream).run(model: Self.name, at: server, expected: []) { _ in }
 
         #expect(end == .couldNotStart)
         #expect(stream.requests.isEmpty)
+    }
+
+    @Test func oneChangeStaysAtOneServer() async throws {
+        let tags = Self.usualTags()
+        let stream = StubOllamaStream([#"{"status":"success"}"#])
+        let provider = provider(tags: tags, stream: stream, settings: { Self.set(to: ":4567") })
+
+        let plan = try await plan(provider)
+        let end = await provider.perform(plan, operation: UUID()) { _ in }
+        let after = try await provider.state(after: plan)
+
+        #expect(end == .done)
+        #expect(after == AIToolsChangeState(revision: Self.old))
+        #expect(tags.requests.map(\.url?.port) == [4567, 4567])
+        #expect(stream.requests.map(\.url?.port) == [4567])
+        #expect(!plan.evidence.contains { $0.contains("4567") || $0.contains("127.0.0.1") })
+    }
+
+    @Test(arguments: [":7654", "example.invalid", nil])
+    func aServerThatChangedAfterTheApprovalGetsNoDownloadAndProvesNothing(host: String?) async throws {
+        let current = Mutex(Self.set(to: ":4567"))
+        let tags = Self.usualTags()
+        let stream = StubOllamaStream([#"{"status":"success"}"#])
+        let provider = provider(tags: tags, stream: stream, settings: { current.withLock { $0 } })
+        let approved = try await plan(provider)
+
+        current.withLock { $0 = host.map(Self.set) ?? OllamaSettings(address: .unreadable, modelsFolders: []) }
+        let end = await provider.perform(approved, operation: UUID()) { _ in }
+        let after = try await provider.state(after: approved)
+
+        #expect(end == .couldNotStart)
+        #expect(after == nil)
+        #expect(stream.requests.isEmpty)
+        #expect(tags.requests.map(\.url?.port) == [4567])
+        #expect(try await finding(provider) != .ready(approved))
+    }
+
+    /// The setting moves on while the change starts; the check and the download use one read of it.
+    @Test func theServerThatWasCheckedIsTheOneThatIsAsked() async throws {
+        let reads = Mutex(0)
+        let stream = StubOllamaStream([#"{"status":"success"}"#])
+        let provider = provider(stream: stream, settings: {
+            let read = reads.withLock { $0 += 1; return $0 }
+            return Self.set(to: read <= 2 ? ":4567" : ":7654")
+        })
+
+        let end = await provider.perform(try await plan(provider), operation: UUID()) { _ in }
+
+        #expect(end == .done)
+        #expect(stream.requests.map(\.url?.port) == [4567])
+    }
+
+    @Test(arguments: [OllamaAddress.unreadable, .elsewhere])
+    func withoutAnAddressOfThisMacNothingIsAsked(address: OllamaAddress) async throws {
+        let tags = Self.usualTags()
+        let provider = provider(tags: tags, settings: { OllamaSettings(address: address, modelsFolders: []) })
+
+        #expect(try await finding(provider) == .blocked(.unreadable))
+        #expect(try await provider.state(of: .model(name: Self.name)) == nil)
+        #expect(tags.requests.isEmpty)
+    }
+
+    @Test func theSpaceIsJudgedByTheModelsAndFoldersOfTheSameRead() async throws {
+        let folder = URL(filePath: "/Volumes/Big/models")
+        let judged = Mutex<([String], [URL])>(([], []))
+        let provider = OllamaChangeProvider(
+            settings: { OllamaSettings(address: Self.set(to: "").address, modelsFolders: [folder]) },
+            transport: Self.usualTags(), registry: OllamaRegistry(transport: StubOllamaHTTP(body: Self.manifest)),
+            conditions: { models, folders in
+                judged.withLock { $0 = (models.map(\.name), folders) }
+                return OllamaChangeConditions(
+                    availableBytes: 1_000, network: .unrestricted, power: .plugged, configuration: Self.configuration)
+            })
+
+        _ = try await plan(provider)
+
+        #expect(judged.withLock { $0.0 } == [Self.name, "qwen3:8b"])
+        #expect(judged.withLock { $0.1 } == [folder])
     }
 
     // MARK: - The read before a change

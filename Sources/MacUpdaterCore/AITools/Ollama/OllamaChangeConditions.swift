@@ -16,21 +16,13 @@ public struct OllamaChangeConditions: Sendable {
         self.configuration = configuration
     }
 
-    public static func live() async -> OllamaChangeConditions {
+    /// `models` are what the server of the change listed. The free space stays unknown unless they
+    /// prove one of `folders`, so no other disk is ever counted.
+    public static func live(models: [OllamaModel], folders: [URL]) async -> OllamaChangeConditions {
         let conditions = await LiveConditions.snapshot()
         return OllamaChangeConditions(
-            availableBytes: await availableBytes(settings: .live()),
+            availableBytes: OllamaModelsSpace.measured(for: models, among: folders).freeBytes,
             network: conditions.network, power: conditions.power, configuration: .load()
         )
-    }
-
-    /// `nil` unless the folder of the models is proven, so no other disk is ever counted.
-    static func availableBytes(
-        settings: OllamaSettings, transport: any HTTPTransport = OllamaModelTransport(),
-        probe: (URL) -> Int64? = { DiskResourceProbe.availableBytes(at: $0) }
-    ) async -> Int64? {
-        let lister = OllamaModelLister(address: settings.address, transport: transport)
-        guard case .listed(let models, _)? = try? await lister.list() else { return nil }
-        return OllamaModelsSpace.measured(for: models, among: settings.modelsFolders, probe: probe).freeBytes
     }
 }

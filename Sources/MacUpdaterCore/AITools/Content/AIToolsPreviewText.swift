@@ -14,11 +14,19 @@ public struct AIToolsPreviewText: Equatable, Sendable {
 }
 
 public enum AIToolsReleaseText: Equatable, Sendable {
-    /// The author's own words as plain text; `isCut` when the end was left out.
-    case described(String, isCut: Bool)
-    /// The author describes no release between the installed version and the new one.
+    /// The author's own words as plain text; `isCut` when the end was left out, `gaps` what else is missing.
+    case described(String, isCut: Bool, gaps: Set<AIToolsReleaseGap> = [])
+    /// No release between the installed version and the new one was found. The author may still have
+    /// described it in a way that could not be told for certain.
     case notDescribed
     case unreadable
+}
+
+public enum AIToolsReleaseGap: Sendable {
+    /// The new version itself has no description; only earlier releases have one.
+    case offeredVersion
+    /// The file has more text near these releases, but not whose it is.
+    case unclearText
 }
 
 /// How one text file differs.

@@ -92,6 +92,18 @@ enum AIToolsChangeText {
         }
     }
 
+    /// The Skills CLI replaces the folder after a download, and an edit made meanwhile is in no copy.
+    static func editWarning(_ plan: AIToolsChangePlan) -> String? {
+        guard plan.method == .skillsCLI else { return nil }
+        return tr("Nie zmieniaj plików tego skilla, dopóki aktualizacja się nie skończy. Takie zmiany by przepadły.")
+    }
+
+    /// Before an undo of an update that left nobody knows what; `nil` for any other change.
+    static func unknownNow(_ plan: AIToolsChangePlan) -> String? {
+        guard plan.method == .restore, plan.installed == AIToolsChangeState() else { return nil }
+        return tr("Nie wiem dokładnie, co tu teraz jest. Przywrócę wersję sprzed aktualizacji.")
+    }
+
     /// What Ollama does and what nobody can tell in advance; `nil` for another way of changing.
     static func download(_ method: AIToolsChangeMethod) -> String? {
         switch method {
@@ -194,7 +206,7 @@ enum AIToolsChangeText {
             ([tr("Odkładam pobieranie.")] + reasons.map(\.localizedMessage)).joined(separator: " ")
         case .copyTooLarge, .noSpaceForCopy, .copyNotVerified:
             withoutCopy(block)
-        case .copyGone, .copyDamaged, .editedLater, .newerOperation, .permissionsChanged:
+        case .copyGone, .copyDamaged, .resultUnknown, .editedLater, .newerOperation, .permissionsChanged:
             withoutUndo(block)
         }
     }
@@ -203,6 +215,8 @@ enum AIToolsChangeText {
         switch block {
         case .copyDamaged:
             tr("Kopia tego, co było przedtem, jest uszkodzona, więc jej nie przywrócę.")
+        case .resultUnknown:
+            tr("Nie wiem, co zostawiła tamta aktualizacja, więc nie odróżnię od niej Twoich późniejszych zmian. Niczego nie ruszam.")
         case .editedLater:
             tr("Po tamtej aktualizacji te pliki jeszcze się zmieniły. Cofnięcie usunęłoby te zmiany, więc ich nie ruszam.")
         case .newerOperation:

@@ -442,5 +442,5 @@ private final class Storage: UpdateJournalStorage {
 
 private struct NoCopies: AIToolsRecoveryCopying {
     func makeCopy(of material: AIToolsRecoveryMaterial, for operation: UUID) async throws(AIToolsChangeBlock) {}
-    func rememberResult(of material: AIToolsRecoveryMaterial, for operation: UUID) async {}
+    func rememberResult(of material: AIToolsRecoveryMaterial, for operation: UUID, verified: AIToolsChangeState?) async {}
 }

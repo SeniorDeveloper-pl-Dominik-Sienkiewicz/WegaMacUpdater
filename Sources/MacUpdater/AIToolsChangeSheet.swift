@@ -54,7 +54,7 @@ struct AIToolsChangeSheet: View {
     }
 
     private func running(_ plan: AIToolsChangePlan, _ step: AIToolsChangeStep?, isStopping: Bool) -> some View {
-        AIToolsUpdatePanel(title: AIToolsChangeRunText.title(plan, isStopping: isStopping), message: nil) {
+        AIToolsUpdatePanel(title: AIToolsChangeRunText.title(plan, at: step, isStopping: isStopping), message: nil) {
             VStack(alignment: .leading, spacing: 8) {
                 if let fraction = AIToolsChangeRunText.fraction(step) {
                     ProgressView(value: fraction)
@@ -70,12 +70,13 @@ struct AIToolsChangeSheet: View {
             .padding(12)
             .accessibilityElement(children: .combine)
         } note: {
-            if let note = AIToolsChangeRunText.stopNote(plan) { AIToolsUpdateSentence(note) }
+            if let warning = AIToolsChangeText.editWarning(plan) { AIToolsUpdateSentence(warning) }
+            if let note = AIToolsChangeRunText.stopNote(plan, at: step) { AIToolsUpdateSentence(note) }
         } buttons: {
             Button(tr("Zatrzymaj")) { store.stop() }
                 .buttonStyle(WegaSecondaryButtonStyle())
                 .keyboardShortcut(.cancelAction)
-                .disabled(isStopping)
+                .disabled(isStopping || !AIToolsChangeRunText.canStop(plan, at: step))
         }
     }
 }
@@ -118,6 +119,7 @@ struct AIToolsChangePreviewView: View {
             }
         }
         .font(.wega(.callout))
+        if let unknown = AIToolsChangeText.unknownNow(plan) { AIToolsUpdateSentence(unknown) }
         if let download = AIToolsChangeText.download(plan.method) { AIToolsUpdateSentence(download) }
         if let reach = AIToolsChangeText.reach(plan.item) { AIToolsUpdateSentence(reach) }
         if plan.recovery == nil {
@@ -131,6 +133,7 @@ struct AIToolsChangePreviewView: View {
 
     @ViewBuilder private func consents(of plan: AIToolsChangePlan) -> some View {
         if let precaution = AIToolsChangeText.precaution(plan) { AIToolsUpdateSentence(precaution) }
+        if let warning = AIToolsChangeText.editWarning(plan) { AIToolsUpdateSentence(warning) }
         ForEach(AIToolsChangeConsent.allCases.filter(plan.consents.contains), id: \.self) { consent in
             Toggle(isOn: Binding(
                 get: { preview.consents.contains(consent) },

@@ -246,7 +246,7 @@ struct AIToolsSkillsSourceTests {
         #expect(offered?.secondAction == .change(.undo(operation)))
 
         withLanguage(.pl) {
-            let blocks: [AIToolsChangeBlock] = [.copyGone, .copyDamaged, .editedLater, .newerOperation, .permissionsChanged, .unreadable]
+            let blocks: [AIToolsChangeBlock] = [.copyGone, .copyDamaged, .resultUnknown, .editedLater, .newerOperation, .permissionsChanged, .unreadable]
             let sentences = blocks.map { block in
                 let entry = Self.entry([Self.found(Self.cli, nil)], .unchanged, undos: [item: .blocked(block)])
                 #expect(entry?.secondAction == nil)
@@ -270,6 +270,23 @@ struct AIToolsSkillsSourceTests {
 
         #expect(entries.first { $0.name == "placed" }?.secondAction == .change(.undo(operation)))
         #expect(entries.contains { $0.name == "deploy" && $0.secondAction == nil })
+    }
+
+    @Test func aSkillThatABrokenUpdateRemovedIsListedWithItsUndo() {
+        let (gone, blocked) = (AIToolsItem.skill(name: "gone", agent: nil), AIToolsItem.skill(name: "lost", agent: nil))
+        let operation = UUID()
+        let findings = AIToolsSkillsFindings(
+            skills: [Self.found(Self.cli, nil)], undos: [gone: .offered(operation: operation), blocked: .blocked(.copyGone)]
+        )
+        withLanguage(.pl) {
+            let entries = Self.entries(AIToolsSkillsText.page(for: findings))
+            #expect(entries.map(\.name) == ["gone", "review"])
+            let entry = entries.first { $0.name == "gone" }
+            #expect(entry?.action == nil)
+            #expect(entry?.secondAction == .change(.undo(operation)))
+            #expect(entry?.badge?.text == "Brakuje")
+            #expect(entry?.explanation.contains("przywrócić") == true)
+        }
     }
 
     // MARK: - helpers

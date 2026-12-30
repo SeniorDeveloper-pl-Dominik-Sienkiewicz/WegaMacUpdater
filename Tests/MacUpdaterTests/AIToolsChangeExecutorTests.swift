@@ -14,10 +14,11 @@ struct AIToolsChangeExecutorTests {
 
     private func plan(
         _ target: AIToolsChangeTarget? = nil, candidate: AIToolsChangeState?? = nil,
-        consents: Set<AIToolsChangeConsent> = [], recovery: AIToolsRecoveryMaterial? = nil, evidence: [String] = []
+        consents: Set<AIToolsChangeConsent> = [], recovery: AIToolsRecoveryMaterial? = nil, evidence: [String] = [],
+        method: AIToolsChangeMethod = .skillsCLI, installed: AIToolsChangeState? = nil
     ) -> AIToolsChangePlan {
         AIToolsChangePlan(
-            target: target ?? .update(item), item: item, method: .skillsCLI, installed: old,
+            target: target ?? .update(item), item: item, method: method, installed: installed ?? old,
             candidate: candidate ?? new, consents: consents, recovery: recovery, evidence: evidence
         )
     }
@@ -77,7 +78,7 @@ struct AIToolsChangeExecutorTests {
 
         let unproved = Bench(.ready(shown), after: nil)
         _ = await run(shown, unproved, journal: journal)
-        #expect(unproved.steps == ["finding", "copy", "perform", "state"])
+        #expect(unproved.steps == ["finding", "copy", "perform", "state", "result"])
 
         let full = Bench(.ready(shown), copyFailure: .noSpaceForCopy)
         #expect(await run(shown, full, journal: journal) == .notStarted(.blocked(.noSpaceForCopy)))
@@ -124,6 +125,36 @@ struct AIToolsChangeExecutorTests {
             #expect(await run(plan(), bench, journal: journal) == .ended(outcome, command: command))
             #expect(try await journal.operations().first?.outcome == outcome)
         }
+    }
+
+    @Test func whatAStartedChangeLeftIsRememberedUnlessNothingChanged() async {
+        let shown = plan(recovery: material)
+        let changed: [(AIToolsChangeState?, AIToolsChangeCommandEnd)] = [(new, .done), (other, .done), (nil, .done), (nil, .tooLong)]
+        let same: [(AIToolsChangeState?, AIToolsChangeCommandEnd)] = [(old, .done), (old, .failed), (nil, .couldNotStart)]
+        for (state, command) in changed + same {
+            let bench = Bench(.ready(shown), command: command, after: state)
+            _ = await run(shown, bench)
+            let isSame = same.contains { $0 == (state, command) }
+            #expect(bench.remembered == (isSame ? [] : [state]), "\(String(describing: state)), \(command)")
+        }
+    }
+
+    @Test func aServerThatMayStillFinishLeavesTheOutcomeOpen() async {
+        let shown = plan(method: .ollama)
+        for command in [AIToolsChangeCommandEnd.stopped, .tooLong, .connectionLost, .unexpectedAnswer] {
+            #expect(await run(shown, Bench(.ready(shown), command: command, after: old)) == .ended(.unconfirmed, command: command))
+            #expect(await run(shown, Bench(.ready(shown), command: command, after: new)) == .ended(.updated, command: command))
+        }
+        #expect(await run(shown, Bench(.ready(shown), command: .done, after: old)) == .ended(.unchanged, command: .done))
+        #expect(await run(shown, Bench(.ready(shown), command: .failed, after: old)) == .ended(.failed, command: .failed))
+    }
+
+    @Test func anUndoThatLeftAnUnknownStateAsItWasChangedNothing() async {
+        let unknown = AIToolsChangeState()
+        let undo = plan(.undo(UUID()), method: .restore, installed: unknown)
+        #expect(await run(undo, Bench(.ready(undo), command: .failed, after: unknown)) == .ended(.failed, command: .failed))
+        #expect(await run(undo, Bench(.ready(undo), command: .stopped, after: unknown)) == .ended(.unchanged, command: .stopped))
+        #expect(await run(undo, Bench(.ready(undo), command: .failed, after: nil)) == .ended(.unconfirmed, command: .failed))
     }
 
     @Test func withoutAKnownCandidateAnyOtherStateIsTheUpdate() async {
@@ -174,7 +205,8 @@ struct AIToolsChangeExecutorTests {
         let earlier = AIToolsOperationJournal(storage: storage)
         let first = try await earlier.start(plan(), at: time)
         try await earlier.finish(first, as: .updated, at: time)
-        _ = try await earlier.start(plan(.undo(first)), at: time)
+        let undo = try await earlier.start(plan(.undo(first)), at: time)
+        try await earlier.advance(undo, to: .running)
 
         let journal = AIToolsOperationJournal(storage: storage)
         let bench = Bench(.nothingToUpdate, after: new)
@@ -188,10 +220,39 @@ struct AIToolsChangeExecutorTests {
 
     @Test func anItemThatCannotBeReadAfterARestartIsUnconfirmed() async throws {
         let storage = MemoryStorage()
-        _ = try await AIToolsOperationJournal(storage: storage).start(plan(), at: time)
+        let earlier = AIToolsOperationJournal(storage: storage)
+        try await earlier.advance(try await earlier.start(plan(), at: time), to: .running)
         let journal = AIToolsOperationJournal(storage: storage)
         try await AIToolsInterruptedChanges(journal: journal, provider: { _ in nil }, now: { [time] in time }).settle()
         #expect(try await journal.operations().map(\.outcome) == [.unconfirmed])
+    }
+
+    @Test(arguments: [AIToolsOperationPhase.planned, .copyMade, .running])
+    func onlyAChangeThatReachedItsCommandIsJudgedByWhatIsInstalled(_ phase: AIToolsOperationPhase) async throws {
+        for state in [new, nil] {
+            let storage = MemoryStorage()
+            let earlier = AIToolsOperationJournal(storage: storage)
+            let operation = try await earlier.start(plan(), at: time)
+            try await earlier.advance(operation, to: phase)
+            let outcome = try await AIToolsOperationJournal(storage: storage).settle(operation, state: state, at: time)
+            #expect(outcome == (phase != .running ? .unchanged : state == nil ? .unconfirmed : .updated))
+        }
+    }
+
+    /// uv may have replaced only dependencies, and Ollama may still finish.
+    @Test func theEarlierVersionOfAToolOrAModelDoesNotProveThatNothingChanged() async throws {
+        let cases: [(AIToolsItem, AIToolsChangeMethod)] = [
+            (.uvTool(name: "sample"), .uv), (.model(name: "sample:7b"), .ollama), (item, .skillsCLI),
+        ]
+        for (item, method) in cases {
+            let storage = MemoryStorage()
+            let earlier = AIToolsOperationJournal(storage: storage)
+            let change = AIToolsChangePlan(target: .update(item), item: item, method: method, installed: old, candidate: new)
+            let operation = try await earlier.start(change, at: time)
+            try await earlier.advance(operation, to: .running)
+            let settled = try await AIToolsOperationJournal(storage: storage).settle(operation, state: old, at: time)
+            #expect(settled == (method == .skillsCLI ? .unchanged : .unconfirmed), "\(item)")
+        }
     }
 
     // MARK: - What is saved
@@ -232,6 +293,7 @@ private final class Bench: AIToolsChangeProviding, AIToolsRecoveryCopying {
     private let command: AIToolsChangeCommandEnd
     private let after: AIToolsChangeState?
     private let log = Mutex<[String]>([])
+    private let results = Mutex<[AIToolsChangeState?]>([])
     private let hook = Mutex<(@Sendable () async -> Void)?>(nil)
 
     init(
@@ -245,6 +307,7 @@ private final class Bench: AIToolsChangeProviding, AIToolsRecoveryCopying {
     }
 
     var steps: [String] { log.withLock { $0 } }
+    var remembered: [AIToolsChangeState?] { results.withLock { $0 } }
     var onPerform: (@Sendable () async -> Void)? {
         get { hook.withLock { $0 } }
         set { hook.withLock { $0 = newValue } }
@@ -260,8 +323,9 @@ private final class Bench: AIToolsChangeProviding, AIToolsRecoveryCopying {
         if let copyFailure { throw copyFailure }
     }
 
-    func rememberResult(of material: AIToolsRecoveryMaterial, for operation: UUID) {
+    func rememberResult(of material: AIToolsRecoveryMaterial, for operation: UUID, verified: AIToolsChangeState?) {
         log.withLock { $0.append("result") }
+        results.withLock { $0.append(verified) }
     }
 
     func perform(

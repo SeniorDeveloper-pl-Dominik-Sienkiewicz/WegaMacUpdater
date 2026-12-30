@@ -52,13 +52,14 @@ public actor AIToolsRecoveryCopies: AIToolsRecoveryCopying {
     ) async throws(AIToolsChangeBlock) {
         guard let needed = await neededCopies() else { throw .copyNotVerified }
         let original = try AIToolsRecoveryInstall(material, upTo: limits.totalBytes)
+        guard let tree = original.tree else { throw .itemMissing }
         guard let entry = original.lock.entry else { throw .noBasis(.noRecord) }
         let manifest = AIToolsRecoveryManifest(
             operation: operation, createdAt: now(),
             folder: material.folder, lockFile: material.lockFile, lockKey: material.lockKey,
             folderOwner: try AIToolsRecoveryTree.status(of: material.folder).st_uid,
             lockOwner: try AIToolsRecoveryTree.status(of: material.lockFile).st_uid,
-            tree: original.tree, entry: entry
+            tree: tree, entry: entry
         )
 
         let root: String
@@ -71,15 +72,15 @@ public actor AIToolsRecoveryCopies: AIToolsRecoveryCopying {
         let keeping = needed.union([operation])
         removeExpired(in: root, keeping: keeping)
         guard let free = freeBytes(URL(filePath: root, directoryHint: .isDirectory)),
-              free - limits.freeBytes >= original.tree.size,
-              makeRoom(for: original.tree.size, in: root, keeping: keeping) else { throw .noSpaceForCopy }
+              free - limits.freeBytes >= tree.size,
+              makeRoom(for: tree.size, in: root, keeping: keeping) else { throw .noSpaceForCopy }
 
         let unfinished = root + "/" + operation.uuidString + Self.unfinishedSuffix
         do {
             try write(manifest, to: unfinished)
             // The original is read again, so a change made meanwhile leaves no mixed copy.
             let after = try AIToolsRecoveryInstall(material, upTo: limits.totalBytes)
-            guard after.tree == original.tree, after.lock.entry == entry,
+            guard after.tree == tree, after.lock.entry == entry,
                   let copy = Self.manifest(in: unfinished), copy == manifest,
                   Self.isIntact(copy, in: unfinished) else { throw AIToolsChangeBlock.copyNotVerified }
             try AIToolsRecoveryTree.check(
@@ -92,21 +93,44 @@ public actor AIToolsRecoveryCopies: AIToolsRecoveryCopying {
         }
     }
 
-    public func rememberResult(of material: AIToolsRecoveryMaterial, for operation: UUID) async {
+    public func rememberResult(
+        of material: AIToolsRecoveryMaterial, for operation: UUID, verified: AIToolsChangeState?
+    ) async {
+        guard let manifest = Self.manifest(in: path(of: operation)), manifest.material == material else { return }
+        rememberResult(of: operation, verified: verified)
+    }
+
+    /// A result noted before stays: anything found later may be an edit. An operation without a copy
+    /// has nothing to remember.
+    func rememberResult(of operation: UUID, verified: AIToolsChangeState?) {
         let folder = path(of: operation)
-        guard let manifest = Self.manifest(in: folder), manifest.material == material else { return }
+        let place = folder + "/" + AIToolsRecoveryResult.fileName
+        guard let manifest = Self.manifest(in: folder), !FileManager.default.fileExists(atPath: place) else { return }
         do {
-            let installed = try AIToolsRecoveryInstall(material, upTo: limits.totalBytes)
-            guard let entry = installed.lock.entry else { throw AIToolsChangeBlock.noBasis(.noRecord) }
-            let result = AIToolsRecoveryResult(fingerprint: installed.tree.fingerprint, entry: entry)
-            let data = try AIToolsRecoverySealed.encode(result)
-            try AIToolsRecoveryTree.write(folder + "/" + AIToolsRecoveryResult.fileName, mode: 0o600) {
-                try $0.write(contentsOf: data)
-            }
+            let data = try AIToolsRecoverySealed.encode(try Self.result(of: manifest, verified: verified))
+            try AIToolsRecoveryTree.write(place, mode: 0o600) { try $0.write(contentsOf: data) }
         } catch {
             // Without a result the change cannot be taken back, and the screen says so.
             Self.logFailure("result could not be remembered", error, operation: operation)
         }
+    }
+
+    private static func result(
+        of manifest: AIToolsRecoveryManifest, verified: AIToolsChangeState?
+    ) throws -> AIToolsRecoveryResult {
+        let installed = try AIToolsRecoveryInstall(manifest.material, upTo: .max)
+        var result = AIToolsRecoveryResult(fingerprint: installed.tree?.fingerprint, entry: installed.lock.entry)
+        guard let verified else {
+            result.isUnproven = true
+            return result
+        }
+        // The hash of the lock is taken from the very tree that is remembered: one read before, one after.
+        let isVerified = try verified.revision != nil
+            && installed.lock.entry?.revision(key: manifest.lockKey, folder: manifest.folderName) == verified.revision
+            && (try? AIToolsSkillLocalChanges.match(folder: manifest.folder, record: verified.revision)) != nil
+            && AIToolsRecoveryTree.readIfPresent(manifest.folder, upTo: .max) == installed.tree
+        if !isVerified { result.isEdited = true }
+        return result
     }
 
     // MARK: - Reading
@@ -131,8 +155,10 @@ public actor AIToolsRecoveryCopies: AIToolsRecoveryCopying {
     /// The same without a look at the copied files or at the age.
     func record(of operation: UUID) throws(AIToolsChangeBlock) -> Copy {
         let folder = path(of: operation)
-        guard let manifest = Self.manifest(in: folder), manifest.operation == operation,
-              let data = AIToolsRecoveryLock.contents(of: folder + "/" + AIToolsRecoveryResult.fileName),
+        let place = folder + "/" + AIToolsRecoveryResult.fileName
+        guard let manifest = Self.manifest(in: folder), manifest.operation == operation else { throw .copyDamaged }
+        guard FileManager.default.fileExists(atPath: place) else { throw .resultUnknown }
+        guard let data = AIToolsRecoveryLock.contents(of: place),
               let result = AIToolsRecoverySealed.decode(AIToolsRecoveryResult.self, from: data)
         else { throw .copyDamaged }
         return Copy(manifest: manifest, result: result, content: folder + "/" + Self.contentName)
@@ -202,13 +228,14 @@ public actor AIToolsRecoveryCopies: AIToolsRecoveryCopying {
 
     /// Takes along what an undo of this copy left beside the skill when Wega was closed in the middle.
     private func remove(_ path: String, _ manifest: AIToolsRecoveryManifest? = nil) {
-        let leftovers = manifest.map { AIToolsRestoreSwap.Places($0).all } ?? []
-        for place in [path] + leftovers where (try? AIToolsRecoveryTree.status(of: place)) != nil {
-            do {
-                try FileManager.default.removeItem(atPath: place)
-            } catch {
-                Self.logFailure("copy could not be removed", error, operation: manifest?.operation)
-            }
+        if let operation = manifest?.operation, let copy = try? record(of: operation) {
+            AIToolsRestoreSwap.Leftovers(copy).remove()
+        }
+        guard (try? AIToolsRecoveryTree.status(of: path)) != nil else { return }
+        do {
+            try FileManager.default.removeItem(atPath: path)
+        } catch {
+            Self.logFailure("copy could not be removed", error, operation: manifest?.operation)
         }
     }
 

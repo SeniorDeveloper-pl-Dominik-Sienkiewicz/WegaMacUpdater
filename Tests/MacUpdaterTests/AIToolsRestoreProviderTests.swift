@@ -117,7 +117,7 @@ struct AIToolsRestoreProviderTests {
                 try data.write(to: file)
             }
         }
-        try await expectBlock(.copyDamaged) { bench, operation in
+        try await expectBlock(.resultUnknown) { bench, operation in
             try FileManager.default.removeItem(at: bench.root.appending(path: "\(operation.uuidString)/result.json"))
         }
     }
@@ -162,11 +162,15 @@ struct AIToolsRestoreProviderTests {
             _ = try await plan(provider(bench, copies), operation)
         }
         for outcome in AIToolsOperationOutcome.allCases where outcome != .updated {
-            try await expectBlock(.newerOperation) { bench, _ in
-                let newer = try await bench.start()
-                try await bench.journal.advance(newer, to: .running)
-                try await bench.journal.finish(newer, as: outcome, at: bench.now)
-            }
+            let bench = try Bench()
+            let copies = bench.copies()
+            let operation = try await bench.update(copies)
+            let newer = try await bench.start()
+            try await bench.journal.advance(newer, to: .running)
+            try await bench.journal.finish(newer, as: outcome, at: bench.now)
+            let provider = provider(bench, copies)
+            #expect(try await provider.finding(for: .undo(operation)) == .blocked(.newerOperation))
+            #expect(await provider.undoOffers(for: bench.item).first == .init(operation: operation, block: .newerOperation))
         }
     }
 
@@ -205,12 +209,12 @@ struct AIToolsRestoreProviderTests {
         }
     }
 
-    @Test func onlyAConfirmedUpdateOfASkillCanBeTakenBack() async throws {
+    @Test func onlyAnUpdateOfASkillThatMayHaveChangedItCanBeTakenBack() async throws {
         let bench = try Bench()
         let provider = provider(bench, bench.copies())
         #expect(try await provider.finding(for: .update(bench.item)) == .blocked(.notSupported))
         #expect(try await provider.finding(for: .undo(UUID())) == .blocked(.copyGone))
-        for (item, outcome) in [(bench.item, AIToolsOperationOutcome.unconfirmed), (.uvTool(name: "notes"), .updated)] {
+        for (item, outcome) in [(bench.item, AIToolsOperationOutcome.unchanged), (bench.item, .failed), (.uvTool(name: "notes"), .updated)] {
             let operation = try await bench.start(item)
             try await bench.journal.finish(operation, as: outcome, at: bench.now)
             #expect(try await provider.finding(for: .undo(operation)) == .blocked(.notSupported))

@@ -144,6 +144,8 @@ public enum AIToolsChangeBlock: Error, Equatable, Sendable {
     // Taking a change back.
     case copyGone
     case copyDamaged
+    /// Nobody noted what the change left behind, so a later edit could not be told from it.
+    case resultUnknown
     case editedLater
     case newerOperation
     case permissionsChanged

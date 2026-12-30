@@ -65,12 +65,28 @@ public struct AIToolsOperationRecord: Codable, Equatable, Sendable, Identifiable
 
     /// The same for a change of a skill, a uv tool or a model.
     public func outcome(after now: AIToolsChangeState?) -> AIToolsOperationOutcome {
-        .proven(
-            by: now,
-            previous: AIToolsChangeState(version: previousVersion, revision: previousRevision),
-            candidate: takesAnyChange == true
-                ? nil : AIToolsChangeState(version: candidateVersion, revision: candidateRevision)
-        )
+        let previous = AIToolsChangeState(version: previousVersion, revision: previousRevision)
+        let candidate = takesAnyChange == true
+            ? nil : AIToolsChangeState(version: candidateVersion, revision: candidateRevision)
+        return undoes == nil
+            ? .proven(by: now, previous: previous, candidate: candidate)
+            : .provenUndo(by: now, previous: previous, candidate: candidate)
+    }
+
+    /// Whether the command may have been started. A file from before phases were saved does not tell.
+    var mayHaveStarted: Bool { phase != .planned && phase != .copyMade }
+
+    /// How a change that nobody saw end is settled by what is installed now.
+    func outcome(settledBy now: AIToolsChangeState?) -> AIToolsOperationOutcome {
+        guard mayHaveStarted else { return .unchanged }
+        let outcome = outcome(after: now)
+        guard outcome == .unchanged else { return outcome }
+        return switch changedItem {
+        // Only the state of a skill covers its whole content. uv may have replaced dependencies alone,
+        // and the Ollama server may finish later.
+        case .skill: .unchanged
+        default: .unconfirmed
+        }
     }
 
     /// Another program wrote the text, so an address, a path or a sentence in it is not saved.
@@ -196,7 +212,7 @@ public actor AIToolsOperationJournal: AIToolsOperationJournaling {
         _ operation: UUID, state now: AIToolsChangeState?, at time: Date
     ) throws -> AIToolsOperationOutcome {
         guard !running.contains(operation) else { throw AIToolsOperationJournalError.notOpen }
-        return try close(operation, at: time) { $0.outcome(after: now) }
+        return try close(operation, at: time) { $0.outcome(settledBy: now) }
     }
 
     private func change(_ operation: UUID, _ edit: (inout AIToolsOperationRecord) -> Void) throws {

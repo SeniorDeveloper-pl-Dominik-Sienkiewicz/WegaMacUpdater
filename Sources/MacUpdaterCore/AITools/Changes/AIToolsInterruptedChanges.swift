@@ -1,17 +1,22 @@
 import Foundation
 
 /// Settles the changes of skills, uv tools and models that an earlier launch left open, by a read of
-/// what is installed. It changes nothing.
+/// what is installed. It starts no program. The one thing it may change is a skill whose undo was cut
+/// between its two steps: that undo is finished, or the skill gets back what it had.
 public struct AIToolsInterruptedChanges: Sendable {
     private let journal: AIToolsOperationJournal
+    private let restore: AIToolsRestoreProvider?
     private let provider: @Sendable (AIToolsItem) -> (any AIToolsChangeProviding)?
     private let now: @Sendable () -> Date
 
+    /// Without `restore` no copy is asked, so an update that ended unseen cannot be taken back.
     public init(
         journal: AIToolsOperationJournal,
         provider: @escaping @Sendable (AIToolsItem) -> (any AIToolsChangeProviding)?,
+        restore: AIToolsRestoreProvider? = nil,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.restore = restore
         self.journal = journal
         self.provider = provider
         self.now = now
@@ -22,7 +27,10 @@ public struct AIToolsInterruptedChanges: Sendable {
     public func settle() async throws {
         for operation in try await journal.interrupted() {
             guard let item = operation.changedItem else { continue }
-            let state = try await state(of: item, operation: operation.id)
+            let state = operation.mayHaveStarted ? try await state(of: item, operation: operation) : nil
+            if operation.undoes == nil, operation.mayHaveStarted, operation.outcome(settledBy: state).mayHaveChanged {
+                await restore?.rememberResult(of: operation.id, verified: state)
+            }
             do {
                 let outcome = try await journal.settle(operation.id, state: state, at: now())
                 WegaLog.log(.info, .app, "Interrupted AI tools change settled: \(outcome.rawValue)", operationID: operation.id)
@@ -34,9 +42,13 @@ public struct AIToolsInterruptedChanges: Sendable {
         }
     }
 
-    private func state(of item: AIToolsItem, operation: UUID) async throws -> AIToolsChangeState? {
+    private func state(of item: AIToolsItem, operation: AIToolsOperationRecord) async throws -> AIToolsChangeState? {
         do {
-            let state = try await provider(item)?.state(of: item)
+            let state = if let undone = operation.undoes, let restore {
+                try await restore.settledState(ofUndoing: undone)
+            } else {
+                try await provider(item)?.state(of: item)
+            }
             try Task.checkCancellation()
             return state
         } catch {
@@ -45,7 +57,7 @@ public struct AIToolsInterruptedChanges: Sendable {
             let nsError = error as NSError
             WegaLog.log(
                 .warning, .app, "Interrupted AI tools change: read failed: \(nsError.domain), code \(nsError.code)",
-                operationID: operation
+                operationID: operation.id
             )
             return nil
         }

@@ -45,9 +45,12 @@ public enum AIToolsChangeCommandEnd: CaseIterable, Equatable, Sendable {
 public protocol AIToolsRecoveryCopying: Sendable {
     /// Returns only once the copy is complete and proved equal to the original.
     func makeCopy(of material: AIToolsRecoveryMaterial, for operation: UUID) async throws(AIToolsChangeBlock)
-    /// Called once the change is confirmed: remembers what is installed now, so that a later edit is
-    /// seen before the copy is put back.
-    func rememberResult(of material: AIToolsRecoveryMaterial, for operation: UUID) async
+    /// Called after every started change that is not proved to have left things as they were: remembers
+    /// what is there now, so that a later edit is seen before the copy is put back. `verified` is what
+    /// the read after the change gave, `nil` when that could not be told.
+    func rememberResult(
+        of material: AIToolsRecoveryMaterial, for operation: UUID, verified: AIToolsChangeState?
+    ) async
 }
 
 /// How a request to make one change ended.

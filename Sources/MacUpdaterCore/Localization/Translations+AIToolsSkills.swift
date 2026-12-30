@@ -169,5 +169,10 @@ extension Translations {
             "I will not undo the last update, because the permissions of these files have changed since.",
         "Ostatniej aktualizacji nie umiem teraz cofnąć.":
             "I cannot undo the last update right now.",
+        "Ostatniej aktualizacji nie cofnę, bo nie wiem, co po sobie zostawiła.":
+            "I will not undo the last update, because I do not know what it left behind.",
+        "Brakuje": "Missing",
+        "Po ostatniej aktualizacji brakuje tego skilla albo jego części. Mogę przywrócić wersję sprzed niej.":
+            "After the last update this skill or a part of it is missing. I can put back the version from before it.",
     ]
 }

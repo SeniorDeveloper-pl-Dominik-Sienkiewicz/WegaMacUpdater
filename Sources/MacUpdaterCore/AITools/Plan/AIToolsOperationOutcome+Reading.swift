@@ -49,6 +49,23 @@ extension AIToolsOperationOutcome {
         return isPrevious ? .unchanged : .updated
     }
 
+    /// The same for an undo. Of what a broken update left, nobody can name the version, so there the
+    /// state found again is the one it was.
+    static func provenUndo(
+        by now: AIToolsChangeState?, previous: AIToolsChangeState, candidate: AIToolsChangeState?
+    ) -> Self {
+        let outcome = proven(by: now, previous: previous, candidate: candidate)
+        return outcome == .unconfirmed && now == previous ? .unchanged : outcome
+    }
+
+    /// Whether something else than before may be installed after this outcome.
+    var mayHaveChanged: Bool {
+        switch self {
+        case .updated, .otherTarget, .unconfirmed: true
+        case .unchanged, .failed: false
+        }
+    }
+
     private static func proven(by now: Facts?, previous: Facts, candidate: Facts) -> Self {
         guard let now, let isCandidate = candidate.match(now) else { return .unconfirmed }
         if isCandidate { return .updated }

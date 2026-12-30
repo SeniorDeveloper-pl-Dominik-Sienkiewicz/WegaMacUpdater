@@ -33,6 +33,10 @@ struct AIToolsRecoveryLock: Equatable {
     /// Covers everything in the file but the entry.
     let restFingerprint: String
     private let range: Range<Int>?
+    private let key: String
+    /// Right after the opening brace of the entries.
+    private let start: Int
+    private let isWithoutEntries: Bool
 
     /// `nil` when the file is not in a form or of a version known here.
     init?(_ data: Data, key: String) {
@@ -53,16 +57,30 @@ struct AIToolsRecoveryLock: Equatable {
         guard let rest = Self.fingerprint(of: file) else { return nil }
         self.data = data
         self.range = range
+        self.key = key
+        start = list.lowerBound + 1
+        isWithoutEntries = entries.isEmpty
         entry = range.map { Entry(raw: data.subdata(in: $0)) }
         restFingerprint = rest
     }
 
-    /// The file with this entry in the place of the present one.
-    func replacingEntry(with entry: Entry) -> Data? {
-        guard let range else { return nil }
+    /// The file with this entry in the place of the present one, or as the first when there is none.
+    func settingEntry(_ entry: Entry) -> Data? {
         var result = data
-        result.replaceSubrange(range, with: entry.raw)
+        if let range {
+            result.replaceSubrange(range, with: entry.raw)
+        } else {
+            guard let name = try? JSONEncoder().encode(key) else { return nil }
+            result.insert(contentsOf: name + Data(":".utf8) + entry.raw + Data((isWithoutEntries ? "" : ",").utf8), at: start)
+        }
         return result
+    }
+
+    /// Whether the entry is this one, or is missing for `nil`.
+    func holds(_ other: Entry?) -> Bool {
+        guard let entry, let other else { return entry == nil && other == nil }
+        guard let fingerprint = entry.fingerprint else { return false }
+        return fingerprint == other.fingerprint
     }
 
     /// Reads a lock that is a plain file at its own place. A link there is refused: the file it leads

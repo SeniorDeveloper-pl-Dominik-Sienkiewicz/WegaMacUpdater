@@ -6,8 +6,8 @@ import MacUpdaterCore
 enum AIToolsChangeRunText {
     // MARK: - Run
 
-    static func title(_ plan: AIToolsChangePlan, isStopping: Bool) -> String {
-        if isStopping { return plan.method == .ollama ? tr("Przestaję czekać na Ollamę…") : tr("Zatrzymuję…") }
+    static func title(_ plan: AIToolsChangePlan, at step: AIToolsChangeStep? = nil, isStopping: Bool) -> String {
+        if isStopping, canStop(plan, at: step) { return plan.method == .ollama ? tr("Przestaję czekać na Ollamę…") : tr("Zatrzymuję…") }
         let name = AIToolsChangeText.name(plan.item)
         return switch AIToolsChangeText.Request(plan.target) {
         case .update: trf("Aktualizuję %@…", name)
@@ -58,11 +58,22 @@ enum AIToolsChangeRunText {
         return formatter.string(fromByteCount: bytes)
     }
 
+    /// The Skills CLI deletes the old folder before it copies the new one, so once it runs, it runs to its end.
+    static func canStop(_ plan: AIToolsChangePlan, at step: AIToolsChangeStep?) -> Bool {
+        guard plan.method == .skillsCLI else { return true }
+        return switch step {
+        case nil, .checking, .copying: true
+        case .changing, .verifying: false
+        }
+    }
+
     /// What „Zatrzymaj” does not do or may break; `nil` where it simply stops the change.
-    static func stopNote(_ plan: AIToolsChangePlan) -> String? {
+    static func stopNote(_ plan: AIToolsChangePlan, at step: AIToolsChangeStep? = nil) -> String? {
         switch plan.method {
         case .ollama: tr("„Zatrzymaj” kończy tylko moje czekanie. Ollama może pobierać dalej.")
         case .uv: tr("Zatrzymanie w trakcie wymiany może zepsuć to narzędzie.")
+        case .skillsCLI where !canStop(plan, at: step):
+            tr("Tej zmiany już nie zatrzymam, bo skill mógłby zostać bez części plików. Poczekaj do końca.")
         case .skillsCLI, .git, .restore: nil
         }
     }
@@ -103,10 +114,15 @@ enum AIToolsChangeRunText {
         return tr("Możesz spróbować jeszcze raz.")
     }
 
-    /// Only after a proven change whose previous content was copied aside.
+    /// Only where the previous content was copied aside and something else may be there now.
     static func wayBack(_ result: AIToolsChangeResult) -> String? {
-        guard case .ended(.updated, _) = result.end, result.plan.recovery != nil else { return nil }
-        return tr("Kopię tego, co było przedtem, trzymam przez 7 dni.")
+        guard case .ended(let outcome, _) = result.end, result.plan.recovery != nil else { return nil }
+        return switch outcome {
+        case .updated: tr("Kopię tego, co było przedtem, trzymam przez 7 dni.")
+        case .otherTarget, .unconfirmed:
+            tr("Mam kopię sprzed tej aktualizacji. Przez 7 dni możesz ją cofnąć na liście skilli.")
+        case .unchanged, .failed: nil
+        }
     }
 
     /// What VoiceOver says once the run has ended.
@@ -136,6 +152,7 @@ enum AIToolsChangeRunText {
             }
             return trf("Masz teraz %@.", candidate)
         case .unchanged:
+            if AIToolsChangeText.unknownNow(plan) != nil { return tr("Zostało to, co było przed próbą.") }
             return isModel
                 ? tr("Pod tym tagiem jest to samo, co było.")
                 : trf("Nadal masz %@.", AIToolsChangeText.installed(plan))

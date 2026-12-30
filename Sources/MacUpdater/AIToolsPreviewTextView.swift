@@ -8,6 +8,9 @@ struct AIToolsPreviewTextView: View {
     let store: AIToolsUpdateStore
 
     private static var areaHeight: CGFloat { 200 }
+    /// "No linguistic content". Text in a language gets a hyphen where a long word breaks, and here
+    /// it would read as a character of the file. The text itself, and what is copied, stays exact.
+    private static let noLanguage = TypesettingLanguage.explicit(.init(languageCode: .init("zxx")))
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -39,6 +42,7 @@ struct AIToolsPreviewTextView: View {
             area {
                 Text(verbatim: words)
                     .font(.wega(.footnote))
+                    .typesettingLanguage(Self.noLanguage)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -50,7 +54,7 @@ struct AIToolsPreviewTextView: View {
     @ViewBuilder private func files(_ state: AIToolsPreviewTextState) -> some View {
         notes(AIToolsPreviewTextWords.fileNotes(state))
         if case .read(let text) = state, !text.files.isEmpty {
-            notes([AIToolsPreviewTextWords.legend, AIToolsPreviewTextWords.hiddenCharacters])
+            notes(AIToolsPreviewTextWords.legends(text.files))
             area {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(text.files.enumerated()), id: \.offset) { _, file in
@@ -66,11 +70,13 @@ struct AIToolsPreviewTextView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: AIToolsUpdateText.visible(file.name))
                 .font(.wega(.footnote, weight: .bold, monospaced: true))
+                .typesettingLanguage(Self.noLanguage)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             Text(AIToolsPreviewTextWords.kind(file.kind)).font(.wega(.footnote)).foregroundStyle(.secondary)
             if let note = AIToolsPreviewTextWords.note(file.content) { AIToolsUpdateSentence(note) }
+            if let note = AIToolsPreviewTextWords.keptLinesNote(file) { AIToolsUpdateSentence(note) }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
@@ -87,6 +93,7 @@ struct AIToolsPreviewTextView: View {
             Text(verbatim: AIToolsPreviewTextWords.shown(line))
                 .font(.wega(.footnote, monospaced: true))
                 .foregroundStyle(line.kind == .gap ? .secondary : .primary)
+                .typesettingLanguage(Self.noLanguage)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

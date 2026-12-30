@@ -68,13 +68,43 @@ enum AIToolsPreviewTextWords {
             if isCut { return tr("To nie wszystkie linie tego pliku. Reszta się nie zmieściła.") }
             return lines.isEmpty ? tr("Nie mam w tym pliku żadnej linii do pokazania.") : nil
         case .notText: return tr("Nie umiem odczytać tego pliku jako tekstu, więc nie pokażę, co się w nim zmienia.")
+        case .withheld:
+            return tr("Nie pokazuję treści tego pliku, bo mogą w nim być klucze. To, co umiem powiedzieć o jego zmianach, jest na liście wyżej.")
         case .tooLarge: return tr("Ten plik jest dla mnie za duży, więc nie pokażę, co się w nim zmienia.")
         }
+    }
+
+    /// `nil` when every line shown as removed or added is one.
+    static func keptLinesNote(_ file: AIToolsFileText) -> String? {
+        guard file.mayShowKeptLines else { return nil }
+        return tr("Nie porównałam tego pliku do końca. Wśród linii usuniętych i dodanych mogą być takie, które się nie zmieniły.")
     }
 
     static var legend: String { tr("Znak + to linia dodana, a znak − usunięta.") }
 
     static var hiddenCharacters: String { tr("Niewidoczne znaki pokazuję jako ich kody, na przykład ⟨U+202E⟩.") }
+
+    /// How to read the lines of `files`.
+    static func legends(_ files: [AIToolsFileText]) -> [String] {
+        let marks = Set(files.flatMap { file -> [AIToolsTextLine.Mark] in
+            guard case .lines(let lines, _) = file.content else { return [] }
+            return lines.flatMap(\.marks)
+        })
+        var legends = [legend, hiddenCharacters]
+        if marks.contains(.carriageReturn) {
+            legends.append(tr("Znak ␍ na końcu linii to CR, czyli koniec linii w stylu Windows."))
+        }
+        if marks.contains(.missingNewline) {
+            legends.append(tr("Znak ⊘ mówi, że za ostatnią linią pliku nie ma znaku końca linii."))
+        }
+        if marks.contains(.masked) {
+            legends.append(tr("Gdzie widzę coś, co wygląda jak znany mi klucz, piszę [secret]. Nie każdy klucz rozpoznam."))
+        }
+        if marks.contains(.cut) {
+            legends.append(tr("Znak … na początku albo końcu linii mówi, że jest za długa i pokazuję tylko jej część."))
+        }
+        return legends
+    }
 
     static func sign(_ line: AIToolsTextLine) -> String {
         switch line.kind {
@@ -92,8 +122,13 @@ enum AIToolsPreviewTextWords {
         return text.isEmpty ? " " : text
     }
 
+    /// The marks of a line are said in words.
     static func spoken(_ line: AIToolsTextLine) -> String {
-        let text = AIToolsUpdateText.visible(line.text)
+        let hasEndMark = !line.marks.isDisjoint(with: [.carriageReturn, .missingNewline])
+        var text = AIToolsUpdateText.visible(hasEndMark ? String(line.text.unicodeScalars.dropLast()) : line.text)
+        if line.marks.contains(.cut) { text = trf("%@ (tylko część długiej linii)", text) }
+        if line.marks.contains(.carriageReturn) { text = trf("%@ (na końcu znak CR)", text) }
+        if line.marks.contains(.missingNewline) { text = trf("%@ (bez znaku końca linii)", text) }
         return switch line.kind {
         case .added: trf("Dodana linia: %@", text)
         case .removed: trf("Usunięta linia: %@", text)

@@ -107,7 +107,7 @@ struct AIToolsPreviewTextTests {
                 Words.authorNotes(.read(cut)), Words.fileNotes(.unavailable), Words.fileNotes(.read(empty)),
                 Words.fileNotes(.read(unread)), Words.fileNotes(.read(cut)),
                 [Words.note(.notText) ?? ""], [Words.note(.tooLarge) ?? ""], [Words.note(.lines([], isCut: true)) ?? ""],
-                [Words.note(.lines([], isCut: false)) ?? ""],
+                [Words.note(.lines([], isCut: false)) ?? ""], [Words.note(.withheld) ?? ""],
             ]
             let sentences = groups.map { $0.joined(separator: " ") }
             #expect(sentences.allSatisfy { !$0.isEmpty })
@@ -140,7 +140,8 @@ struct AIToolsPreviewTextTests {
     }
 
     @Test(arguments: ["\u{202E}", "\u{202D}", "\u{2066}", "\u{200B}", "\u{2060}", "\u{FEFF}", "\u{00AD}", "\u{3164}",
-                      "\u{115F}", "\u{034F}", "\u{E0041}", "\u{E0100}", "\u{2028}", "\u{0007}", "\u{001B}", "\r", "\n", "\u{E000}"])
+                      "\u{115F}", "\u{034F}", "\u{E0041}", "\u{E0100}", "\u{2028}", "\u{0007}", "\u{001B}", "\r", "\n", "\u{E000}",
+                      "\u{00A0}", "\u{2003}", "\u{3000}", "\u{2800}", "\u{FE0F}"])
     func aHiddenCharacterIsMadeVisible(_ hidden: String) throws {
         let code = String(try #require(hidden.unicodeScalars.first).value, radix: 16, uppercase: true)
         let padded = String(repeating: "0", count: max(0, 4 - code.count)) + code
@@ -161,6 +162,42 @@ struct AIToolsPreviewTextTests {
                 "Dodana linia: echo x", "Usunięta linia: echo x", "echo x", "Pominięte niezmienione linie",
             ])
         }
+    }
+
+    @Test func marksAreExplainedInWordsOnlyWhereTheyStand() {
+        withLanguage(.pl) {
+            func file(_ lines: [AIToolsTextLine]) -> AIToolsFileText {
+                AIToolsFileText(name: "f", kind: .changed, content: .lines(lines, isCut: false))
+            }
+            let plain = Words.legends([file([.init(.added, "a␍⊘[secret]")])])
+            let marked = Words.legends([
+                file([.init(.added, "a␍", marks: [.carriageReturn])]),
+                file([.init(.added, "b⊘", marks: [.missingNewline]), .init(.added, "[secret]", marks: [.masked])]),
+                file([.init(.added, "c…", marks: [.cut])]),
+            ])
+            #expect(Array(marked.prefix(plain.count)) == plain)
+            let added = marked.dropFirst(plain.count)
+            #expect(added.count == 4)
+            for (sentence, mark) in zip(added, ["␍", "⊘", "[secret]", "…"]) { #expect(sentence.contains(mark)) }
+        }
+    }
+
+    @Test func aMarkIsSpokenInWordsAndTheSameCharacterOfTheFileIsNot() {
+        withLanguage(.pl) {
+            #expect(Words.spoken(.init(.added, "a␍", marks: [.carriageReturn])) == "Dodana linia: a (na końcu znak CR)")
+            #expect(Words.spoken(.init(.removed, "a⊘", marks: [.missingNewline])) == "Usunięta linia: a (bez znaku końca linii)")
+            #expect(Words.spoken(.init(.added, "…a…␍", marks: [.cut, .carriageReturn]))
+                == "Dodana linia: …a… (tylko część długiej linii) (na końcu znak CR)")
+            #expect(Words.spoken(.init(.added, "a␍")) == "Dodana linia: a␍")
+        }
+    }
+
+    @Test func aFileNotComparedToTheEndSaysThatKeptLinesMayStandInIt() {
+        func file(_ mayShowKeptLines: Bool) -> AIToolsFileText {
+            AIToolsFileText(name: "f", kind: .changed, content: .notText, mayShowKeptLines: mayShowKeptLines)
+        }
+        #expect(Words.keptLinesNote(file(true))?.isEmpty == false)
+        #expect(Words.keptLinesNote(file(false)) == nil)
     }
 
     /// The store over doubles, with a reader that answers when the test says.

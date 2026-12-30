@@ -26,23 +26,27 @@ extension ContentTextDifference {
         }
     }
 
-    static func content(_ old: Side, _ new: Side, limits: Limits, budget: inout Budget) -> AIToolsFileText.Content {
+    /// `mayShowKeptLines` when lines both sides have can stand in the content as removed and added.
+    static func content(
+        _ old: Side, _ new: Side, limits: Limits, budget: inout Budget
+    ) -> (content: AIToolsFileText.Content, mayShowKeptLines: Bool) {
         var sides: [[Line]] = []
         for side in [old, new] {
             switch side {
             case .absent:
                 sides.append([])
             case .oversized:
-                return .tooLarge
+                return (.tooLarge, false)
             case .bytes(let data):
-                guard data.count <= limits.fileBytes else { return .tooLarge }
-                guard !data.contains(0), String(validating: data, as: UTF8.self) != nil else { return .notText }
+                guard data.count <= limits.fileBytes else { return (.tooLarge, false) }
+                guard !data.contains(0), let text = String(validating: data, as: UTF8.self) else { return (.notText, false) }
+                guard !holdsPrivateKey(text) else { return (.withheld, false) }
                 let split = lines(of: [UInt8](data))
-                guard split.count <= limits.fileLines else { return .tooLarge }
+                guard split.count <= limits.fileLines else { return (.tooLarge, false) }
                 sides.append(split)
             }
         }
-        guard budget.output > 0 else { return .lines([], isCut: true) }
+        guard budget.output > 0 else { return (.lines([], isCut: true), false) }
         return shown(sides[0], sides[1], limits: limits, budget: &budget)
     }
 
@@ -62,7 +66,7 @@ extension ContentTextDifference {
         _ new: [Line],
         limits: Limits,
         budget: inout Budget
-    ) -> AIToolsFileText.Content {
+    ) -> (content: AIToolsFileText.Content, mayShowKeptLines: Bool) {
         var numbers: [Line: Int] = [:]
         func number(_ line: Line) -> Int {
             if let number = numbers[line] { return number }
@@ -81,9 +85,10 @@ extension ContentTextDifference {
         let newMiddle = head..<new.count - tail
 
         // Without a search result the whole middle counts as replaced, which is true if not minimal.
-        let middle = edits(
+        let found = edits(
             from: Array(oldNumbers[oldMiddle]), to: Array(newNumbers[newMiddle]), limit: limits.edits, steps: &budget.steps
-        )?.map { edit -> Edit in
+        )
+        let middle = found?.map { edit -> Edit in
             switch edit {
             case .same(let index): .same(old: index + head)
             case .removed(let index): .removed(old: index + head)
@@ -91,7 +96,8 @@ extension ContentTextDifference {
             }
         } ?? oldMiddle.map { .removed(old: $0) } + newMiddle.map { .added(new: $0) }
         let all = (0..<head).map { .same(old: $0) } + middle + (old.count - tail..<old.count).map { .same(old: $0) }
-        return rendered(all, old: old, new: new, limits: limits, budget: &budget)
+        let mayShowKeptLines = found == nil && !Set(oldNumbers[oldMiddle]).isDisjoint(with: newNumbers[newMiddle])
+        return (rendered(all, old: old, new: new, limits: limits, budget: &budget), mayShowKeptLines)
     }
 
     private static func rendered(
@@ -114,6 +120,7 @@ extension ContentTextDifference {
         }
 
         let marks = Marks(old, new)
+        let differences = differences(in: edits, old: old, new: new, limits: limits)
         // A long replacement must not push the new lines out of sight behind the old ones.
         let longestRun = max(1, limits.shownLines / 2)
         var lines: [AIToolsTextLine] = []
@@ -141,8 +148,8 @@ extension ContentTextDifference {
                 isCut = true
                 break
             }
-            let (text, isShortened) = text(of: line, marks: marks, limit: limits.lineBytes)
-            guard text.utf8.count < budget.output else {
+            let shown = shownLine(kind, line, difference: differences[index] ?? 0, marks: marks, limit: limits.lineBytes)
+            guard shown.text.utf8.count < budget.output else {
                 budget.output = 0
                 isCut = true
                 break
@@ -151,29 +158,85 @@ extension ContentTextDifference {
                 lines.append(AIToolsTextLine(.gap, ""))
                 isAfterGap = false
             }
-            budget.output -= text.utf8.count + 1
-            isCut = isCut || isShortened
-            lines.append(AIToolsTextLine(kind, text))
+            budget.output -= shown.text.utf8.count + 1
+            lines.append(shown)
         }
         return .lines(lines, isCut: isCut)
     }
 
-    private static func text(of line: Line, marks: Marks, limit: Int) -> (String, isShortened: Bool) {
-        var bytes = line.bytes
-        let endsWithReturn = line.isTerminated && bytes.last == 0x0D
-        if endsWithReturn { bytes = bytes.dropLast() }
-        let isShortened = bytes.count > limit
-        if isShortened {
-            var end = bytes.startIndex + limit
-            // Not inside a character.
-            while end > bytes.startIndex, bytes[end] & 0xC0 == 0x80 { end -= 1 }
-            bytes = bytes[..<end]
+    /// Where each changed line that is too long to be shown whole first differs from the line of the
+    /// other side it is most like, by its place in `edits`.
+    private static func differences(in edits: [Edit], old: [Line], new: [Line], limits: Limits) -> [Int: Int] {
+        var found: [Int: Int] = [:]
+        var steps = limits.lineSteps
+        for block in edits.indices.split(whereSeparator: { if case .same = edits[$0] { true } else { false } }) {
+            var removed: [(index: Int, bytes: ArraySlice<UInt8>)] = []
+            var added: [(index: Int, bytes: ArraySlice<UInt8>)] = []
+            for index in block {
+                switch edits[index] {
+                case .same: break
+                case .removed(let position): removed.append((index, old[position].bytes))
+                case .added(let position): added.append((index, new[position].bytes))
+                }
+            }
+            for (lines, others) in [(removed, added), (added, removed)] {
+                for line in lines where line.bytes.count > limits.lineBytes {
+                    for other in others {
+                        guard steps > 0 else { return found }
+                        let alike = zip(line.bytes, other.bytes).prefix(steps).prefix { $0 == $1 }.count
+                        steps -= alike + 1
+                        found[line.index] = max(found[line.index] ?? 0, alike)
+                    }
+                }
+            }
         }
-        // A carriage return elsewhere would hide what stands before it.
-        var text = String(decoding: bytes, as: UTF8.self).replacingOccurrences(of: "\r", with: "␍")
-        if endsWithReturn, marks.carriageReturn { text += "␍" }
-        if !line.isTerminated, marks.missingNewline { text += "⊘" }
-        return (text, isShortened)
+        return found
+    }
+
+    private static func shownLine(
+        _ kind: AIToolsTextLine.Kind, _ line: Line, difference: Int, marks: Marks, limit: Int
+    ) -> AIToolsTextLine {
+        let endsWithReturn = line.isTerminated && line.bytes.last == 0x0D
+        let bytes = endsWithReturn ? line.bytes.dropLast() : line.bytes
+        var shownMarks: Set<AIToolsTextLine.Mark> = []
+        var start = bytes.startIndex
+        if bytes.count > limit, difference > limit / 2 {
+            start += min(difference, bytes.count) - max(1, limit / 4)
+            // Not inside a character.
+            while bytes[start] & 0xC0 == 0x80 { start -= 1 }
+            shownMarks.insert(.cut)
+        }
+
+        var text: [UInt8] = []
+        for piece in pieces(of: bytes) where piece.bytes.endIndex > start {
+            guard text.count <= limit else { break }
+            // A key is looked for in the whole word: a part of one no longer has its shape.
+            if piece.isWord, let masked = masked(String(decoding: piece.bytes, as: UTF8.self)) {
+                text += masked.utf8
+                shownMarks.insert(.masked)
+            } else {
+                text += piece.bytes[max(start, piece.bytes.startIndex)...]
+            }
+        }
+        var end = text.count
+        if end > limit {
+            end = limit
+            while end > 0, text[end] & 0xC0 == 0x80 { end -= 1 }
+        }
+        var shown = (start > bytes.startIndex ? "…" : "") + String(decoding: text[..<end], as: UTF8.self)
+        if end < text.count {
+            shown += "…"
+            shownMarks.insert(.cut)
+        }
+        if endsWithReturn, marks.carriageReturn {
+            shown += "␍"
+            shownMarks.insert(.carriageReturn)
+        }
+        if !line.isTerminated, marks.missingNewline {
+            shown += "⊘"
+            shownMarks.insert(.missingNewline)
+        }
+        return AIToolsTextLine(kind, shown, marks: shownMarks)
     }
 
     /// The shortest edits from `old` to `new` (Myers), or `nil` when they are more than `limit` or
@@ -187,6 +250,7 @@ extension ContentTextDifference {
         var furthest = [Int](repeating: 0, count: 2 * most + 3)
         var trace: [[Int]] = []
         for distance in 0...most {
+            guard !Task.isCancelled else { return nil }
             for diagonal in stride(from: -distance, through: distance, by: 2) {
                 let isInsertion = diagonal == -distance
                     || (diagonal != distance && furthest[diagonal - 1 + offset] < furthest[diagonal + 1 + offset])

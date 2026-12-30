@@ -29,17 +29,23 @@ public struct AIToolsFileText: Equatable, Sendable {
         /// Not text, or not readable as UTF-8.
         case notText
         case tooLarge
+        /// Left out on purpose: the file is of a kind that can hold keys or passwords.
+        case withheld
     }
 
     /// A path relative to the compared folder, as in ``AIToolsContentChange/name``.
     public let name: String
     public let kind: AIToolsContentChange.Kind
     public let content: Content
+    /// The two sides were not compared to the end, so lines that both have can stand in `content` as
+    /// removed and added.
+    public let mayShowKeptLines: Bool
 
-    public init(name: String, kind: AIToolsContentChange.Kind, content: Content) {
+    public init(name: String, kind: AIToolsContentChange.Kind, content: Content, mayShowKeptLines: Bool = false) {
         self.name = name
         self.kind = kind
         self.content = content
+        self.mayShowKeptLines = mayShowKeptLines
     }
 }
 
@@ -50,11 +56,26 @@ public struct AIToolsTextLine: Equatable, Sendable {
         case gap
     }
 
-    public let kind: Kind
-    public let text: String
+    /// What `text` says beside the characters of the file.
+    public enum Mark: Equatable, Sendable {
+        /// `text` ends with `␍`, because the line ends with a carriage return and others do not.
+        case carriageReturn
+        /// `text` ends with `⊘`, because no newline follows the last line on this side only.
+        case missingNewline
+        /// Something with the shape of a known key is replaced in `text`.
+        case masked
+        /// The line is too long, and `…` stands where a part of it is left out.
+        case cut
+    }
 
-    public init(_ kind: Kind, _ text: String) {
+    public let kind: Kind
+    /// Hidden characters of the file stay in it as they are: who shows it makes them visible.
+    public let text: String
+    public let marks: Set<Mark>
+
+    public init(_ kind: Kind, _ text: String, marks: Set<Mark> = []) {
         self.kind = kind
         self.text = text
+        self.marks = marks
     }
 }

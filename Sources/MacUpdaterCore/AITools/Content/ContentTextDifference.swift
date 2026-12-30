@@ -14,6 +14,8 @@ enum ContentTextDifference {
         /// Lines shown of one file, and bytes of one line.
         var shownLines = 400
         var lineBytes = 1_000
+        /// Bytes compared to find where the long lines of one file differ.
+        var lineSteps = 4_000_000
         /// Changed files listed, and bytes of text shown of all of them together.
         var files = 100
         var outputBytes = 512 * 1024
@@ -26,6 +28,7 @@ enum ContentTextDifference {
         static let standard = Limits()
     }
 
+    /// A cancelled run stops early and says that it is not complete.
     static func files(
         from installed: ClaudeProfileFiles.Folder,
         to target: ClaudeProfileFiles.Folder,
@@ -37,12 +40,16 @@ enum ContentTextDifference {
               let new = ContentComparison.Tree(root: target, files: files, limit: limits.entries),
               !old.files.isEmpty, !new.files.isEmpty else { return ([], false) }
 
+        let withheld = Withheld(
+            declared: ContentComparison.Declarations.compare(installed, new: target, files: files).sources
+        )
         var found: [AIToolsFileText] = []
         var isComplete = old.isComplete && new.isComplete
         var budget = Budget(output: limits.outputBytes, steps: limits.steps)
         var oldBytes = 0
         var newBytes = 0
         for path in old.files.union(new.files).sorted() {
+            guard !Task.isCancelled else { return (found, false) }
             let before: Side
             let after: Side
             do throws(ClaudeProfileFiles.Refusal) {
@@ -70,11 +77,11 @@ enum ContentTextDifference {
                 kind = .changed
             }
             guard found.count < limits.files else { return (found, false) }
-            found.append(AIToolsFileText(
-                name: path, kind: kind, content: content(before, after, limits: limits, budget: &budget)
-            ))
+            let (content, mayShowKeptLines) = withheld.contains(path, in: [installed, target])
+                ? (.withheld, false) : content(before, after, limits: limits, budget: &budget)
+            found.append(AIToolsFileText(name: path, kind: kind, content: content, mayShowKeptLines: mayShowKeptLines))
         }
-        return (found, isComplete)
+        return (found, isComplete && !Task.isCancelled)
     }
 
     /// What is left for the files still to come.

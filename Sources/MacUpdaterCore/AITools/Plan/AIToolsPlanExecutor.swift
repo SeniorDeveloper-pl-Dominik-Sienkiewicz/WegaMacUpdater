@@ -20,6 +20,8 @@ public enum AIToolsExecutionBlock: Equatable, Sendable {
     case needsConsent
     case refused(AIToolsRefusal)
     case startNotSaved
+    /// An earlier update of this plugin has no known end. The next launch reads what became of it.
+    case earlierChangeOpen
 }
 
 public enum AIToolsCommandEnd: CaseIterable, Equatable, Sendable {
@@ -117,7 +119,7 @@ public final class AIToolsPlanExecutor: Sendable {
         } catch {
             if Task.isCancelled || error is CancellationError { return .notStarted(.stopped) }
             Self.logFailure("start could not be saved", error)
-            return .notStarted(.startNotSaved)
+            return .notStarted(error as? AIToolsOperationJournalError == .earlierAttemptOpen ? .earlierChangeOpen : .startNotSaved)
         }
 
         let commandEnd = await run(command, for: plan, operation: operation)

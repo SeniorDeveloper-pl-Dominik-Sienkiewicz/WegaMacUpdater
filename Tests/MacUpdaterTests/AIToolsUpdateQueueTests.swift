@@ -87,6 +87,7 @@ struct AIToolsUpdateQueueTests {
         (.notStarted(.changed([.candidate])), false),
         (.notStarted(.refused(.localChanges)), false),
         (.notStarted(.startNotSaved), false),
+        (.notStarted(.earlierChangeOpen), false),
     ])
     func theEndOfAnItemDecidesWhetherItsCatalogIsStillKnown(end: AIToolsExecutionEnd, isHeld: Bool) async {
         let bench = Bench { [first] plan in plan == first ? end : Self.updated }

@@ -1,6 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
+import WegaTestSupport
 @testable import MacUpdaterCore
 
 @Suite("Running one planned plugin update")
@@ -117,6 +118,13 @@ struct AIToolsPlanExecutorTests {
         #expect(missing.requests.isEmpty && unsaved.requests.isEmpty)
     }
 
+    @Test func anEarlierUpdateWithoutAKnownEndIsNotToldAsAFailureToSave() async {
+        let bench = Bench(startError: AIToolsOperationJournalError.earlierAttemptOpen)
+
+        #expect(await bench.run() == .notStarted(.earlierChangeOpen))
+        #expect(bench.requests.isEmpty)
+    }
+
     // MARK: The outcome
 
     @Test func whatIsInstalledAfterwardsDecidesTheOutcome() async {
@@ -143,6 +151,26 @@ struct AIToolsPlanExecutorTests {
             #expect(await bench.run() == .ended(row.outcome, command: row.command), "\(row.name)")
             #expect(bench.finished == [row.outcome], "\(row.name)")
         }
+    }
+
+    /// Answers of Claude Code 2.1.358. It says "ok" also when it had nothing newer to install.
+    @Test func realAnswersWithoutAnUpdateAreNeverToldAsOne() async throws {
+        let upToDate = try sample("claude-update-up-to-date")
+        let notFound = try sample("claude-update-not-found")
+        let current = Bench(
+            answer: { ProcessResult(exitCode: 0, stdout: upToDate, stderr: "") }, readInstalled: { Self.before }
+        )
+        let unknown = Bench(
+            answer: { ProcessResult(exitCode: 1, stdout: notFound, stderr: "") }, readInstalled: { Self.before }
+        )
+
+        #expect(await current.run() == .ended(.unchanged, command: .done))
+        #expect(await unknown.run() == .ended(.failed, command: .failed))
+    }
+
+    private func sample(_ name: String) throws -> String {
+        let fixtures = PackageSourceLocator.packageRoot().appendingPathComponent("Tests/MacUpdaterTests/Fixtures")
+        return try String(contentsOf: fixtures.appendingPathComponent("\(name).json"), encoding: .utf8)
     }
 
     @Test func aFailedReadAfterwardsIsUnconfirmed() async {
@@ -346,7 +374,7 @@ private final class Bench: AIToolsAdmitting, AIToolsOperationJournaling, Process
     private let readInstalled: @Sendable () async throws -> AIToolsInstalledFacts?
     private let admit: Admission
     private let onStart: @Sendable () -> Void
-    private let startError: CocoaError?
+    private let startError: (any Error)?
     private let finishError: CocoaError?
     private let seenSteps = Mutex<[String]>([])
     private let seenRequests = Mutex<[ProcessRequest]>([])
@@ -368,7 +396,7 @@ private final class Bench: AIToolsAdmitting, AIToolsOperationJournaling, Process
         },
         admission: @escaping Admission = { _, _ in .admitted },
         onStart: @escaping @Sendable () -> Void = {},
-        startError: CocoaError? = nil,
+        startError: (any Error)? = nil,
         finishError: CocoaError? = nil
     ) {
         commandURL = command

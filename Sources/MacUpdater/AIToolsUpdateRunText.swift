@@ -92,6 +92,8 @@ enum AIToolsUpdateRunText {
             AIToolsUpdateText.text(refusal)
         case .startNotSaved:
             tr("Nie udało mi się zapisać, że zaczynam, więc niczego nie uruchomiłam.")
+        case .earlierChangeOpen:
+            tr("Nie wiem jeszcze, jak skończyła się wcześniejsza zmiana, więc nowej nie zaczęłam. Sprawdzę to przy następnym uruchomieniu Wegi.")
         }
     }
 

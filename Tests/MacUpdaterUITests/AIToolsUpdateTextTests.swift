@@ -13,7 +13,7 @@ struct AIToolsUpdateTextTests {
         withLanguage(language) {
             let refusals = AIToolsRefusal.allCases.map(AIToolsUpdateText.text)
             let blocks = ([
-                .stopped, .alreadyRunning, .noCommand, .stateUnreadable, .needsConsent, .startNotSaved,
+                .stopped, .alreadyRunning, .noCommand, .stateUnreadable, .needsConsent, .startNotSaved, .earlierChangeOpen,
             ] + AIToolsPlanDifference.allCases.map { .changed([$0]) }).map { (block: AIToolsExecutionBlock) in
                 AIToolsUpdateRunText.text(block)
             }

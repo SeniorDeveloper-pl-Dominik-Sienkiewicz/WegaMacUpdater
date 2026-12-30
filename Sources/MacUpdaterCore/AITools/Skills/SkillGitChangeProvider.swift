@@ -9,6 +9,7 @@ public struct SkillGitChangeProvider: AIToolsChangeProviding {
     /// Whose skills the update was tried with; `nil` is the shared folder. Any other agent is refused.
     private static let checkedAgents: Set<AIToolsAgent?> = [nil, .claudeCode]
 
+    private let home: URL
     private let inventory: SkillInventory
     private let command: SkillGitCommand?
     private let transports: Set<String>
@@ -23,6 +24,7 @@ public struct SkillGitChangeProvider: AIToolsChangeProviding {
     }
 
     init(home: URL, git: URL?, runner: any ProcessRunning, transports: Set<String>, temporary: URL) {
+        self.home = home
         inventory = SkillInventory(home: home)
         command = git.map { SkillGitCommand(runner: runner, git: $0) }
         self.transports = transports
@@ -35,6 +37,7 @@ public struct SkillGitChangeProvider: AIToolsChangeProviding {
         }
         do {
             let copy = try await workingCopy(of: item)
+            guard !liesInProject(copy.repository) else { return .blocked(.notSupported) }
             return try await withMirror(of: copy) { mirror in
                 guard try await mirror.tip() != copy.head else { return .nothingToUpdate }
                 let candidate = try await mirror.fetch()
@@ -89,6 +92,18 @@ public struct SkillGitChangeProvider: AIToolsChangeProviding {
     }
 
     // MARK: - Private
+
+    /// Whether the clone lies in a skills folder that is not one of the home folder's, so in a
+    /// project's, whose files an update would change.
+    private func liesInProject(_ folder: String) -> Bool {
+        let parent = URL(filePath: folder, directoryHint: .notDirectory).deletingLastPathComponent().path
+        return SkillInventory.skillFolders.contains { place in
+            guard parent.hasSuffix("/" + place.path) else { return false }
+            guard let own = realpath(home.appending(path: place.path).path, nil) else { return true }
+            defer { free(own) }
+            return parent != String(cString: own)
+        }
+    }
 
     private func readableCopy(of item: AIToolsItem) async throws -> SkillGitWorkingCopy? {
         do {

@@ -144,7 +144,7 @@ public struct MCPConfigReader: Sendable {
     }
 
     /// A linked extension has only its install record in its own folder; its manifest is in the
-    /// folder the record names, which is read only inside the home folder.
+    /// folder the record names, which is read only inside the home folder and outside its protected locations.
     private func bringsNoServer(
         _ name: String,
         in folder: ClaudeProfileFiles.Folder,
@@ -156,7 +156,12 @@ public struct MCPConfigReader: Sendable {
         do throws(ClaudeProfileFiles.Refusal) {
             let data = try files.read("\(name)/.gemini-extension-install.json", in: folder)
             if let record = try? JSONDecoder().decode(InstallRecord.self, from: data), record.type?.value == "link" {
-                let linked = try files.folder(at: record.source?.value ?? "")
+                let source = record.source?.value ?? ""
+                let locations = ProtectedLocationGuard(home: home, mounts: LiveMountTable())
+                guard source.hasPrefix("/"),
+                      locations.readablePlace(of: URL(filePath: source, directoryHint: .isDirectory)) != nil
+                else { return false }
+                let linked = try files.folder(at: source)
                 return servers("gemini-extension.json", in: linked) == MCPConfigContent(state: .read)
             }
         } catch {

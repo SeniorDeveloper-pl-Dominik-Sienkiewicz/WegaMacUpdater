@@ -116,6 +116,44 @@ struct GeminiExtensionReaderTests {
         #expect(list.unreadableCount == 1)
     }
 
+    @Test func aLinkIntoAProtectedPlaceIsNotFollowed() async throws {
+        let home = try CleanupTempHome()
+        try home.file("Documents/ext/gemini-extension.json", text: #"{"name":"hidden","version":"1"}"#)
+        try home.symlink("dev", to: home.url("Documents").path)
+        try link(in: home, "direct", to: home.url("Documents/ext").path)
+        try link(in: home, "through", to: home.url("dev/ext").path)
+
+        let list = try await list(in: home)
+
+        #expect(list == GeminiExtensionList(extensions: [], unreadableCount: 2))
+    }
+
+    @Test func contextFilesAreCountedOncePerFileWithoutReadingThem() async throws {
+        let home = try CleanupTempHome()
+        try install(in: home, "tool", manifest: """
+        {"name":"tool","version":"1","contextFileName":["A.md","A.md","./A.md","docs","docs/B.md","closed.md","gone.md"]}
+        """)
+        try home.file("\(Self.root)/tool/A.md", text: "a")
+        try home.file("\(Self.root)/tool/docs/B.md", text: "b")
+        let closed = try home.file("\(Self.root)/tool/closed.md", text: "c")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: closed.path)
+
+        #expect(try await list(in: home).extensions.map(\.contents.contextFiles) == [3])
+    }
+
+    @Test(arguments: [true, false])
+    func contextFilesThatCannotBeCheckedLeaveTheNumberUnknown(tooMany: Bool) async throws {
+        let home = try CleanupTempHome()
+        let names = tooMany ? (0...100).map { "\($0).md" } : ["closed/A.md"]
+        let listed = names.map { "\"\($0)\"" }.joined(separator: ",")
+        try install(in: home, "tool", manifest: "{\"name\":\"tool\",\"version\":\"1\",\"contextFileName\":[\(listed)]}")
+        let closed = try home.directory("\(Self.root)/tool/closed")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: closed.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: closed.path) }
+
+        #expect(try await list(in: home).extensions.map(\.contents.contextFiles) == [nil])
+    }
+
     @Test func aDamagedExtensionCostsOnlyItself() async throws {
         let home = try CleanupTempHome()
         try install(in: home, "good")

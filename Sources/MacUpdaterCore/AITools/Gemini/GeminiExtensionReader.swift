@@ -7,14 +7,17 @@ public struct GeminiExtensionReader: Sendable {
     private static let installRecord = ".gemini-extension-install.json"
     private static let enablement = "extension-enablement.json"
     private static let depthLimit = 8
+    private static let contextNameLimit = 100
 
     private let home: URL
     /// Rooted at the home folder: a linked extension may lie anywhere in it.
     private let files: ClaudeProfileFiles
+    private let protectedLocations: ProtectedLocationGuard
 
     public init(home: URL) {
         self.home = home
         files = ClaudeProfileFiles(root: home)
+        protectedLocations = ProtectedLocationGuard(home: home, mounts: LiveMountTable())
     }
 
     public func read() async -> GeminiExtensionOutcome {
@@ -99,7 +102,7 @@ public struct GeminiExtensionReader: Sendable {
         default: .unknown
         }
         // A linked extension has only its record here; the rest is in the folder it names.
-        let content = install == .link ? try files.folder(at: record?.source?.value ?? "") : folder
+        let content = install == .link ? try linked(record?.source?.value ?? "") : folder
         let data = try files.read(Self.manifest, in: content)
         guard let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
               manifest.name.range(of: #"\A[a-zA-Z0-9-]+\z"#, options: .regularExpression) != nil,
@@ -111,6 +114,13 @@ public struct GeminiExtensionReader: Sendable {
             isEnabled: install == .unknown ? nil : rules.flatMap { isEnabled(by: $0[manifest.name] ?? []) },
             contents: contents(of: content, manifest: manifest)
         )
+    }
+
+    private func linked(_ path: String) throws(ClaudeProfileFiles.Refusal) -> ClaudeProfileFiles.Folder {
+        guard CleanupPathText.isAbsolute(path),
+              protectedLocations.readablePlace(of: URL(filePath: path, directoryHint: .isDirectory)) != nil
+        else { throw .outside }
+        return try files.folder(at: path)
     }
 
     private func decoded<Value: Decodable>(
@@ -210,8 +220,22 @@ public struct GeminiExtensionReader: Sendable {
         } else {
             names = ["GEMINI.md"]
         }
-        // Gemini CLI leaves out a name that leads out of the extension.
-        return names.count { name in (try? files.read(name, in: folder)) != nil }
+        guard names.count <= Self.contextNameLimit else { return nil }
+        let disk = GuardedCleanupFileSystem(base: LiveCleanupFileSystem(), guard: protectedLocations)
+        var found: Set<String> = []
+        for name in Set(names) {
+            do {
+                let place = try disk.realpath(URL(filePath: folder.path + "/" + name, directoryHint: .notDirectory))
+                // Gemini CLI leaves out a name that leads out of the extension.
+                guard place.path.hasPrefix(folder.path + "/"), try disk.entry(at: place)?.kind == .file else { continue }
+                found.insert(place.path)
+            } catch CleanupFileSystemError.notFound, CleanupFileSystemError.protectedLocation {
+                continue
+            } catch {
+                return nil
+            }
+        }
+        return found.count
     }
 
     /// Every `.toml` file below `commands`, as Gemini CLI searches it.

@@ -12,21 +12,21 @@ enum AIToolsSkillUndo: Equatable, Sendable {
 struct AIToolsSkillsFindings: Sendable {
     struct Found: Sendable {
         let skill: AIToolsSkill
-        /// The last component of the chosen project folder that lists the skill.
-        var project: String?
+        /// The chosen project folder that lists the skill.
+        var project: URL?
     }
 
     struct Link: Sendable {
         let name: String
         let agent: AIToolsAgent?
         let reason: SkillGroupsCanonicalLocation.Refusal
-        var project: String?
+        var project: URL?
     }
 
     struct Problem: Sendable {
         let place: SkillInventory.Place
         let reason: SkillInventory.Reason
-        var project: String?
+        var project: URL?
     }
 
     var skills: [Found] = []
@@ -71,6 +71,12 @@ enum AIToolsSkillsText {
 
     /// The skills an update or an undo can name.
     static func items(of findings: AIToolsSkillsFindings) -> [AIToolsItem] {
+        let named = candidates(of: findings)
+        return named.filter { item in named.count { $0 == item } == 1 }
+    }
+
+    /// What each install would be called; a name that stands for two installs stands for neither.
+    private static func candidates(of findings: AIToolsSkillsFindings) -> [AIToolsItem] {
         SkillGroups(of: findings.skills.map(\.skill)).installs.compactMap { install in
             item(for: install, found: findings.skills.filter { $0.skill.folder == install.folder })
         }
@@ -84,18 +90,25 @@ enum AIToolsSkillsText {
             if case .plugin = found.skill.origin { false } else { found.project == nil }
         }.map(\.skill))
         let duplicatedGlobally = Set(global.duplicates.flatMap(\.folders))
+        let unambiguous = Set(items(of: findings))
+        let labels = projectLabels(of: findings)
         var entries: [Section: [AIToolsSourceEntry]] = [:]
 
         for install in installs.installs {
             let found = findings.skills.filter { $0.skill.folder == install.folder }
             let state = findings.states[install.folder]
-            let item = item(for: install, found: found)
+            let item = item(for: install, found: found).flatMap { unambiguous.contains($0) ? $0 : nil }
             let obstacle = obstacle(
-                for: install, item: item, state: state, hasNamesake: duplicatedGlobally.contains(install.folder)
+                for: install, found: found, item: item, state: state,
+                hasNamesake: duplicatedGlobally.contains(install.folder)
             )
             let (section, entry) = entry(
-                for: install, found: found, state: state, isDuplicate: duplicated.contains(install.folder),
-                update: Update(item: item, obstacle: obstacle, undo: item.flatMap { findings.undos[$0] })
+                for: install, found: found, state: state,
+                row: Row(
+                    item: item, obstacle: obstacle, undo: item.flatMap { findings.undos[$0] },
+                    isDuplicate: duplicated.contains(install.folder)
+                ),
+                labels: labels
             )
             entries[section, default: []].append(entry)
         }
@@ -107,12 +120,12 @@ enum AIToolsSkillsText {
         let skillCount = entries.values.reduce(0) { $0 + $1.count }
         entries[.shared, default: []] += missingEntries(findings)
         if !findings.links.isEmpty {
-            entries[.links] = findings.links.map(linkEntry)
+            entries[.links] = findings.links.map { linkEntry($0, labels: labels) }
         }
 
         return AIToolsSourcePage(
             summary: summary(skillCount: skillCount, findings: findings, duplicated: duplicated.count),
-            notes: notes(findings),
+            notes: notes(findings, labels: labels),
             groups: Section.allCases.compactMap { section in
                 entries[section].flatMap { list in
                     list.isEmpty ? nil : AIToolsSourceGroup(id: section.rawValue, title: section.title, entries: list.sorted(by: precedes))
@@ -182,12 +195,15 @@ enum AIToolsSkillsText {
         case .noPermission: tr("macOS nie pozwala mi tego czytać.")
         case .unreadable: tr("Nie da się tego przeczytać.")
         case .unknownFormat: tr("Jest zapisane w formacie, którego nie znam.")
+        case .folderNotFound: tr("Nie znalazłam tego katalogu.")
+        case .protectedLocation: tr("Ten katalog prowadzi do lokalizacji chronionej, więc go nie przeczytam.")
         case .otherSkillPlaces: tr("Plugin wskazuje też własne miejsca na skille, więc lista może być niepełna.")
         }
     }
 
     private static func name(of place: SkillInventory.Place) -> String {
         switch place {
+        case .root: tr("Katalog ze skillami")
         case .entry(let name, let agent): trf("Skill %@ (%@)", name, owner(agent))
         case .folder(let agent): trf("Folder skilli (%@)", owner(agent))
         case .lock: tr("Zapis instalacji Skills CLI")
@@ -216,13 +232,15 @@ enum AIToolsSkillsText {
 
     /// What the read already shows to stand in the way of an update.
     private enum Obstacle {
-        case plugin, project, unknownSource, changed, unproven, outsideSharedFolder, uncheckedFolder, namesake
+        case plugin, project, ambiguous, unknownSource, changed, unproven, outsideSharedFolder, uncheckedFolder, namesake
 
         /// `nil` where the words about the origin already say it.
         var words: String? {
             switch self {
             case .plugin: nil
             case .project: tr("Skille z projektów zostawiam bez aktualizacji, bo to zmieniłoby pliki projektu.")
+            case .ambiguous:
+                tr("Pod tą nazwą są tu dwa skille i nie umiem wskazać jednego, więc nie proponuję aktualizacji.")
             case .unknownSource: tr("Nie wiem, skąd wziąć nowszą wersję, więc aktualizacji nie proponuję.")
             case .changed: tr("Aktualizacja mogłaby zastąpić te zmiany, więc jej nie proponuję.")
             case .unproven: tr("Bez pewności, że nic się w nim nie zmieniło, aktualizacji nie proponuję.")
@@ -235,18 +253,22 @@ enum AIToolsSkillsText {
         }
     }
 
-    private struct Update {
+    /// What the page found out about one row.
+    private struct Row {
         let item: AIToolsItem?
         let obstacle: Obstacle?
         let undo: AIToolsSkillUndo?
+        let isDuplicate: Bool
     }
 
     private static func obstacle(
-        for install: SkillGroups.Install, item: AIToolsItem?, state: AIToolsSkillLocalState?, hasNamesake: Bool
+        for install: SkillGroups.Install, found: [AIToolsSkillsFindings.Found], item: AIToolsItem?,
+        state: AIToolsSkillLocalState?, hasNamesake: Bool
     ) -> Obstacle? {
         let origin = origin(of: install.places)
         if case .plugin = origin { return .plugin }
-        guard case .skill(let name, let agent)? = item else { return .project }
+        if found.contains(where: { $0.project != nil }) { return .project }
+        guard case .skill(let name, let agent)? = item else { return .ambiguous }
         let isFromCLI: Bool
         switch origin {
         case nil, .copiedFolder, .plugin: return .unknownSource
@@ -281,30 +303,34 @@ enum AIToolsSkillsText {
 
     // MARK: - entries
 
-    /// The real folder of a skill, where there is one, over a link to it.
-    private static func place(of install: SkillGroups.Install) -> AIToolsSkill {
-        install.places.first { !$0.isLink } ?? install.places[0]
+    /// The place a row names: a global one where there is one, of the shared folder before an agent's,
+    /// so that its item never stands for another skill; then the real folder over a link to it.
+    static func place(of install: SkillGroups.Install, found: [AIToolsSkillsFindings.Found]) -> AIToolsSkill {
+        let global = found.filter { $0.project == nil }.map(\.skill)
+        let own = install.places.filter(global.contains)
+        let shared = own.filter { $0.agent == nil }
+        let candidates = !shared.isEmpty ? shared : own.isEmpty ? install.places : own
+        return candidates.first { !$0.isLink } ?? candidates[0]
     }
 
-    /// `nil` for a plugin's skill, which follows its plugin, and for a project's, which nothing names yet.
+    /// `nil` for a plugin's skill, which follows its plugin, and for one only a project lists.
     private static func item(for install: SkillGroups.Install, found: [AIToolsSkillsFindings.Found]) -> AIToolsItem? {
-        let global = found.filter { $0.project == nil }.map(\.skill)
         if case .plugin = origin(of: install.places) { return nil }
-        guard !global.isEmpty else { return nil }
-        let place = place(of: install)
-        return .skill(name: place.name, agent: global.contains { $0.agent == nil } ? nil : place.agent)
+        guard found.contains(where: { $0.project == nil }) else { return nil }
+        let place = place(of: install, found: found)
+        return .skill(name: place.name, agent: place.agent)
     }
 
     private static func entry(
         for install: SkillGroups.Install, found: [AIToolsSkillsFindings.Found],
-        state: AIToolsSkillLocalState?, isDuplicate: Bool, update: Update
+        state: AIToolsSkillLocalState?, row: Row, labels: [String: String]
     ) -> (Section, AIToolsSourceEntry) {
-        let place = place(of: install)
+        let place = place(of: install, found: found)
         let global = found.filter { $0.project == nil }.map(\.skill)
         let agents = Set((global.isEmpty ? install.places : global).compactMap(\.agent))
             .map(name).sorted().joined(separator: ", ")
         let isShared = global.contains { $0.agent == nil }
-        let projects = Set(found.compactMap(\.project)).sorted().joined(separator: ", ")
+        let projects = Set(found.compactMap { label($0.project, in: labels) }).sorted().joined(separator: ", ")
         let origin = origin(of: install.places)
         var plugin: AIToolsPluginIdentity?
         if case .plugin(let identity) = origin { plugin = identity }
@@ -324,7 +350,7 @@ enum AIToolsSkillsText {
 
         var undoAction: AIToolsSourceAction?
         var undoWords: String?
-        switch update.undo {
+        switch row.undo {
         case .offered(let operation)?: undoAction = .change(.undo(operation))
         case .blocked(let block)?: undoWords = words(forUndoBlockedBy: block)
         case nil: break
@@ -334,20 +360,20 @@ enum AIToolsSkillsText {
             access,
             words(for: origin),
             state.map { words(for: $0, of: origin) } ?? tr("Nie zdążyłam sprawdzić, czy się zmienił."),
-            isDuplicate ? tr("Pod tą samą nazwą jest jeszcze inny folder, więc to możliwy duplikat. Niczego nie łączę.") : nil,
-            update.obstacle.map(\.words) ?? tr("Czy jest nowsza wersja, sprawdzę dopiero, gdy naciśniesz przycisk."),
+            row.isDuplicate ? tr("Pod tą samą nazwą jest jeszcze inny folder, więc to możliwy duplikat. Niczego nie łączę.") : nil,
+            row.obstacle.map(\.words) ?? tr("Czy jest nowsza wersja, sprawdzę dopiero, gdy naciśniesz przycisk."),
             undoWords,
         ]
         let detail = [
             agents.isEmpty ? nil : agents,
             install.isInSharedFolder ? tr("folder wspólny") : nil,
             projects.isEmpty ? nil : trf("projekt %@", projects),
-            isDuplicate ? tr("możliwy duplikat") : nil,
+            row.isDuplicate ? tr("możliwy duplikat") : nil,
         ]
 
         // `showPlugin` names no client, and only the plugins of Claude Code have a list to show.
         let pluginAction = place.agent == .codex ? nil : plugin.map { AIToolsSourceAction.showPlugin($0) }
-        let updateAction = update.obstacle == nil ? update.item.map { AIToolsSourceAction.change(.update($0)) } : nil
+        let updateAction = row.obstacle == nil ? row.item.map { AIToolsSourceAction.change(.update($0)) } : nil
         let entry = AIToolsSourceEntry(
             id: id(of: install.folder),
             name: place.name,
@@ -357,7 +383,7 @@ enum AIToolsSkillsText {
             rows: rows(state),
             action: pluginAction ?? updateAction,
             secondAction: undoAction,
-            item: update.item
+            item: row.item
         )
         let section: Section = plugin != nil ? .plugin : global.isEmpty ? .project : isShared ? .shared : .own
         return (section, entry)
@@ -376,7 +402,7 @@ enum AIToolsSkillsText {
 
     /// The skills that are no longer in their folder although an update of them can be taken back.
     private static func missingEntries(_ findings: AIToolsSkillsFindings) -> [AIToolsSourceEntry] {
-        let listed = Set(items(of: findings))
+        let listed = Set(candidates(of: findings))
         return findings.undos.compactMap { item, undo in
             guard !listed.contains(item), case .skill(let name, _) = item, case .offered(let operation) = undo else { return nil }
             return AIToolsSourceEntry(
@@ -389,11 +415,11 @@ enum AIToolsSkillsText {
         }
     }
 
-    private static func linkEntry(_ link: AIToolsSkillsFindings.Link) -> AIToolsSourceEntry {
+    private static func linkEntry(_ link: AIToolsSkillsFindings.Link, labels: [String: String]) -> AIToolsSourceEntry {
         AIToolsSourceEntry(
-            id: "link:\(link.project.map(id) ?? ""):\(link.agent?.rawValue ?? "shared"):\(link.name)",
+            id: "link:\((link.project?.path).map(id) ?? ""):\(link.agent?.rawValue ?? "shared"):\(link.name)",
             name: link.name,
-            detail: [owner(link.agent), link.project.map { trf("projekt %@", $0) }]
+            detail: [owner(link.agent), label(link.project, in: labels).map { trf("projekt %@", $0) }]
                 .compactMap { $0 }.joined(separator: " · "),
             badge: AIToolsSourceBadge(text: tr("Nie działa"), variant: .attention),
             explanation: words(for: link.reason)
@@ -426,6 +452,28 @@ enum AIToolsSkillsText {
         return rows
     }
 
+    // MARK: - project names
+
+    /// The last component of each project folder, with as many of its parents as it takes to tell two
+    /// of one name apart. By path.
+    private static func projectLabels(of findings: AIToolsSkillsFindings) -> [String: String] {
+        let folders = (findings.skills + findings.managed).compactMap(\.project)
+            + findings.links.compactMap(\.project) + findings.problems.compactMap(\.project)
+        let paths = Dictionary(folders.map { ($0.path, $0.pathComponents) }, uniquingKeysWith: { first, _ in first })
+        return paths.reduce(into: [:]) { labels, folder in
+            var length = 1
+            while length < folder.value.count - 1,
+                  paths.contains(where: { $0.key != folder.key && $0.value.suffix(length) == folder.value.suffix(length) }) {
+                length += 1
+            }
+            labels[folder.key] = folder.value.suffix(length).joined(separator: "/")
+        }
+    }
+
+    private static func label(_ project: URL?, in labels: [String: String]) -> String? {
+        project.flatMap { labels[$0.path] }
+    }
+
     // MARK: - the page
 
     private static func summary(skillCount: Int, findings: AIToolsSkillsFindings, duplicated: Int) -> String {
@@ -440,14 +488,16 @@ enum AIToolsSkillsText {
         .joined(separator: " · ")
     }
 
-    private static func notes(_ findings: AIToolsSkillsFindings) -> [String] {
+    private static func notes(_ findings: AIToolsSkillsFindings, labels: [String: String]) -> [String] {
         var notes: [String] = []
         if findings.isInterrupted {
             notes.append(tr("Czytanie zostało przerwane, więc ta lista może być niepełna."))
         }
         notes += findings.problems.map { problem in
+            let project = label(problem.project, in: labels)
+            if problem.place == .root, let project { return "\(trf("projekt %@", project)): \(words(for: problem.reason))" }
             let place = name(of: problem.place)
-            let named = problem.project.map { trf("%@ w projekcie %@", place, $0) } ?? place
+            let named = project.map { trf("%@ w projekcie %@", place, $0) } ?? place
             return "\(named): \(words(for: problem.reason))"
         }
         if findings.areCodexPluginsUnreadable {

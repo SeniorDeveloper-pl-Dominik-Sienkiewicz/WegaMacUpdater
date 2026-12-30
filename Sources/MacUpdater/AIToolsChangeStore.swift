@@ -19,7 +19,8 @@ final class AIToolsChangeStore {
         /// Called after every run, whatever its end: the page then shows what is installed.
         let readAgain: @MainActor (AIToolsSource) -> Void
         /// Asked once something else than before is installed; gives a further sentence for the result.
-        let afterChange: @Sendable (AIToolsItem) async -> String?
+        /// The sentence is built when it is shown, in the language of that moment.
+        let afterChange: @Sendable (AIToolsItem) async -> (@Sendable () -> String)?
     }
 
     enum Phase: Equatable {
@@ -95,7 +96,7 @@ final class AIToolsChangeStore {
             var result = AIToolsChangeResult(plan: plan, end: end)
             if result.hasChanged {
                 // A stopped run may have changed the item too, and its cancelled task could read nothing.
-                result.note = await Task { await dependencies.afterChange(plan.item) }.value
+                result.note = await Task { await dependencies.afterChange(plan.item) }.value.map(AIToolsChangeNote.init)
             }
             self?.end(with: result, on: preview.request.source)
         }

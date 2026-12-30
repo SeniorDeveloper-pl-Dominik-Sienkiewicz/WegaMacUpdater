@@ -37,12 +37,25 @@ struct AIToolsChangePreview: Equatable {
     }
 }
 
+/// A sentence built anew each time it is shown, so it follows a change of the language.
+struct AIToolsChangeNote: Equatable {
+    private let build: @Sendable () -> String
+
+    init(_ build: @escaping @Sendable () -> String) {
+        self.build = build
+    }
+
+    var text: String { build() }
+
+    static func == (left: Self, right: Self) -> Bool { left.text == right.text }
+}
+
 /// How the one change of a run ended.
 struct AIToolsChangeResult: Equatable {
     let plan: AIToolsChangePlan
     let end: AIToolsChangeEnd
     /// What else the user has to know, such as which agents have to connect to a server again.
-    var note: String?
+    var note: AIToolsChangeNote?
 
     /// The restored version as a rule that holds it; only after a proven undo of a known version.
     var pin: AIToolsRuleChoice? {

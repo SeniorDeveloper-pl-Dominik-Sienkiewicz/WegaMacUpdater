@@ -113,10 +113,25 @@ enum AIToolsChangeText {
         return tr("Nie umiem tego cofnąć. Do tego, co masz teraz, nie będzie powrotu.")
     }
 
-    static func consent(_ consent: AIToolsChangeConsent) -> String {
-        switch consent {
-        case .uncheckedContent: tr("Zgadzam się na nową zawartość, chociaż nie widać jej przed instalacją")
-        case .unknownTransferSize: tr("Zgadzam się na pobieranie, chociaż nie wiadomo, ile to danych")
+    /// What to know before agreeing to content that Wega did not check; `nil` where no such consent is asked.
+    static func precaution(_ plan: AIToolsChangePlan) -> String? {
+        guard plan.consents.contains(.uncheckedContent) else { return nil }
+        return switch plan.item {
+        case .skill:
+            tr("Skill to instrukcje i skrypty, których słuchają Twoi agenci. Nowych nie sprawdzam.")
+        case .uvTool:
+            tr("Nowych pakietów nie sprawdzam, a przy instalacji mogą uruchomić własny kod. Zamknij najpierw programy, które korzystają z tego narzędzia. Przerwanie w trakcie wymiany może zepsuć to narzędzie.")
+        case .model, .plugin, .agentCLI, .mcpServer, .editorExtension:
+            nil
+        }
+    }
+
+    static func consent(_ consent: AIToolsChangeConsent, to plan: AIToolsChangePlan) -> String {
+        switch (consent, plan.item) {
+        case (.uncheckedContent, .skill): tr("Zgadzam się na nowe instrukcje i skrypty, których Wega nie sprawdza")
+        case (.uncheckedContent, .uvTool): tr("Zgadzam się na nowe wersje narzędzia i jego pakietów, których Wega nie sprawdza")
+        case (.uncheckedContent, _): tr("Zgadzam się na nową zawartość, chociaż nie widać jej przed instalacją")
+        case (.unknownTransferSize, _): tr("Zgadzam się na pobieranie, chociaż nie wiadomo, ile to danych")
         }
     }
 
@@ -148,7 +163,7 @@ enum AIToolsChangeText {
         case .toolVersionUnchecked:
             tr("Program, którym robi się tę zmianę, ma wersję, której jeszcze nie sprawdziłam. Wolę niczego nie zepsuć.")
         case .localChanges:
-            tr("W tych plikach są zmiany zrobione na tym Macu, a nowa wersja by je zastąpiła. Zostawiam je.")
+            tr("W tym folderze są pliki zmienione albo dodane na tym Macu, może też takie, które Git pomija. Nowa wersja mogłaby je zastąpić, więc ich nie ruszam.")
         case .noBasis(let reason):
             "\(tr("Nie umiem potwierdzić, że nikt nie zmieniał tego skilla, więc go nie zastąpię.")) \(AIToolsSkillsText.words(for: .noBasis(reason), of: nil))"
         case .recordUnreadable:
@@ -158,15 +173,15 @@ enum AIToolsChangeText {
         case .diverged:
             tr("W Twoim repozytorium i w jego źródle są różne zmiany. Nie łączę ich za Ciebie, zrobisz to w Gicie.")
         case .repositoryShared:
-            tr("Z tego repozytorium korzysta coś więcej niż ten skill, więc nie zmienię go całego. Zaktualizujesz je w Gicie.")
+            tr("To repozytorium obejmuje więcej niż sam ten skill, na przykład inne pliki projektu, więc nie zmienię go całego. Zaktualizujesz je w Gicie.")
         case .repositoryHooks:
-            tr("To repozytorium ma własne skrypty, które Git uruchomiłby przy zmianie. Ja ich nie uruchamiam. Zaktualizujesz je w Gicie.")
+            tr("To repozytorium ma własne skrypty albo ustawienia, których skutków nie znam, więc go nie zmieniam. Zaktualizujesz je w Gicie.")
         case .offline:
             tr("Nie mam połączenia ze źródłem. Sprawdź sieć i spróbuj jeszcze raz.")
         case .accessDenied:
-            tr("Źródło nie wpuszcza mnie bez logowania, a ja o dane logowania nie pytam.")
+            tr("Źródło jest prywatne albo już go nie ma, a z zewnątrz tego nie rozróżnię. Nie używam zapisanych haseł ani kluczy SSH.")
         case .sourceGone:
-            tr("Źródła nie ma już tam, skąd to pochodzi. Mogło zostać usunięte, przeniesione albo ukryte.")
+            tr("Nie znajduję tego w źródle. Mogło stamtąd zniknąć albo nigdy go tam nie było, na przykład gdy powstało na tym Macu.")
         case .serverNotRunning:
             tr("Ollama nie działa, a ja jej nie uruchamiam. Włącz ją i spróbuj jeszcze raz.")
         case .cloudModel:

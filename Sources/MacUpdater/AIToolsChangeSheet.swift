@@ -129,13 +129,14 @@ struct AIToolsChangePreviewView: View {
         }
     }
 
-    private func consents(of plan: AIToolsChangePlan) -> some View {
+    @ViewBuilder private func consents(of plan: AIToolsChangePlan) -> some View {
+        if let precaution = AIToolsChangeText.precaution(plan) { AIToolsUpdateSentence(precaution) }
         ForEach(AIToolsChangeConsent.allCases.filter(plan.consents.contains), id: \.self) { consent in
             Toggle(isOn: Binding(
                 get: { preview.consents.contains(consent) },
                 set: { store.set(consent, given: $0) }
             )) {
-                Text(AIToolsChangeText.consent(consent))
+                Text(AIToolsChangeText.consent(consent, to: plan))
                     .font(.wega(.callout, weight: .medium))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -159,7 +160,7 @@ struct AIToolsChangeResultView: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
         } note: {
-            if let note = result.note { AIToolsUpdateSentence(note) }
+            if let note = result.note { AIToolsUpdateSentence(note.text) }
             if let pin = result.pin { AIToolsChangeHoldOffer(item: result.plan.item, pin: pin) }
         } buttons: {
             Button(tr("Zamknij"), action: onClose)

@@ -58,10 +58,13 @@ enum AIToolsChangeRunText {
         return formatter.string(fromByteCount: bytes)
     }
 
-    /// What „Zatrzymaj” does not do; `nil` where it simply stops the change.
+    /// What „Zatrzymaj” does not do or may break; `nil` where it simply stops the change.
     static func stopNote(_ plan: AIToolsChangePlan) -> String? {
-        guard plan.method == .ollama else { return nil }
-        return tr("„Zatrzymaj” kończy tylko moje czekanie. Ollama może pobierać dalej.")
+        switch plan.method {
+        case .ollama: tr("„Zatrzymaj” kończy tylko moje czekanie. Ollama może pobierać dalej.")
+        case .uv: tr("Zatrzymanie w trakcie wymiany może zepsuć to narzędzie.")
+        case .skillsCLI, .git, .restore: nil
+        }
     }
 
     // MARK: - End
@@ -89,9 +92,15 @@ enum AIToolsChangeRunText {
         switch result.end {
         case .notStarted(let halt): text(halt)
         case .ended(let outcome, let command):
-            [text(command, by: result.plan.method, after: outcome), text(outcome, result.plan)]
+            [text(command, by: result.plan.method, after: outcome), text(outcome, result.plan), retry(outcome, result.plan)]
                 .compactMap { $0 }.joined(separator: " ")
         }
+    }
+
+    /// An undo that put nothing back leaves its copy where it was.
+    private static func retry(_ outcome: AIToolsOperationOutcome, _ plan: AIToolsChangePlan) -> String? {
+        guard case .undo = plan.target, outcome == .failed || outcome == .unchanged else { return nil }
+        return tr("Możesz spróbować jeszcze raz.")
     }
 
     /// Only after a proven change whose previous content was copied aside.
@@ -102,7 +111,7 @@ enum AIToolsChangeRunText {
 
     /// What VoiceOver says once the run has ended.
     static func announcement(_ result: AIToolsChangeResult) -> String {
-        ["\(AIToolsChangeText.name(result.plan.item)): \(badge(result).text).", sentence(result), wayBack(result), result.note]
+        ["\(AIToolsChangeText.name(result.plan.item)): \(badge(result).text).", sentence(result), wayBack(result), result.note?.text]
             .compactMap { $0 }.joined(separator: " ")
     }
 

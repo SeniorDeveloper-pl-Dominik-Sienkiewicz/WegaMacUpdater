@@ -8,7 +8,7 @@ extension AIToolsChangeStore {
         executor: AIToolsChangeExecutor, mutex: UpgradeMutex = .shared,
         after earlierWork: @escaping @Sendable () async -> Void,
         readAgain: @escaping @MainActor (AIToolsSource) -> Void,
-        afterChange: @escaping @Sendable (AIToolsItem) async -> String? = { _ in nil }
+        afterChange: @escaping @Sendable (AIToolsItem) async -> (@Sendable () -> String)? = { _ in nil }
     ) -> AIToolsChangeStore {
         let lock = AIToolsUpdateLock(mutex: mutex, ready: earlierWork)
         return AIToolsChangeStore(.init(

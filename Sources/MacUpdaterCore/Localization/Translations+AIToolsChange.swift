@@ -39,6 +39,14 @@ extension Translations {
         "Nie umiem tego cofnąć. Do tego, co masz teraz, nie będzie powrotu.": "I can't undo this. There will be no way back to what you have now.",
         "Zgadzam się na nową zawartość, chociaż nie widać jej przed instalacją":
             "I agree to the new content, although it can't be seen before the install",
+        "Skill to instrukcje i skrypty, których słuchają Twoi agenci. Nowych nie sprawdzam.":
+            "A skill is instructions and scripts that your agents follow. I don't check the new ones.",
+        "Nowych pakietów nie sprawdzam, a przy instalacji mogą uruchomić własny kod. Zamknij najpierw programy, które korzystają z tego narzędzia. Przerwanie w trakcie wymiany może zepsuć to narzędzie.":
+            "I don't check the new packages, and they may run their own code while being installed. First close the programs that use this tool. An interruption during the exchange may break the tool.",
+        "Zgadzam się na nowe instrukcje i skrypty, których Wega nie sprawdza":
+            "I agree to the new instructions and scripts, which Wega doesn't check",
+        "Zgadzam się na nowe wersje narzędzia i jego pakietów, których Wega nie sprawdza":
+            "I agree to the new versions of the tool and its packages, which Wega doesn't check",
         "Zgadzam się na pobieranie, chociaż nie wiadomo, ile to danych": "I agree to the download, although nobody knows how much data it is",
 
         // Why nothing changes.
@@ -53,8 +61,8 @@ extension Translations {
             "I didn't find the program that makes this change, so I won't start it.",
         "Program, którym robi się tę zmianę, ma wersję, której jeszcze nie sprawdziłam. Wolę niczego nie zepsuć.":
             "The program that makes this change has a version I haven't checked yet. I'd rather not break anything.",
-        "W tych plikach są zmiany zrobione na tym Macu, a nowa wersja by je zastąpiła. Zostawiam je.":
-            "These files hold edits made on this Mac, and the new version would replace them. I leave them alone.",
+        "W tym folderze są pliki zmienione albo dodane na tym Macu, może też takie, które Git pomija. Nowa wersja mogłaby je zastąpić, więc ich nie ruszam.":
+            "This folder has files changed or added on this Mac, maybe also ones that Git ignores. The new version could replace them, so I leave them alone.",
         "Nie umiem potwierdzić, że nikt nie zmieniał tego skilla, więc go nie zastąpię.":
             "I can't confirm that nobody edited this skill, so I won't replace it.",
         "Nie umiem odczytać zapisu, skąd pochodzi ten skill, więc go nie zmieniam.":
@@ -63,16 +71,16 @@ extension Translations {
             "This Git repository isn't set up with a place to take new changes from. You can set that in Git.",
         "W Twoim repozytorium i w jego źródle są różne zmiany. Nie łączę ich za Ciebie, zrobisz to w Gicie.":
             "Your repository and its source hold different changes. I don't merge them for you; you can do it in Git.",
-        "Z tego repozytorium korzysta coś więcej niż ten skill, więc nie zmienię go całego. Zaktualizujesz je w Gicie.":
-            "More than this skill uses this repository, so I won't change all of it. You can update it in Git.",
-        "To repozytorium ma własne skrypty, które Git uruchomiłby przy zmianie. Ja ich nie uruchamiam. Zaktualizujesz je w Gicie.":
-            "This repository has scripts of its own that Git would run during the change. I don't run them. You can update it in Git.",
+        "To repozytorium obejmuje więcej niż sam ten skill, na przykład inne pliki projektu, więc nie zmienię go całego. Zaktualizujesz je w Gicie.":
+            "This repository covers more than this skill alone, for example other files of a project, so I won't change all of it. You can update it in Git.",
+        "To repozytorium ma własne skrypty albo ustawienia, których skutków nie znam, więc go nie zmieniam. Zaktualizujesz je w Gicie.":
+            "This repository has scripts or settings of its own whose effect I don't know, so I won't change it. You can update it in Git.",
         "Nie mam połączenia ze źródłem. Sprawdź sieć i spróbuj jeszcze raz.":
             "I have no connection to the source. Check the network and try again.",
-        "Źródło nie wpuszcza mnie bez logowania, a ja o dane logowania nie pytam.":
-            "The source doesn't let me in without signing in, and I don't ask for sign-in details.",
-        "Źródła nie ma już tam, skąd to pochodzi. Mogło zostać usunięte, przeniesione albo ukryte.":
-            "The source is no longer where this came from. It may have been removed, moved or hidden.",
+        "Źródło jest prywatne albo już go nie ma, a z zewnątrz tego nie rozróżnię. Nie używam zapisanych haseł ani kluczy SSH.":
+            "The source is private or no longer there, and I can't tell which from the outside. I don't use saved passwords or SSH keys.",
+        "Nie znajduję tego w źródle. Mogło stamtąd zniknąć albo nigdy go tam nie było, na przykład gdy powstało na tym Macu.":
+            "I don't find this in the source. It may have gone from there, or it was never there, for example if it was made on this Mac.",
         "Ollama nie działa, a ja jej nie uruchamiam. Włącz ją i spróbuj jeszcze raz.":
             "Ollama isn't running, and I don't start it. Turn it on and try again.",
         "To Twój własny wariant modelu. Pod tą nazwą mógłby przyjść inny model i go zastąpić, więc go nie pobieram.":
@@ -112,8 +120,10 @@ extension Translations {
         "Pobrano %@. Nie wiem, ile jeszcze zostało.": "Downloaded %@. I don't know how much is left.",
         "Pobrano %@ z %@": "Downloaded %@ of %@",
         "„Zatrzymaj” kończy tylko moje czekanie. Ollama może pobierać dalej.": "“Stop” only ends my waiting. Ollama may go on downloading.",
+        "Zatrzymanie w trakcie wymiany może zepsuć to narzędzie.": "Stopping during the exchange may break this tool.",
 
         // The end.
+        "Możesz spróbować jeszcze raz.": "You can try again.",
         "Bez zmiany": "No change",
         "Nie udało się": "Failed",
         "Nie potwierdzono": "Couldn't confirm",

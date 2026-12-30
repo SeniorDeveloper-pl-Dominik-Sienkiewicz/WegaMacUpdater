@@ -35,7 +35,58 @@ struct AIToolsChangeTextTests {
         }
     }
 
+    /// Git cannot tell a private source from a missing one, and a model may never have been in the registry.
+    @Test func aSourceThatIsNotReachedIsNotCalledRemoved() {
+        withLanguage(.pl) {
+            let denied = AIToolsChangeText.text(.accessDenied)
+            #expect(denied.contains("prywatne albo już go nie ma"))
+            #expect(denied.contains("Nie używam zapisanych haseł ani kluczy SSH"))
+            let gone = AIToolsChangeText.text(.sourceGone)
+            #expect(!gone.contains("usunięt"))
+            #expect(gone.contains("nigdy go tam nie było"))
+        }
+    }
+
+    // MARK: - Content nobody checked
+
+    @Test func theConsentNamesWhatComesUncheckedWithEachKind() {
+        withLanguage(.pl) {
+            let skill = Samples.plan(consents: [.uncheckedContent])
+            let tool = Samples.plan(Samples.tool, method: .uv, consents: [.uncheckedContent])
+            #expect(AIToolsChangeText.consent(.uncheckedContent, to: skill).contains("instrukcje i skrypty"))
+            #expect(AIToolsChangeText.consent(.uncheckedContent, to: tool).contains("pakiet"))
+
+            #expect(AIToolsChangeText.precaution(skill)?.contains("agenci") == true)
+            let warning = AIToolsChangeText.precaution(tool) ?? ""
+            #expect(warning.contains("uruchomić własny kod"))
+            #expect(warning.contains("Zamknij najpierw programy"))
+            #expect(warning.contains("może zepsuć"))
+        }
+    }
+
+    @Test func nothingIsWarnedOfWithoutUncheckedContent() {
+        #expect(AIToolsChangeText.precaution(Samples.plan()) == nil)
+        #expect(AIToolsChangeText.precaution(Samples.plan(Samples.model, method: .ollama, consents: [.unknownTransferSize])) == nil)
+    }
+
+    @Test func stoppingAToolWarnsThatItMayBreak() {
+        withLanguage(.pl) {
+            #expect(AIToolsChangeRunText.stopNote(Samples.plan(Samples.tool, method: .uv))?.contains("może zepsuć") == true)
+        }
+    }
+
     // MARK: - The way back
+
+    @Test func anUndoThatDidNotGoThroughMayBeTriedAgain() {
+        withLanguage(.pl) {
+            let undo = Samples.plan(undoes: UUID(), method: .restore)
+            for outcome in AIToolsOperationOutcome.allCases {
+                #expect(sentence(undo, outcome, .failed).contains("Możesz spróbować jeszcze raz.")
+                    == (outcome == .failed || outcome == .unchanged), "\(outcome)")
+            }
+            #expect(!sentence(Samples.plan(), .failed, .failed).contains("Możesz spróbować"))
+        }
+    }
 
     @Test func onlyAPlanWithACopyPromisesAWayBackAndOnlyForSevenDays() {
         withLanguage(.pl) {

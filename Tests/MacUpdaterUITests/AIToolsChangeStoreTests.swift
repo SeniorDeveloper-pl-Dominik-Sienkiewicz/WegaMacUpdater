@@ -113,19 +113,22 @@ struct AIToolsChangeStoreTests {
 
     @Test func whatTheChangeMeansForOthersIsAskedAlsoAfterAStoppedRun() async {
         let wasCancelled = Mutex<[Bool]>([])
+        let sentence: @Sendable () -> String = { tr("Bez zmiany") }
         let screen = Screen(Samples.plan(Samples.tool, method: .uv), change: { _ in
             await untilCancelled()
             return .stopped
         }, afterChange: { item in
             wasCancelled.withLock { $0.append(Task.isCancelled) }
-            return item == Samples.tool ? "Connect again." : nil
+            return item == Samples.tool ? sentence : nil
         })
         await screen.preview()
         screen.store.confirm()
         await screen.until { $0.provider.changes == 1 }
         screen.store.stop()
         await screen.store.work?.value
-        #expect(screen.result?.note == "Connect again.")
+        let note = screen.result?.note
+        #expect(withLanguage(.en) { note?.text } == "No change")
+        #expect(withLanguage(.pl) { note?.text } == "Bez zmiany", "the language changed while the result was open")
         #expect(wasCancelled.withLock { $0 } == [false])
     }
 
@@ -209,11 +212,11 @@ struct AIToolsChangeStoreTests {
             mutex: mutex, after: {}, readAgain: { [weak self] in self?.reads.append($0) }, afterChange: afterChange
         )
         private let mutex: UpgradeMutex
-        private let afterChange: @Sendable (AIToolsItem) async -> String?
+        private let afterChange: @Sendable (AIToolsItem) async -> (@Sendable () -> String)?
 
         init(_ plan: AIToolsChangePlan, mutex: UpgradeMutex = UpgradeMutex(),
              change: @escaping @Sendable (FakeAIToolsChangeProvider.Progress) async -> AIToolsChangeCommandEnd = { _ in .done },
-             afterChange: @escaping @Sendable (AIToolsItem) async -> String? = { _ in nil }) {
+             afterChange: @escaping @Sendable (AIToolsItem) async -> (@Sendable () -> String)? = { _ in nil }) {
             provider = FakeAIToolsChangeProvider(plan, change: change)
             self.mutex = mutex
             self.afterChange = afterChange

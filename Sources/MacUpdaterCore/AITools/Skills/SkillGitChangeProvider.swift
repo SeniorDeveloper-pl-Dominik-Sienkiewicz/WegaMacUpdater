@@ -6,6 +6,9 @@ import Foundation
 /// The source is only ever asked from a temporary repository of Wega's own, so a read leaves the
 /// clone byte for byte as it was, and the clone's configuration never takes part in a transfer.
 public struct SkillGitChangeProvider: AIToolsChangeProviding {
+    /// Whose skills the update was tried with; `nil` is the shared folder. Any other agent is refused.
+    private static let checkedAgents: Set<AIToolsAgent?> = [nil, .claudeCode]
+
     private let inventory: SkillInventory
     private let command: SkillGitCommand?
     private let transports: Set<String>
@@ -27,7 +30,9 @@ public struct SkillGitChangeProvider: AIToolsChangeProviding {
     }
 
     public func finding(for target: AIToolsChangeTarget) async throws -> AIToolsChangeFinding {
-        guard case .update(let item) = target else { return .blocked(.notSupported) }
+        guard case .update(let item) = target, case .skill(_, let agent) = item, Self.checkedAgents.contains(agent) else {
+            return .blocked(.notSupported)
+        }
         do {
             let copy = try await workingCopy(of: item)
             return try await withMirror(of: copy) { mirror in

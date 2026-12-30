@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MacUpdaterCore
 @testable import WegaMacUpdater
@@ -14,7 +15,12 @@ struct AIToolsEditorSourceTests {
         #expect(entries.count == 3)
         #expect(Set(entries.map(\.id)).count == 3)
         #expect(page.groups.map(\.title) == ["VS Code", "Cursor (produkt niepotwierdzony)"])
-        #expect(entries.allSatisfy { $0.action == nil && $0.badge == nil })
+        #expect(entries.map(\.action) == [
+            .openInEditor(.vsCode, extensionID: "acme.tool"),
+            .openInEditor(.vsCode, extensionID: "acme.tool"),
+            nil,
+        ])
+        #expect(entries.allSatisfy { $0.badge == nil })
         #expect(entries.allSatisfy { $0.explanation.hasPrefix("Rozszerzenia aktualizuje sam edytor.") })
         #expect(page.summary == "3 rozszerzenia")
     }
@@ -81,10 +87,107 @@ struct AIToolsEditorSourceTests {
         ])
     }
 
+    @Test func theAddressIsTheDocumentedOneOfVSCode() {
+        let address = AIToolsEditorOpener.address(.vsCode, extensionID: "ms-python.Python2")
+
+        #expect(address?.absoluteString == "vscode:extension/ms-python.Python2")
+    }
+
+    @Test(arguments: [
+        "", "acme", "acme.", ".tool", "acme.tool.more", "-acme.tool", "acme.-tool", "acme.to_ol", "acme.to ol",
+        "acme.tool\n", "acme.tool/../x", "acme.tool?install=1", "acme.tool#x", "acme.%2e", "acmé.tool",
+        "acme.tool\u{301}",
+    ])
+    func anIdentifierThatIsNotAPublisherAndANameGivesNoAddress(identifier: String) {
+        #expect(AIToolsEditorOpener.address(.vsCode, extensionID: identifier) == nil)
+    }
+
+    @Test(arguments: AIToolsAgent.allCases.filter { $0 != .vsCode })
+    func noOtherEditorHasAnAddress(editor: AIToolsAgent) {
+        #expect(AIToolsEditorOpener.address(editor, extensionID: "acme.tool") == nil)
+    }
+
+    @Test func theButtonNamesTheEditorAndOnlyAUsableAddressHasOne() {
+        withLanguage(.pl) {
+            #expect(AIToolsSourceText.buttonTitle(.openInEditor(.vsCode, extensionID: "acme.tool"))
+                == "Otwórz w VS Code")
+        }
+        #expect(AIToolsSourceText.buttonTitle(.openInEditor(.cursor, extensionID: "acme.tool")) == nil)
+        #expect(AIToolsSourceText.buttonTitle(.openInEditor(.vsCode, extensionID: "acme")) == nil)
+    }
+
+    @Test func anEntryWithoutAButtonSaysWhyAndAnotherProfileIsSaid() {
+        let page = AIToolsEditorText.page([
+            report(.vsCode, [found(.vsCode), found(.vsCode, profile: "b7"), found(.vsCode, name: "od_d")],
+                   profiles: ["b7"]),
+            report(.cursor, [found(.cursor)]),
+        ])
+
+        let entries = page.groups.flatMap(\.entries)
+        let told = ["bieżącym profilu", "nietypowy zapis", "nie ma tu przycisku"]
+            .map { sentence in entries.map { $0.explanation.contains(sentence) } }
+        #expect(entries.map { $0.action != nil } == [false, true, true, false])
+        #expect(told == [
+            [false, false, true, false],
+            [true, false, false, false],
+            [false, false, false, true],
+        ])
+    }
+
+    @Test func thePressHandsTheAddressToTheSystem() {
+        let spy = SpyOpener()
+
+        let reason = AIToolsEditorOpener(opener: spy).open(.vsCode, extensionID: "acme.tool")
+
+        #expect(reason == nil)
+        #expect(spy.opened.map(\.absoluteString) == ["vscode:extension/acme.tool"])
+        #expect(AIToolsEditorOpener(opener: spy)
+            .missingEditorReason(for: .openInEditor(.vsCode, extensionID: "acme.tool")) == nil)
+    }
+
+    @Test func aMissingEditorIsSaidAndNothingIsOpened() {
+        let spy = SpyOpener(handles: false)
+        let editors = AIToolsEditorOpener(opener: spy)
+
+        withLanguage(.pl) {
+            let sentence = "Nie znalazłam VS Code na tym Macu, więc nie mam gdzie tego otworzyć."
+            #expect(editors.missingEditorReason(for: .openInEditor(.vsCode, extensionID: "acme.tool")) == sentence)
+            #expect(editors.open(.vsCode, extensionID: "acme.tool") == sentence)
+        }
+        #expect(spy.opened.isEmpty)
+    }
+
+    @Test func aRefusalOfTheSystemIsSaid() {
+        let editors = AIToolsEditorOpener(opener: SpyOpener(accepts: false))
+
+        withLanguage(.pl) {
+            #expect(editors.open(.vsCode, extensionID: "acme.tool") == "Nie udało mi się otworzyć VS Code.")
+        }
+    }
+
+    private final class SpyOpener: URLOpening, @unchecked Sendable {
+        private let handles: Bool
+        private let accepts: Bool
+        private(set) var opened: [URL] = []
+
+        init(handles: Bool = true, accepts: Bool = true) {
+            self.handles = handles
+            self.accepts = accepts
+        }
+
+        func canOpen(_ url: URL) -> Bool { handles }
+
+        func open(_ url: URL) -> Bool {
+            opened.append(url)
+            return handles && accepts
+        }
+    }
+
     private func found(
-        _ editor: AIToolsAgent, profile: String? = nil, block: EditorExtensionChangeBlock? = nil
+        _ editor: AIToolsAgent, name: String = "tool", profile: String? = nil,
+        block: EditorExtensionChangeBlock? = nil
     ) -> EditorExtension {
-        EditorExtension(publisher: "acme", name: "tool", version: "1.0.0", editor: editor,
+        EditorExtension(publisher: "acme", name: name, version: "1.0.0", editor: editor,
                         profile: profile, changeBlock: block)
     }
 

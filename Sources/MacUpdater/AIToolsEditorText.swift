@@ -32,8 +32,29 @@ enum AIToolsEditorText {
         return AIToolsSourcePage(summary: summary, notes: notes, groups: groups)
     }
 
-    private static func name(_ editor: AIToolsAgent) -> String {
+    static func name(_ editor: AIToolsAgent) -> String {
         editor == .cursor ? "Cursor" : "VS Code"
+    }
+
+    static func missing(_ editor: AIToolsAgent) -> String {
+        trf("Nie znalazłam %@ na tym Macu, więc nie mam gdzie tego otworzyć.", name(editor))
+    }
+
+    static func notOpened(_ editor: AIToolsAgent) -> String {
+        trf("Nie udało mi się otworzyć %@.", name(editor))
+    }
+
+    /// What there is to know before opening an extension's page, or why there is no button for it.
+    private static func opening(_ found: EditorExtension, hasAddress: Bool) -> String? {
+        guard found.editor == .vsCode else {
+            return trf("Nie znam pewnego adresu, który otwiera rozszerzenie w %@, więc nie ma tu przycisku.",
+                       name(found.editor))
+        }
+        guard hasAddress else {
+            return tr("Nazwa tego rozszerzenia ma nietypowy zapis, więc nie otworzę jego strony.")
+        }
+        guard found.profile != nil else { return nil }
+        return trf("%@ otworzy się w swoim bieżącym profilu, a nie w tym z tej pozycji.", name(found.editor))
     }
 
     private static func profileLabel(_ id: String?, in list: EditorExtensionList) -> String {
@@ -98,9 +119,11 @@ enum AIToolsEditorText {
         case .noSelectableProfile: tr("Tego profilu nie umiem wskazać edytorowi, więc niczego w nim nie zmienię.")
         case nil: nil
         }
+        let hasAddress = AIToolsEditorOpener.address(found.editor, extensionID: found.id) != nil
         let explanation = [
             tr("Rozszerzenia aktualizuje sam edytor. Pliki na tym Macu nie mówią, czy jest nowsza wersja, więc tego nie oceniam."),
             block,
+            opening(found, hasAddress: hasAddress),
         ]
         return AIToolsSourceEntry(
             id: found.item.key,
@@ -113,6 +136,7 @@ enum AIToolsEditorText {
                 AIToolsDetailsRow(label: tr("Wersja"), value: found.version),
                 AIToolsDetailsRow(label: tr("Profil"), value: profile),
             ],
+            action: hasAddress ? .openInEditor(found.editor, extensionID: found.id) : nil,
             item: found.item
         )
     }

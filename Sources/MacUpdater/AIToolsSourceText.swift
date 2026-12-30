@@ -53,7 +53,9 @@ enum AIToolsSourceText {
         case .change(.update(.model)): tr("Pobierz ponownie…")
         case .change(.update): tr("Aktualizuj…")
         case .change(.undo): tr("Cofnij aktualizację…")
-        case .openInEditor: nil
+        case .openInEditor(let editor, let extensionID):
+            AIToolsEditorOpener.address(editor, extensionID: extensionID) == nil
+                ? nil : trf("Otwórz w %@", AIToolsEditorText.name(editor))
         case .openPage(let url):
             ["https", "http"].contains(url.scheme?.lowercased()) ? tr("Otwórz stronę") : nil
         }

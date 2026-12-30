@@ -43,7 +43,7 @@ struct AIToolsSourceInspector: View {
             ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
                 Button(button.title) { onAction(button.action) }
                     .buttonStyle(WegaSecondaryButtonStyle())
-                if let note = note(button.action) {
+                if let note = note(button.action) ?? AIToolsEditorOpener().missingEditorReason(for: button.action) {
                     Text(note)
                         .font(.wega(.caption))
                         .foregroundStyle(.secondary)

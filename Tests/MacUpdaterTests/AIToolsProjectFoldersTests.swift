@@ -48,10 +48,25 @@ struct AIToolsProjectFoldersTests {
         defer { teardown() }
 
         #expect(AIToolsProjectFolders.add(home.url("work"), to: defaults, protectedLocations: locations) == .protectedLocation)
-        #expect(locations.readablePlace(of: home.url("work")) == nil)
-        #expect(locations.readablePlace(of: home.url("app"))?.path
+        #expect(throws: ProtectedLocationGuard.Refusal.protectedLocation) { try locations.readablePlace(of: home.url("work")) }
+        #expect(try locations.readablePlace(of: home.url("app")).path
                 == home.url("code/app").path)
-        #expect(locations.readablePlace(of: home.url("gone")) != nil)
+        #expect(try locations.readablePlace(of: home.url("gone")) == home.url("gone"))
+    }
+
+    @Test func aWayThatCannotBeFollowedIsNotCalledProtected() throws {
+        let home = try CleanupTempHome()
+        try home.symlink("loop", to: home.url("loop").path)
+        try home.directory("closed/app")
+        let closed = home.url("closed").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: closed)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: closed) }
+        let locations = ProtectedLocationGuard(home: home.home, mounts: LiveMountTable())
+
+        #expect(throws: ProtectedLocationGuard.Refusal.unreadable) { try locations.readablePlace(of: home.url("loop")) }
+        #expect(throws: ProtectedLocationGuard.Refusal.noPermission) {
+            try locations.readablePlace(of: home.url("closed/app"))
+        }
     }
 
     @Test func theSameFolderIsNotListedTwice() {

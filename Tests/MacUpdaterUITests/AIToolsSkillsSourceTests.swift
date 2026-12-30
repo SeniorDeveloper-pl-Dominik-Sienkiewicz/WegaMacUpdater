@@ -317,6 +317,26 @@ struct AIToolsSkillsSourceTests {
         }
     }
 
+    @Test func aProjectFolderThatCannotBeFollowedIsNotCalledProtected() async throws {
+        let fixture = try ClaudeProfileFixture("page-loop")
+        defer { fixture.tearDown() }
+        try fixture.link("loop", to: Self.url(fixture, "loop"))
+        try Self.skill(fixture, "closed/app/.claude/skills/hidden")
+        let closed = Self.url(fixture, "closed").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: closed)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: closed) }
+
+        let projects = [Self.url(fixture, "loop"), Self.url(fixture, "closed/app")]
+        let reading = await Self.source(fixture, projects: projects).read()
+
+        withLanguage(.pl) {
+            let notes = reading.page().notes
+            #expect(notes.contains { $0.contains("loop") && $0.contains("Nie da się tego przeczytać") })
+            #expect(notes.contains { $0.contains("app") && $0.contains("nie pozwala") })
+            #expect(!notes.contains { $0.contains("chronion") })
+        }
+    }
+
     @Test func twoProjectsOfOneNameAreToldApart() async throws {
         let fixture = try ClaudeProfileFixture("page-twins")
         defer { fixture.tearDown() }

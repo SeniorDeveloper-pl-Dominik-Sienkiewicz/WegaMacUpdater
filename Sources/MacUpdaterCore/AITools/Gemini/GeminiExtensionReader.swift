@@ -15,9 +15,13 @@ public struct GeminiExtensionReader: Sendable {
     private let protectedLocations: ProtectedLocationGuard
 
     public init(home: URL) {
+        self.init(home: home, protectedLocations: ProtectedLocationGuard(home: home, mounts: LiveMountTable()))
+    }
+
+    init(home: URL, protectedLocations: ProtectedLocationGuard) {
         self.home = home
         files = ClaudeProfileFiles(root: home)
-        protectedLocations = ProtectedLocationGuard(home: home, mounts: LiveMountTable())
+        self.protectedLocations = protectedLocations
     }
 
     public func read() async -> GeminiExtensionOutcome {
@@ -118,7 +122,7 @@ public struct GeminiExtensionReader: Sendable {
 
     private func linked(_ path: String) throws(ClaudeProfileFiles.Refusal) -> ClaudeProfileFiles.Folder {
         guard CleanupPathText.isAbsolute(path),
-              protectedLocations.readablePlace(of: URL(filePath: path, directoryHint: .isDirectory)) != nil
+              (try? protectedLocations.readablePlace(of: URL(filePath: path, directoryHint: .isDirectory))) != nil
         else { throw .outside }
         return try files.folder(at: path)
     }
@@ -229,7 +233,7 @@ public struct GeminiExtensionReader: Sendable {
                 // Gemini CLI leaves out a name that leads out of the extension.
                 guard place.path.hasPrefix(folder.path + "/"), try disk.entry(at: place)?.kind == .file else { continue }
                 found.insert(place.path)
-            } catch CleanupFileSystemError.notFound, CleanupFileSystemError.protectedLocation {
+            } catch CleanupFileSystemError.notFound {
                 continue
             } catch {
                 return nil

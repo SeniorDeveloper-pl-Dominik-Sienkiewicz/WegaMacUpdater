@@ -50,13 +50,11 @@ extension AIToolsClaudePlanningTests {
         }
     }
 
-    @Test func aFileGitConvertedBeforeTheRefreshIsNotTakenForAnEdit() async throws {
-        let profile = try await Profile()
+    @Test func aFileOnlyTheInstalledRevisionConvertsIsNotTakenForAnEdit() async throws {
+        let profile = try await Profile(attributes: "*.md filter=lfs\n")
         defer { profile.tearDown() }
-        try profile.fixture.write("*.md filter=lfs\n", to: "\(Profile.catalog)/.gitattributes")
         try profile.fixture.write("large", to: Self.skill)
         await profile.refresh()
-        try profile.fixture.remove("\(Profile.catalog)/.gitattributes")
 
         #expect(await profile.factsWithSaved().hasLocalChanges == nil)
     }
@@ -89,7 +87,7 @@ extension AIToolsClaudePlanningTests {
         try profile.writeInstalls([profile.installEntry(revision: String(repeating: "a", count: 40))])
         #expect(await profile.factsWithSaved().hasLocalChanges == nil, "another revision")
         await profile.refresh()
-        #expect(profile.saved.records().isEmpty)
+        #expect(try profile.saved.records().isEmpty)
         #expect(try Data(contentsOf: profile.savedFile) != original)
     }
 
@@ -103,11 +101,11 @@ extension AIToolsClaudePlanningTests {
         var files = try #require(record["files"] as? [String: Any])
         try #require(files.removeValue(forKey: "skills/format/SKILL.md") != nil)
         record["files"] = files
-        let partial = try JSONSerialization.data(withJSONObject: ["schemaVersion": 1, "records": [record]])
+        let partial = try JSONSerialization.data(withJSONObject: ["schemaVersion": 2, "records": [record]])
 
         for text in [
             String(whole.dropLast(20)), String(decoding: partial, as: UTF8.self),
-            whole.replacingOccurrences(of: "\"schemaVersion\":1", with: "\"schemaVersion\":2"), "",
+            whole.replacingOccurrences(of: "\"schemaVersion\":2", with: "\"schemaVersion\":1"), "",
         ] {
             try #require(text != whole)
             try Data(text.utf8).write(to: profile.savedFile)
@@ -185,23 +183,172 @@ extension AIToolsClaudePlanningTests {
         #expect(await refusing.facts(for: Profile.plugin).hasLocalChanges == nil)
     }
 
-    @Test func recordsThatDoNotFitAreLeftOutWhole() throws {
-        let fixture = try ClaudeProfileFixture("saved-originals")
-        defer { fixture.tearDown() }
-        let saved = AIToolsSavedOriginals(storage: FileUpdateJournalStorage(fileURL: fixture.home.appending(path: "saved.json")))
-        let half = AIToolsSavedOriginals.fileCountLimit / 2 + 1
-        let file = AIToolsSavedOriginals.File(mode: "100644", hash: String(repeating: "a", count: 40), isConverted: false)
-        let records = try ["first@tools", "second@tools"].map { name in
-            try AIToolsSavedOriginals.Record(
-                key: .init(plugin: AIToolsPlanSamples.identity(name), revision: String(repeating: "b", count: 40), source: "c"),
-                files: Dictionary(uniqueKeysWithValues: (0..<half).map { ("\($0)", file) })
+    @Test func aRecordThatDoesNotFitIsSkippedAndAPluginTooLargeToCompareIsNotSaved() async throws {
+        let profile = try await Profile()
+        defer { profile.tearDown() }
+        let saved = profile.saved
+        func record(_ name: String, files count: Int) throws -> AIToolsSavedOriginals.Record {
+            let folder = String(repeating: "f", count: 900)
+            return try .init(
+                key: .init(plugin: AIToolsPlanSamples.identity(name), revision: profile.revision, source: "c"),
+                files: Dictionary(uniqueKeysWithValues: (0..<count).map { ("\(folder)/\($0)", Self.file) })
             )
         }
+        let records = try [record("first@tools", files: 5000), record("second@tools", files: 5000), record("third@tools", files: 1)]
 
         try saved.save(records)
 
-        #expect(saved.records().map(\.key) == [records[0].key])
-        #expect(saved.records().first?.files.count == half)
+        #expect(try saved.records().map(\.key.plugin.name) == ["first", "third"])
+
+        let listing = (0...AIToolsSavedOriginals.fileCountLimit).map {
+            "100644 blob \(Self.file.hash)\t\($0)\0"
+        }.joined()
+        try profile.fixture.remove("Wega")
+        await profile.refreshing(runner: ListingRunner(listing: listing)).saveOriginals(beforeRefreshOf: "tools")
+        #expect(try saved.records().isEmpty)
+    }
+
+    @Test func aListingThatWasCutIsNotSavedAndTheOutputIsReadToItsEnd() async throws {
+        let profile = try await Profile()
+        defer { profile.tearDown() }
+        let whole = "100644 blob \(Self.file.hash)\ta.md\0"
+
+        let cut = ListingRunner(listing: whole + "100644 blob \(Self.file.hash)\tskills/lon")
+        await profile.refreshing(runner: cut).saveOriginals(beforeRefreshOf: "tools")
+        #expect(try profile.saved.records().isEmpty)
+
+        let runner = ListingRunner(listing: whole)
+        await profile.refreshing(runner: runner).saveOriginals(beforeRefreshOf: "tools")
+        #expect(try profile.saved.records().first?.files == ["a.md": Self.file])
+        let listing = try #require(runner.requests.first { $0.arguments.contains("ls-tree") })
+        #expect(listing.outputDrainLimit == nil)
+    }
+
+    @Test func aGitThatCannotReadTheRulesOfARevisionLeavesThingsUnknown() async throws {
+        let profile = try await Profile()
+        defer { profile.tearDown() }
+        let old = ListingRunner(listing: "100644 blob \(Self.file.hash)\ta.md\0", knowsSource: false)
+
+        await profile.refreshing(runner: old).saveOriginals(beforeRefreshOf: "tools")
+
+        #expect(try profile.saved.records().isEmpty)
+        #expect(await profile.refreshing(runner: old).facts(for: Profile.plugin).hasLocalChanges == true, "files were added")
+        let rules = try #require(old.requests.first { $0.arguments.contains("check-attr") })
+        #expect(rules.arguments.contains("--source=\(profile.revision)"))
+    }
+
+    @Test func aRecordIsKeptWhileItsPluginIsInstalledAtItsRevision() async throws {
+        let profile = try await Profile()
+        defer { profile.tearDown() }
+        await profile.refresh()
+
+        try profile.writeCatalogList(source: #"{ "source": "github", "repo": "someone/tools" }"#)
+        await profile.refresh()
+        try profile.fixture.write("{ ", to: ".claude/plugins/known_marketplaces.json")
+        await profile.refresh()
+        try profile.writeCatalogList(source: Profile.gitHub)
+        try profile.writeInstalls([profile.installEntry(), profile.installEntry(revision: nil)])
+        await profile.refresh()
+        try profile.fixture.write("{ ", to: Profile.list)
+        await profile.refresh()
+        try profile.writeInstalls([profile.installEntry()])
+
+        #expect(await profile.factsWithSaved().hasLocalChanges == false)
+    }
+
+    @Test func recordsThatCannotBeReadNowAreNotReplaced() async throws {
+        let profile = try await Profile()
+        defer { profile.tearDown() }
+        let storage = MemoryStorage()
+        storage.failsReading.withLock { $0 = true }
+
+        await profile.refreshing(storage: storage).saveOriginals(beforeRefreshOf: "tools")
+
+        #expect(storage.data.withLock { $0 } == nil)
+    }
+
+    @Test func recordsSavedMeanwhileAreKept() async throws {
+        let profile = try await Profile()
+        defer { profile.tearDown() }
+        let storage = MemoryStorage()
+        let other = AIToolsPlanSamples.identity("other@else")
+        let entry = profile.installEntry()
+        try profile.fixture.write(
+            "{ \"version\": 2, \"plugins\": { \"formatter@tools\": [\(entry)], \"other@else\": [\(entry)] } }", to: Profile.list
+        )
+        let record = try AIToolsSavedOriginals.Record(
+            key: .init(plugin: other, revision: profile.revision, source: "c"), files: ["a.md": Self.file]
+        )
+        let runner = ListingRunner(listing: "100644 blob \(Self.file.hash)\ta.md\0") {
+            try AIToolsSavedOriginals(storage: storage).save([record])
+        }
+
+        await profile.refreshing(runner: runner, storage: storage).saveOriginals(beforeRefreshOf: "tools")
+
+        let names = try AIToolsSavedOriginals(storage: storage).records().map(\.key.plugin.name)
+        #expect(names == ["other", "formatter"])
+    }
+
+    @Test func aPluginThatMovedOutOfTheCatalogIsStillComparedWithItsSavedOriginals() async throws {
+        let profile = try await Profile()
+        defer { profile.tearDown() }
+        await profile.refresh()
+        try profile.writeEntry(#""source": { "source": "url", "url": "https://example.com/a.git" }"#)
+
+        #expect(await profile.factsWithSaved().hasLocalChanges == false)
+        try profile.fixture.write("mine\n", to: Self.skill)
+        #expect(await profile.factsWithSaved().hasLocalChanges == true)
+    }
+
+    private static let file = AIToolsSavedOriginals.File(mode: "100644", hash: String(repeating: "a", count: 40), isConverted: false)
+
+    /// Answers `ls-tree` with one listing, and `check-attr` as a Git with or without `--source` does.
+    private final class ListingRunner: ProcessRunning {
+        private let listing: String
+        private let knowsSource: Bool
+        private let whenListing: @Sendable () throws -> Void
+        private let recorded = Mutex<[ProcessRequest]>([])
+
+        init(listing: String, knowsSource: Bool = true, whenListing: @escaping @Sendable () throws -> Void = {}) {
+            self.listing = listing
+            self.knowsSource = knowsSource
+            self.whenListing = whenListing
+        }
+
+        var requests: [ProcessRequest] { recorded.withLock { $0 } }
+
+        func run(_ request: ProcessRequest) async throws -> ProcessResult {
+            recorded.withLock { $0.append(request) }
+            if request.arguments.contains("ls-tree") {
+                try whenListing()
+                return ProcessResult(exitCode: 0, stdout: listing, stderr: "")
+            }
+            guard knowsSource, let mark = request.arguments.firstIndex(of: "--") else {
+                return ProcessResult(exitCode: 129, stdout: "", stderr: "")
+            }
+            let answers = request.arguments[(mark + 1)...].flatMap { path in
+                ["filter", "ident", "working-tree-encoding"].map { "\(path)\0\($0)\0unspecified\0" }
+            }
+            return ProcessResult(exitCode: 0, stdout: answers.joined(), stderr: "")
+        }
+
+        func events(for request: ProcessRequest) -> AsyncThrowingStream<ProcessOutputEvent, Error> {
+            AsyncThrowingStream { $0.finish() }
+        }
+    }
+
+    private final class MemoryStorage: UpdateJournalStorage {
+        let data = Mutex<Data?>(nil)
+        let failsReading = Mutex(false)
+
+        func read() -> Data? { data.withLock { $0 } }
+
+        func readHistoryData() throws -> Data? {
+            if failsReading.withLock({ $0 }) { throw CocoaError(.fileReadNoPermission) }
+            return read()
+        }
+
+        func write(_ data: Data) throws { self.data.withLock { $0 = data } }
     }
 
     private final class CountingRunner: ProcessRunning {
@@ -230,8 +377,11 @@ private extension AIToolsClaudePlanningTests.Profile {
 
     var saved: AIToolsSavedOriginals { AIToolsSavedOriginals(storage: FileUpdateJournalStorage(fileURL: savedFile)) }
 
-    func refreshing(runner: any ProcessRunning = ProcessRunner()) -> AIToolsClaudePlanning {
-        AIToolsClaudePlanning(home: fixture.home, runner: runner, git: { Self.git }, savedOriginals: saved)
+    func refreshing(
+        runner: any ProcessRunning = ProcessRunner(), storage: (any UpdateJournalStorage)? = nil
+    ) -> AIToolsClaudePlanning {
+        let saved = storage.map(AIToolsSavedOriginals.init(storage:)) ?? saved
+        return AIToolsClaudePlanning(home: fixture.home, runner: runner, git: { Self.git }, savedOriginals: saved)
     }
 
     func factsWithSaved() async -> AIToolsAdmissionFacts { await refreshing().facts(for: Self.plugin) }

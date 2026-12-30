@@ -5,6 +5,9 @@ import Foundation
 /// refresh takes that revision away. The file lies beside the operation journal and holds relative
 /// paths and hashes, never an address or a path of this Mac.
 ///
+/// Only a cloned catalog is covered. A catalog copy without Git holds no revision that could be read,
+/// and a plugin in a repository of its own is not in the catalog at all; both stay unknown.
+///
 /// Anything missing, damaged, incomplete or of another version reads as nothing known.
 public struct AIToolsSavedOriginals: Sendable {
     /// What a record was made for. It serves nothing that differs in any part.
@@ -57,12 +60,14 @@ public struct AIToolsSavedOriginals: Sendable {
         let records: [Record]
     }
 
-    private struct TooLarge: Error {}
-
-    static let schemaVersion = 1
+    /// Version 1 told converted files by the rules of the checkout, not of the revision.
+    static let schemaVersion = 2
     static let fileName = "ai-tools-originals.json"
-    static let fileCountLimit = 40_000
-    private static let sizeLimit = 16 * 1024 * 1024
+    /// As many files of one plugin as `AIToolsSkillLocalChanges.snapshot` reads for the comparison.
+    static let fileCountLimit = 5000
+    private static let sizeLimit = 8 * 1024 * 1024
+    /// Room for what surrounds the records.
+    private static let frameSize = 1024
 
     private let storage: any UpdateJournalStorage
 
@@ -80,25 +85,33 @@ public struct AIToolsSavedOriginals: Sendable {
     }
 
     func files(for key: Key) -> [String: File]? {
-        records().first { $0.key == key }?.files
+        guard let record = (try? decoded())?.first(where: { $0.key == key }), record.isWhole else { return nil }
+        return record.files
     }
 
-    func records() -> [Record] {
-        guard let data = try? storage.readHistoryData(), data.count <= Self.sizeLimit,
+    /// Throws only when the file is there and cannot be read now, which says nothing about what it holds.
+    func records() throws -> [Record] {
+        try decoded().filter(\.isWhole)
+    }
+
+    private func decoded() throws -> [Record] {
+        guard let data = try storage.readHistoryData(), data.count <= Self.sizeLimit,
               let envelope = try? JSONDecoder().decode(Envelope.self, from: data),
               envelope.schemaVersion == Self.schemaVersion else { return [] }
-        return envelope.records.filter(\.isWhole)
+        return envelope.records
     }
 
-    /// Replaces what was saved. Records that no longer fit are left out whole, the last ones first.
+    /// Replaces what was saved. The first records have the first claim to the room; one that does not
+    /// fit is left out whole.
     func save(_ records: [Record]) throws {
-        var room = Self.fileCountLimit
-        let fitting = records.prefix {
-            room -= $0.files.count
-            return room >= 0
+        let encoder = JSONEncoder()
+        var room = Self.sizeLimit - Self.frameSize
+        let fitting = try records.filter { record in
+            let size = try encoder.encode(record).count + 1
+            guard size <= room else { return false }
+            room -= size
+            return true
         }
-        let data = try JSONEncoder().encode(Envelope(schemaVersion: Self.schemaVersion, records: Array(fitting)))
-        guard data.count <= Self.sizeLimit else { throw TooLarge() }
-        try storage.write(data)
+        try storage.write(encoder.encode(Envelope(schemaVersion: Self.schemaVersion, records: fitting)))
     }
 }

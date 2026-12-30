@@ -3,24 +3,29 @@ import MacUpdaterCore
 
 /// The words of the models page. `nil` stands for a read that was stopped.
 enum AIToolsModelsText {
-    static func page(_ listing: OllamaModelListing?, freeBytes: Int64?) -> AIToolsSourcePage {
+    static func page(
+        _ listing: OllamaModelListing?, space: OllamaModelsSpace, program: AIToolsOllamaProgram = .init()
+    ) -> AIToolsSourcePage {
+        let programs = programGroups(program)
         switch listing {
         case .listed(let models, let unreadable):
-            return listed(models, unreadable: unreadable, freeBytes: freeBytes)
+            return listed(models, unreadable: unreadable, space: space, programs: programs)
         case .notRunning:
             return AIToolsSourcePage(
                 summary: tr("Ollama nie działa, a ja jej nie uruchamiam"),
                 notes: [tr("Pytam tylko pod jednym adresem na tym Macu. Jeśli Ollama działa pod innym adresem, tutaj jej nie zobaczę.")],
-                groups: [])
+                groups: programs)
         case .failed(let failure):
             return AIToolsSourcePage(
-                summary: tr("Nie mam listy modeli Ollamy"), notes: [sentence(failure)], groups: [])
+                summary: tr("Nie mam listy modeli Ollamy"), notes: [sentence(failure)], groups: programs)
         case nil:
-            return AIToolsSourcePage(summary: tr("Przerwałam czytanie listy modeli"), groups: [])
+            return AIToolsSourcePage(summary: tr("Przerwałam czytanie listy modeli"), groups: programs)
         }
     }
 
-    private static func listed(_ models: [OllamaModel], unreadable: Int, freeBytes: Int64?) -> AIToolsSourcePage {
+    private static func listed(
+        _ models: [OllamaModel], unreadable: Int, space: OllamaModelsSpace, programs: [AIToolsSourceGroup]
+    ) -> AIToolsSourcePage {
         var notes: [String] = []
         if models.isEmpty && unreadable == 0 {
             notes.append(tr("Ollama działa, ale nie ma jeszcze żadnego modelu."))
@@ -28,11 +33,15 @@ enum AIToolsModelsText {
         if unreadable > 0 {
             notes.append(trf("Pominęłam to, czego nie umiem odczytać na liście Ollamy: %@.", trp("%@ pozycji", unreadable)))
         }
-        if models.contains(where: \.canBeDownloadedAgain) {
+        let canDownload = models.contains(where: \.canBeDownloadedAgain)
+        if canDownload {
             notes.append(tr("Nie wiem z góry, czy dla któregoś modelu jest nowsza wersja. Dopiero gdy naciśniesz „Pobierz ponownie…”, pytam rejestr Ollamy o ten tag."))
             notes.append(tr("Żadnego modelu nie uruchamiam i żadnego nie usuwam."))
         }
-        notes.append(space(freeBytes))
+        notes.append(sentence(space))
+        if canDownload, space == .folderUnknown {
+            notes.append(tr("Jeśli z góry znam rozmiar pobierania, nie zacznę go, bo nie sprawdzę, czy się zmieści."))
+        }
 
         let entries = models
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -42,8 +51,46 @@ enum AIToolsModelsText {
                 ? tr("Nie mam pełnej listy modeli")
                 : trp("%@ modeli", models.count),
             notes: notes,
-            groups: entries.isEmpty ? [] : [AIToolsSourceGroup(id: "models", entries: entries)])
+            groups: programs + (entries.isEmpty ? [] : [AIToolsSourceGroup(id: "models", title: tr("Modele"), entries: entries)]))
     }
+
+    // MARK: - Ollama itself
+
+    private static func programGroups(_ program: AIToolsOllamaProgram) -> [AIToolsSourceGroup] {
+        var entries = program.packages.map(entry)
+        if case .answers(let version) = program.answer {
+            entries.insert(serverEntry(version: version, hasPackage: !program.packages.isEmpty), at: 0)
+        }
+        return entries.isEmpty ? [] : [AIToolsSourceGroup(id: "ollama", title: "Ollama", entries: entries)]
+    }
+
+    /// The name of a model has a tag, so these identifiers cannot be one.
+    private static func serverEntry(version: String?, hasPackage: Bool) -> AIToolsSourceEntry {
+        AIToolsSourceEntry(
+            id: "server", name: "Ollama",
+            badge: AIToolsSourceBadge(text: tr("Ta działa"), variant: .info), version: version,
+            explanation: [
+                tr("Ta Ollama odpowiada teraz na tym Macu. Nie sprawdzam tutaj, czy jest nowsza wersja."),
+                version == nil ? tr("Nie udało mi się odczytać jej wersji.") : nil,
+                hasPackage ? nil : tr("Nie znalazłam jej w Homebrew, więc jej nie zaktualizuję."),
+            ].compactMap { $0 }.joined(separator: " "))
+    }
+
+    private static func entry(_ package: OllamaPackage) -> AIToolsSourceEntry {
+        let owner = switch package.kind {
+        case .formula: trf("formuła Homebrew %@", package.name)
+        case .cask: trf("cask Homebrew %@", package.name)
+        }
+        return AIToolsSourceEntry(
+            id: package.kind == .formula ? "formula" : "cask", name: "Ollama", detail: owner, version: package.version,
+            explanation: [
+                tr("Tę kopię aktualizuję w „Aktualizacjach” i tam obowiązują jej reguły."),
+                package.version == nil ? tr("Nie udało mi się odczytać jej wersji.") : nil,
+            ].compactMap { $0 }.joined(separator: " "),
+            action: .showUpdate(key: package.updateKey))
+    }
+
+    // MARK: - Models
 
     private static func entry(_ model: OllamaModel) -> AIToolsSourceEntry {
         let (fullName, tag) = split(model.name)
@@ -111,19 +158,20 @@ enum AIToolsModelsText {
         return parts.suffix(2).joined(separator: "/")
     }
 
-    /// The server does not say where it keeps its models, so the folder is never presented as certain.
-    /// Zero is what some volumes report instead of an answer.
-    private static func space(_ freeBytes: Int64?) -> String {
-        guard let freeBytes, freeBytes > 0 else {
+    private static func sentence(_ space: OllamaModelsSpace) -> String {
+        guard space != .folderUnknown else {
+            return tr("Nie wiem, gdzie Ollama trzyma modele, więc nie powiem, ile jest na nie miejsca.")
+        }
+        guard let freeBytes = space.freeBytes else {
             return tr("Nie umiem powiedzieć, ile jest wolnego miejsca na modele.")
         }
-        return trf("Na dysku z folderem modeli, który widzę, jest %@ wolnego. Ollama może trzymać modele gdzie indziej.",
+        return trf("Na dysku, na którym znalazłam te modele, jest %@ wolnego.",
                    ByteCountFormatter.string(fromByteCount: freeBytes, countStyle: .file))
     }
 
     private static func sentence(_ failure: OllamaModelListFailure) -> String {
         switch failure {
-        case .addressNotLocal: tr("Adres Ollamy, który mam, nie wskazuje na ten Mac, więc o nic pod nim nie pytam.")
+        case .addressNotLocal: tr("Ollama jest ustawiona na inny adres niż ten, o który mogę pytać na tym Macu, więc o nic jej nie pytam.")
         case .redirected: tr("To, co odpowiada w miejscu Ollamy, odsyła mnie gdzie indziej. Nie idę tam.")
         case .timedOut: tr("Ollama nie odpowiedziała na czas.")
         case .answerTooLarge: tr("Odpowiedź Ollamy jest za duża, więc przestałam ją czytać.")

@@ -17,14 +17,20 @@ public struct OllamaChangeConditions: Sendable {
     }
 
     public static func live() async -> OllamaChangeConditions {
-        let folder = OllamaTransferCost.modelsFolder(
-            home: FileManager.default.homeDirectoryForCurrentUser, environment: ProcessInfo.processInfo.environment
-        )
         let conditions = await LiveConditions.snapshot()
-        // Zero is what some volumes report instead of an answer.
-        let freeBytes = OllamaTransferCost.availableBytes(modelsFolder: folder).flatMap { $0 > 0 ? $0 : nil }
         return OllamaChangeConditions(
-            availableBytes: freeBytes, network: conditions.network, power: conditions.power, configuration: .load()
+            availableBytes: await availableBytes(settings: .live()),
+            network: conditions.network, power: conditions.power, configuration: .load()
         )
+    }
+
+    /// `nil` unless the folder of the models is proven, so no other disk is ever counted.
+    static func availableBytes(
+        settings: OllamaSettings, transport: any HTTPTransport = OllamaModelTransport(),
+        probe: (URL) -> Int64? = { DiskResourceProbe.availableBytes(at: $0) }
+    ) async -> Int64? {
+        let lister = OllamaModelLister(address: settings.address, transport: transport)
+        guard case .listed(let models, _)? = try? await lister.list() else { return nil }
+        return OllamaModelsSpace.measured(for: models, among: settings.modelsFolders, probe: probe).freeBytes
     }
 }

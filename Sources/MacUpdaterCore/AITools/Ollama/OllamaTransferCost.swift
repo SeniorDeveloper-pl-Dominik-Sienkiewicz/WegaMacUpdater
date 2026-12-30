@@ -55,7 +55,7 @@ public struct OllamaTransferCost: Equatable, Sendable {
 
     /// `nil` for a relative override: it is relative to the server's directory, which is not known here.
     public static func modelsFolder(home: URL, environment: [String: String]) -> URL? {
-        guard let override = environment["OLLAMA_MODELS"], !override.isEmpty else {
+        guard let override = OllamaSettings.plain(environment["OLLAMA_MODELS"]) else {
             return home.appendingPathComponent(".ollama/models", isDirectory: true)
         }
         return override.hasPrefix("/") ? URL(fileURLWithPath: override, isDirectory: true) : nil

@@ -484,7 +484,29 @@ To update a plugin, choose **Update…** in its details, or tick several plugins
 
 The picker at the top of **AI Tools** also opens pages for skills, agent programs, Codex plugins, editor
 extensions, MCP servers and Ollama models. A page appears when Wega finds that kind of tool, and is read when
-you open it. Wega installs, updates and removes nothing there.
+you open it.
+
+Three kinds of items can be updated there, always one at a time. The button checks for a newer version first,
+shows what would change, and starts nothing until you confirm:
+
+- **Skills.** Wega updates a skill for you in all projects when the Skills CLI 1.13.1 installed it, or when
+  its folder is a Git clone that holds only this skill. It leaves a skill alone when its files were edited,
+  when the clone is shared or has diverged, or when Wega can't tell. Wega uses no saved Git password or SSH
+  agent, so a private repository is usually out of reach. Skills of projects are listed, not updated.
+- **Programs installed by `uv tool`** that start an MCP server. The version you pinned and tools with extra
+  options stay as they are. Close programs that use the tool first: stopping the update while files are
+  being replaced can break it. The packages it needs are updated too, and may run their own code. After the
+  update, reconnect the servers or start a new session. Wega restarts nothing.
+- **Ollama models.** **Download again…** gets the current content of the same model name. The Ollama server
+  must be running. If the size is unknown, that needs a separate consent. When Wega loses the connection, it
+  says so and does not try again by itself. It removes no model data and reloads no model.
+
+The result comes from reading the item again, so **Not confirmed** means that Wega could not prove what is
+installed now. It does not mean that the update failed.
+
+**Undo update…** is offered only for skills of the Skills CLI. Wega keeps a private copy of the earlier skill
+on this Mac for up to 7 days and 200 MB in total. If the skill was edited after the update, Wega keeps your
+edits, does not undo, and says why.
 
 To turn the checks off, open **Settings** (**⌘,**), go to **Checking & Background** and switch off
 **Check AI tools**. Turning it off stops a running refresh, removes the plugin counts from the menu-bar

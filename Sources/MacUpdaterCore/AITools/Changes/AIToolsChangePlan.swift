@@ -91,6 +91,16 @@ public enum AIToolsChangeFinding: Equatable, Sendable {
     case ready(AIToolsChangePlan)
     case nothingToUpdate
     case blocked(AIToolsChangeBlock)
+
+    /// The same finding, unless a saved rule keeps this update away. An undo is not an update, so no
+    /// rule stops it.
+    public func respecting(_ rules: [String: UpdatePolicyEntry]) -> AIToolsChangeFinding {
+        guard case .ready(let plan) = self, case .update = plan.target else { return self }
+        let offered = plan.candidate.flatMap { candidate in
+            candidate.version.map(AIToolsFact.version) ?? candidate.revision.map(AIToolsFact.revision)
+        }
+        return AIToolsItemRules.hides(plan.item, offering: offered, rules: rules) ? .blocked(.heldByRule) : self
+    }
 }
 
 /// Why Wega leaves an item as it is.
@@ -99,6 +109,7 @@ public enum AIToolsChangeBlock: Error, Equatable, Sendable {
     case unreadable
     /// Wega has no way of changing this kind of item.
     case notSupported
+    case heldByRule
 
     // The program that makes the change.
     case toolMissing

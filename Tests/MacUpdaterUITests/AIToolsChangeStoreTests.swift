@@ -28,6 +28,20 @@ struct AIToolsChangeStoreTests {
         #expect(screen.reads == [.models])
     }
 
+    @Test func aSavedRuleKeepsTheUpdateAwayButNeverAnUndo() async {
+        let plan = Samples.plan()
+        let held = AIToolsRuleChoice.pin(Samples.old, exact: true).entry(for: plan.item)
+        let screen = Screen(plan, rules: [plan.item.key: held])
+        await screen.preview()
+        #expect(screen.shown?.finding == .blocked(.heldByRule))
+        await screen.confirm()
+        #expect(screen.provider.changes == 0)
+
+        let undo = Screen(Samples.plan(undoes: UUID(), method: .restore), rules: [plan.item.key: held])
+        await undo.preview()
+        #expect(undo.shown?.plan != nil)
+    }
+
     @Test func aConsentThePlanDoesNotAskForIsNotTaken() async {
         let screen = Screen(Samples.plan(consents: [.uncheckedContent]))
         await screen.preview()
@@ -209,16 +223,19 @@ struct AIToolsChangeStoreTests {
                 provider: { [provider] _ in provider }, copies: FakeAIToolsRecoveryCopies(),
                 journal: AIToolsOperationJournal(storage: MemoryUpdateJournalStorage())
             ),
-            mutex: mutex, after: {}, readAgain: { [weak self] in self?.reads.append($0) }, afterChange: afterChange
+            mutex: mutex, rules: { [rules] in rules }, after: {}, readAgain: { [weak self] in self?.reads.append($0) }, afterChange: afterChange
         )
         private let mutex: UpgradeMutex
+        private let rules: [String: UpdatePolicyEntry]
         private let afterChange: @Sendable (AIToolsItem) async -> (@Sendable () -> String)?
 
         init(_ plan: AIToolsChangePlan, mutex: UpgradeMutex = UpgradeMutex(),
+             rules: [String: UpdatePolicyEntry] = [:],
              change: @escaping @Sendable (FakeAIToolsChangeProvider.Progress) async -> AIToolsChangeCommandEnd = { _ in .done },
              afterChange: @escaping @Sendable (AIToolsItem) async -> (@Sendable () -> String)? = { _ in nil }) {
             provider = FakeAIToolsChangeProvider(plan, change: change)
             self.mutex = mutex
+            self.rules = rules
             self.afterChange = afterChange
         }
 

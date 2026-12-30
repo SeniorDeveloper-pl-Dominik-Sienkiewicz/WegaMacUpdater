@@ -13,7 +13,7 @@ struct AIToolsChangeTextTests {
         .itemMissing, .unreadable, .notSupported, .toolMissing, .toolVersionUnchecked, .localChanges, .recordUnreadable,
         .noTrackedBranch, .diverged, .repositoryShared, .repositoryHooks, .offline, .accessDenied, .sourceGone,
         .serverNotRunning, .cloudModel, .ownVariant, .copyTooLarge, .noSpaceForCopy, .copyNotVerified, .copyGone,
-        .copyDamaged, .editedLater, .newerOperation, .permissionsChanged,
+        .copyDamaged, .editedLater, .newerOperation, .permissionsChanged, .heldByRule,
         .postponed([.lowBattery]), .postponed([.meteredNetwork]),
     ] + AIToolsSkillNoBasis.allCases.map(AIToolsChangeBlock.noBasis)
 

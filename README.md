@@ -75,7 +75,8 @@ a headless install of Wega's own `.pkg`, moving a root-owned app to the Trash an
 setting for `sudo`. The shim and the password dialog are used only while Touch ID for `sudo`
 is off. Logs and the JSONL diagnostic traces live in `~/Library/Logs/WegaMacUpdater/`. The Claude Code
 plugin check only reads `~/.claude`. Two `claude` commands change anything there, a catalog refresh and
-a plugin update, and each runs only after you confirm it. The other AI Tools pages only read.
+a plugin update, and each runs only after you confirm it. The other AI Tools pages read local data until you
+confirm an update of one skill, one `uv` tool or one Ollama model.
 
 ## How a scan works
 
@@ -123,7 +124,7 @@ menu-bar check never runs it.
 | <img src="https://cdn.simpleicons.org/jetbrains/000000/ffffff" alt="JetBrains" height="16"> JetBrains | IDE updates | Release API and Toolbox handoff |
 | Sparkle and vendor feeds | Versions and vendor handoffs | HTTPS appcasts and [release API contracts](docs/architecture/release-api-contracts.md) |
 | Claude Code | Installed plugins, catalog versions and plugin updates | Local profile files and [confirmed `claude` commands](USER_GUIDE.md#claude-code-plugins) |
-| Other AI tools | Skills, agent programs, Codex plugins, editor extensions, MCP servers and Ollama models | [Read-only local data](USER_GUIDE.md#other-ai-tools) |
+| Other AI tools | Skills, agent programs, Codex plugins, editor extensions, MCP servers and Ollama models | [Local data and confirmed single updates](USER_GUIDE.md#other-ai-tools) |
 
 ## License
 

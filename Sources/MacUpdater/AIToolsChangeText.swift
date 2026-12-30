@@ -144,7 +144,7 @@ enum AIToolsChangeText {
         case .blocked(let block): text(block)
         case .nothingToUpdate:
             switch Request(preview.request.target) {
-            case .update, .download: tr("Nie ma teraz czego zmieniać. Źródło nie podaje nic innego, niż masz.")
+            case .update, .download: tr("Nie ma teraz czego zmieniać. Masz to, co podaje źródło, albo coś nowszego.")
             case .undo: tr("Nie ma teraz czego cofać.")
             }
         }
@@ -158,6 +158,8 @@ enum AIToolsChangeText {
             tr("Nie udało mi się teraz odczytać, co jest zainstalowane, więc niczego nie ruszam. Spróbuj jeszcze raz.")
         case .notSupported:
             tr("Nie umiem tego zmienić, więc zostawiam to tak, jak jest.")
+        case .heldByRule:
+            tr("Masz zapisaną regułę, która nie dopuszcza tej aktualizacji. Zmienisz ją w „Regułach aktualizacji”.")
         case .toolMissing:
             tr("Nie znalazłam programu, którym robi się tę zmianę, więc jej nie zacznę.")
         case .toolVersionUnchecked:
@@ -192,8 +194,13 @@ enum AIToolsChangeText {
             ([tr("Odkładam pobieranie.")] + reasons.map(\.localizedMessage)).joined(separator: " ")
         case .copyTooLarge, .noSpaceForCopy, .copyNotVerified:
             withoutCopy(block)
-        case .copyGone:
-            tr("Nie mam już kopii tego, co było przedtem. Trzymam ją tylko przez 7 dni.")
+        case .copyGone, .copyDamaged, .editedLater, .newerOperation, .permissionsChanged:
+            withoutUndo(block)
+        }
+    }
+
+    private static func withoutUndo(_ block: AIToolsChangeBlock) -> String {
+        switch block {
         case .copyDamaged:
             tr("Kopia tego, co było przedtem, jest uszkodzona, więc jej nie przywrócę.")
         case .editedLater:
@@ -202,6 +209,8 @@ enum AIToolsChangeText {
             tr("Po tamtej aktualizacji była już następna zmiana. Cofnąć mogę tylko ostatnią.")
         case .permissionsChanged:
             tr("Od tamtej aktualizacji zmieniły się uprawnienia do tych plików, więc nie przywracam kopii.")
+        default:
+            tr("Nie mam już kopii tego, co było przedtem. Trzymam ją tylko przez 7 dni.")
         }
     }
 

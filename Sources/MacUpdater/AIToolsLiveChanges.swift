@@ -44,7 +44,7 @@ struct AIToolsLiveChanges {
             executor: AIToolsChangeExecutor(
                 provider: { [providers] in providers.provider(for: $0) }, copies: copies, journal: AIToolsUpdateStore.journal
             ),
-            after: earlierWork, readAgain: readAgain,
+            rules: { UpdatePolicyStore.shared.entries }, after: earlierWork, readAgain: readAgain,
             afterChange: { [uvTools] in await Self.reconnectText(after: $0, uvTools: uvTools) }
         )
     }

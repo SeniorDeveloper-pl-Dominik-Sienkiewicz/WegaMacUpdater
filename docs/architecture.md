@@ -252,7 +252,7 @@ MacUpdaterCore (library target — no SwiftUI dependency)
 ├── BinaryLocator        — resolves brew + mas executable paths
 ├── RunningProcessService — terminate (`killall`) and relaunch (`open -a`) running apps for the restart-after-update and quit-before-migrate flows; routed through the `ProcessRunning` seam (one implementation shared by UpdateView + MigrationView, unit-tested with a fake instead of spawning real processes)
 ├── RunningCaskDetector   — REL-15: which upgraded casks own an app running right now, matched **generically by bundle URL** (`WorkspaceRunningApplicationInspector`) so it covers the whole catalog, not 16 hardcoded tokens; `restartMap` is consulted only as an override for atypically-named processes
-├── AITools*             — the Claude Code plugin check, all in `AITools/`: `ClaudeCodeProbe` finds Claude Code without running it, `ClaudePluginReader` reads one profile under `~/.claude` read-only, `AIToolsComparator` compares each install with its catalog copy, `ClaudeCatalogRefresh` builds the one confirmed command (run through `ProcessRunner`), `AIToolsSavedResult` keeps the last result in `ai-tools-last-check.json`, and `AIToolsCheckLog` writes one line per finished check. `Plan/` holds the immutable update plan, its admission, the serial queue, the executor of one plugin update and its journal; `Content/` says what an update would change; `Rules/` applies the saved update rules; the read-only readers are in `Skills/`, `Codex/`, `AgentCLI/`, `Editor/`, `MCP/` and `Ollama/`
+├── AITools*             — the Claude Code plugin check, all in `AITools/`: `ClaudeCodeProbe` finds Claude Code without running it, `ClaudePluginReader` reads one profile under `~/.claude` read-only, `AIToolsComparator` compares each install with its catalog copy, `ClaudeCatalogRefresh` builds the one confirmed command (run through `ProcessRunner`), `AIToolsSavedResult` keeps the last result in `ai-tools-last-check.json`, and `AIToolsCheckLog` writes one line per finished check. `Plan/` holds the immutable update plan, its admission, the serial queue, the executor of one plugin update and its journal; `Content/` says what an update would change; `Rules/` applies the saved update rules; `Changes/` is the shared write path of skills, uv tools and models, and `Recovery/` keeps the private copies and undoes; the readers are in `Skills/`, `Codex/`, `AgentCLI/`, `Editor/`, `MCP/`, `Ollama/` and `UV/`, beside the provider of each change
 └── Models               — ApplicationInfo, ManualOutdatedApp, UpdateSource…
 
 WegaSudoPolicy (minimal sudo-gate & authorization policy; WegaAskpass and WegaSudoShim link THIS instead of MacUpdaterCore)
@@ -309,6 +309,34 @@ state again just before it starts `claude`, writes the operation to its journal 
 no command), and decides the outcome from a fresh read, not from the exit code. `AIToolsExclusiveQueue` holds
 `UpgradeMutex` for the whole run, so a plugin update never overlaps another update and quitting waits for it.
 At launch, unfinished journal entries are settled by reading alone, before a new update may start.
+
+Skills, uv tools and Ollama models share a third path in
+[`Changes/`](../Sources/MacUpdaterCore/AITools/Changes/AIToolsChangeExecutor.swift). `AIToolsChangeProviders`
+picks the provider of an item. The provider gives a plan or the reason why there is none, makes the change and
+reads the result. The executor reads the plan again before it starts and stops if anything differs, saves the
+start in the journal, keeps a copy where the table below allows undo, and takes the outcome only from the
+provider's fresh read. That read covers the neighbours too: another skill, tool or model that changed makes the
+outcome unconfirmed. `AIToolsChangeStore` holds the same lock as every other update, and a change left open by a
+crash is settled at the next launch by reading alone.
+
+[`AIToolsRollbackRule`](../Sources/MacUpdaterCore/AITools/Recovery/AIToolsRollbackRule.swift) decides who gets a
+copy and an undo. Both the content and its record must come back, and the restore must be provable:
+
+| Source | Content restored with its record | Restore verifiable | Undo |
+|---|---|---|---|
+| Skills CLI | yes | yes | **yes** |
+| Git clone | no, the clone's history would stay ahead | yes | no |
+| uv tool | no, its dependencies are not covered | no | no |
+| Ollama model | no, earlier content is not kept | yes | no |
+| Plugin | no | no | no |
+
+The copies are in `~/Library/Application Support/WegaMacUpdater/ai-tools-copies`, readable only by the user, for
+7 days and up to 200 MB. A copy that an unfinished operation needs is never removed. The diagnostics export does
+not include them.
+
+Two addresses are fixed in code and not in `endpoints.json`: the Ollama registry and PyPI. That file has an
+overlay the user can write, and a check against another registry than the one the tool installs from would
+approve the wrong content.
 
 ### Standalone release API contracts
 

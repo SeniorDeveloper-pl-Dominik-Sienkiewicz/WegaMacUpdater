@@ -1,7 +1,7 @@
 import Foundation
 
-/// One model the local Ollama server lists. It carries no update state: Ollama cannot tell
-/// whether a newer one exists without downloading it, so a model never counts as an update.
+/// One model the local Ollama server lists. It carries no update state: whether its name
+/// points to newer content is only asked when the user wants it, so a model never counts as an update.
 public struct OllamaModel: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         /// Kept on this Mac; whether it came from the library or was made here is not established.

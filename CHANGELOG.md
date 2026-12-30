@@ -16,8 +16,11 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
-- **AI Tools:** A new section (⇧⌘9) shows the AI tools on this Mac: Claude Code plugins, skills, agent programs such as Claude Code and Codex, Codex plugins, editor extensions, MCP servers and local Ollama models. Each page is read when you open it, and Wega changes nothing there. The Settings card **Check AI tools** turns the section off.
+- **AI Tools:** A new section (⇧⌘9) shows the AI tools on this Mac: Claude Code plugins, skills, agent programs such as Claude Code and Codex, Codex plugins, editor extensions, MCP servers and local Ollama models. Each page is read when you open it. The Settings card **Check AI tools** turns the section off.
 - **Claude Code plugin updates:** Plugins with a newer version in the catalog copy saved on this Mac can be updated one at a time or in a batch. You first see what the update changes. New or changed hooks need your consent, and so does a plugin whose files Wega can't check for your edits; that one is never updated in a batch. Wega can't undo a plugin update. Refreshing a catalog also asks first.
+- **Skill updates with undo:** A skill installed by the Skills CLI 1.13.1, or kept in its own Git clone, can be updated one at a time. Wega shows the version and asks first, leaves edited, shared and diverged copies alone, and reports success only after reading the skill again. Before a Skills CLI update Wega keeps a private copy for 7 days, so you can undo it unless the skill was edited later.
+- **uv tools behind MCP servers:** A program installed by `uv tool` that starts an MCP server can be updated on its own. Wega names every server and client that uses a package, and after an update tells you to reconnect. It never restarts a server.
+- **Ollama models:** A model can be downloaded again when its name points to newer content, one at a time and only after you agree. A download of unknown size needs a separate consent. Wega removes no model data, and can't bring the earlier version back.
 - **Rules and history for plugins:** Update rules can skip or hold a plugin's version, and **Undo updates** lists plugin updates, including ones whose result Wega could not confirm.
 - **Agent programs after an update:** When a Homebrew or npm update of an agent program finishes, the summary says so if an older or different copy still runs under its command.
 

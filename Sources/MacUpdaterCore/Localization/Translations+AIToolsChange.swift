@@ -50,8 +50,10 @@ extension Translations {
         "Zgadzam się na pobieranie, chociaż nie wiadomo, ile to danych": "I agree to the download, although nobody knows how much data it is",
 
         // Why nothing changes.
-        "Nie ma teraz czego zmieniać. Źródło nie podaje nic innego, niż masz.":
-            "There is nothing to change right now. The source offers nothing other than what you have.",
+        "Nie ma teraz czego zmieniać. Masz to, co podaje źródło, albo coś nowszego.":
+            "There is nothing to change right now. You have what the source offers, or something newer.",
+        "Masz zapisaną regułę, która nie dopuszcza tej aktualizacji. Zmienisz ją w „Regułach aktualizacji”.":
+            "You have a saved rule that does not allow this update. You can change it in Update rules.",
         "Nie ma teraz czego cofać.": "There is nothing to undo right now.",
         "Nie widzę już na tym Macu tego, co miałam zmienić.": "I no longer see on this Mac what I was to change.",
         "Nie udało mi się teraz odczytać, co jest zainstalowane, więc niczego nie ruszam. Spróbuj jeszcze raz.":

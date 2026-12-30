@@ -457,11 +457,16 @@ tool is found on this Mac, or when you have turned its checks on in Settings.
 - **Check again** runs the check once more. A plugin with a newer version is counted in the band's summary
   and marked **Newer in the catalog**. Select a plugin and press **⌥⌘I** to see its details.
 - Only plugins for you in all projects are listed. Plugins of projects are counted, not listed.
+- In the lists of AI Tools, **Tab** moves to a list and the arrow keys move between its rows. **Return** shows the
+  details, and **Space** ticks a plugin that can be updated.
 - The comparison uses the catalog copy on this Mac, so an old copy can hide a newer version. Refresh the
   catalog to bring its copy up to date.
 - **Refresh catalog…** on a catalog's card asks you first. The refresh runs Claude Code's own command for
   that one catalog and changes only its saved copy. Later, Claude Code may download newer plugin files by
   itself and, with automatic updates on, install them. **Stop** ends a refresh that is running.
+- Before the refresh, Wega remembers what the installed versions of that catalog's plugins contained, so that it
+  can still tell afterwards whether you edited them. It can do that only while the catalog copy still holds those
+  versions, which a refresh made in Claude Code may already have taken away.
 - Quitting Wega does not stop a refresh that is running. The command runs to its end, and the next start
   shows the catalog as it is then.
 
@@ -469,6 +474,9 @@ To update a plugin, choose **Update…** in its details, or tick several plugins
 
 - Wega first shows what will change: hooks, MCP servers, scripts, tools, instructions and access. Nothing
   starts until you confirm, and new or changed hooks need a separate tick.
+- Two closed parts show what the author wrote about the releases in between, taken from the changelog in the new
+  version, and the changed lines of the files. Files that can hold keys are listed without their contents. When
+  something is missing there, Wega says so.
 - If Wega can't compare the versions, or can't tell whether the plugin's files were edited, it says so and
   updates that plugin only on its own, after a separate consent. If it finds edits, it does not update the
   plugin.
@@ -482,9 +490,19 @@ To update a plugin, choose **Update…** in its details, or tick several plugins
 
 #### Other AI tools
 
-The picker at the top of **AI Tools** also opens pages for skills, agent programs, Codex plugins, editor
-extensions, MCP servers and Ollama models. A page appears when Wega finds that kind of tool, and is read when
-you open it.
+The picker at the top of **AI Tools** also opens pages for skills, agent programs, Codex plugins, Gemini CLI
+extensions, editor extensions, MCP servers and Ollama models. A page appears when Wega finds that kind of tool,
+and is read when you open it.
+
+- **Skills** of Claude Code, Codex, Gemini CLI, Cursor and the shared folder are listed. To list the skills of a
+  project too, add its folder in **Settings** under **Skills from projects**. Wega searches no subfolders for
+  projects, changes nothing there, and refuses Documents, Desktop, Downloads and iCloud.
+- **Agent programs.** For a copy of Claude Code or Codex made by the vendor's installer, Wega says how the vendor
+  says it is updated, and **Open the page** opens the vendor's page. Wega runs no installer.
+- **Gemini CLI extensions** are read from their files. Gemini CLI asks for your consent when it updates one, so
+  update them in Gemini CLI.
+- **Editor extensions.** **Open in VS Code** shows the extension in VS Code, in its current profile. Cursor has
+  no such button.
 
 Three kinds of items can be updated there, always one at a time. The button checks for a newer version first,
 shows what would change, and starts nothing until you confirm:
@@ -492,14 +510,18 @@ shows what would change, and starts nothing until you confirm:
 - **Skills.** Wega updates a skill for you in all projects when the Skills CLI 1.13.1 installed it, or when
   its folder is a Git clone that holds only this skill. It leaves a skill alone when its files were edited,
   when the clone is shared or has diverged, or when Wega can't tell. Wega uses no saved Git password or SSH
-  agent, so a private repository is usually out of reach. Skills of projects are listed, not updated.
+  agent, so a private repository is usually out of reach. Skills of projects, and skills in the folders of Gemini
+  CLI and Cursor, are listed, not updated.
 - **Programs installed by `uv tool`** (uv 0.14.0) that start an MCP server. The version you pinned and tools with extra
   options stay as they are. Close programs that use the tool first: stopping the update while files are
   being replaced can break it. The packages it needs are updated too, and may run their own code. After the
   update, reconnect the servers or start a new session. Wega restarts nothing.
 - **Ollama models.** **Download again…** gets the current content of the same model name. The Ollama server
   must be running. If the size is unknown, that needs a separate consent. When Wega loses the connection, it
-  says so and does not try again by itself. It removes no model data and reloads no model.
+  says so and does not try again by itself. It removes no model data and reloads no model. The page shows the
+  version of the Ollama that answers. Wega follows the address set in `OLLAMA_HOST` only when it points to this
+  Mac over plain HTTP. It tells the free space only when it finds your models in a folder; otherwise a download
+  whose size is known does not start. A copy installed with Homebrew is updated in **Updates**.
 
 The **Update rule** menu of such an item can tell Wega not to offer its updates. A saved rule stops an update,
 never an undo.

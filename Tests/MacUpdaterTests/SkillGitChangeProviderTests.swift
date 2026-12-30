@@ -124,6 +124,48 @@ struct SkillGitChangeProviderTests {
         #expect(try await sandbox.provider(git: nil).finding(for: .update(SkillGitSandbox.item)) == .blocked(.toolMissing))
     }
 
+    @Test func aCloneInTheSharedFolderGetsAPlan() async throws {
+        let sandbox = try await SkillGitSandbox()
+        defer { sandbox.remove() }
+        try await sandbox.publish(["SKILL.md": "two\n"])
+        try sandbox.move(to: ".agents/skills/notes")
+        let item = AIToolsItem.skill(name: "notes", agent: nil)
+
+        guard case .ready(let plan) = try await sandbox.provider().finding(for: .update(item)) else {
+            Issue.record("no plan for the shared folder")
+            return
+        }
+        #expect(plan.item == item)
+    }
+
+    @Test(arguments: [(AIToolsAgent.geminiCLI, ".gemini/skills/notes"), (.cursor, ".cursor/skills/notes")])
+    func aCloneInAFolderTheUpdateWasNotCheckedWithIsRefusedButStillRead(agent: AIToolsAgent, folder: String) async throws {
+        let sandbox = try await SkillGitSandbox()
+        defer { sandbox.remove() }
+        try await sandbox.publish(["SKILL.md": "two\n"])
+        try sandbox.move(to: folder)
+        let item = AIToolsItem.skill(name: "notes", agent: agent)
+
+        #expect(try await sandbox.provider().finding(for: .update(item)) == .blocked(.notSupported))
+        #expect(sandbox.runner.requests.isEmpty)
+        #expect(try await sandbox.provider().state(of: item) != nil)
+    }
+
+    @Test func neitherOfTwoCursorClonesOfOneNameIsPicked() async throws {
+        let sandbox = try await SkillGitSandbox()
+        defer { sandbox.remove() }
+        try await sandbox.publish(["SKILL.md": "two\n"])
+        try sandbox.move(to: ".cursor/skills/first/notes")
+        try await sandbox.git(
+            ["clone", "--quiet", sandbox.source.path, sandbox.home.appending(path: ".cursor/skills/second/notes").path],
+            in: sandbox.base
+        )
+        let item = AIToolsItem.skill(name: "notes", agent: .cursor)
+
+        #expect(try await sandbox.provider().finding(for: .update(item)) == .blocked(.notSupported))
+        #expect(sandbox.runner.requests.isEmpty)
+    }
+
     // MARK: - The source
 
     @Test func aRemovedSourceIsGoneAndNothingIsRemovedHere() async throws {
@@ -342,6 +384,12 @@ struct SkillGitChangeProviderTests {
 }
 
 extension SkillGitSandbox {
+    func move(to folder: String) throws {
+        let target = home.appending(path: folder)
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: skill, to: target)
+    }
+
     func perform(_ plan: AIToolsChangePlan) async -> AIToolsChangeCommandEnd {
         await provider().perform(plan, operation: UUID()) { _ in }
     }

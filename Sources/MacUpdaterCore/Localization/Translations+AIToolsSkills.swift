@@ -141,8 +141,8 @@ extension Translations {
             "I cannot read Codex's plugins, so their skills are not here.",
         "Pozycje Codex, których nie udało mi się odczytać: %@":
             "Codex items I could not read: %@",
-        "Pokazuję skille Claude Code, Codex i z folderu wspólnego. Własnych folderów Gemini CLI i Cursor jeszcze nie czytam.":
-            "I show the skills of Claude Code, of Codex and of the shared folder. I do not read Gemini CLI's and Cursor's own folders yet.",
+        "Pokazuję skille Claude Code, Codex, Gemini CLI, Cursor i z folderu wspólnego. Cursor czyta też foldery Claude Code i Codex.":
+            "I show the skills of Claude Code, Codex, Gemini CLI, Cursor and the shared folder. Cursor also reads the folders of Claude Code and Codex.",
         "Czy jest nowsza wersja, sprawdzę dopiero, gdy naciśniesz przycisk.":
             "I will check for a newer version only when you press the button.",
         "Skille z projektów zostawiam bez aktualizacji, bo to zmieniłoby pliki projektu.":
@@ -171,6 +171,8 @@ extension Translations {
             "I cannot undo the last update right now.",
         "Ostatniej aktualizacji nie cofnę, bo nie wiem, co po sobie zostawiła.":
             "I will not undo the last update, because I do not know what it left behind.",
+        "Aktualizacji skilli z folderów Gemini CLI i Cursor jeszcze nie sprawdziłam, więc jej nie proponuję.":
+            "I have not yet checked updates of skills in the folders of Gemini CLI and Cursor, so I offer none.",
         "Brakuje": "Missing",
         "Po ostatniej aktualizacji brakuje tego skilla albo jego części. Mogę przywrócić wersję sprzed niej.":
             "After the last update this skill or a part of it is missing. I can put back the version from before it.",

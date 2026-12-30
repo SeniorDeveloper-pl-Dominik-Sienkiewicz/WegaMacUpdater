@@ -34,10 +34,16 @@ extension Translations {
         "Ten model działa w chmurze, a tutaj leży tylko odnośnik do niego, więc nie mam czego pobierać.":
             "This model runs in the cloud and only a reference to it is here, so I have nothing to download.",
         "Nie umiem powiedzieć, ile jest wolnego miejsca na modele.": "I can't tell how much free space there is for models.",
-        "Na dysku z folderem modeli, który widzę, jest %@ wolnego. Ollama może trzymać modele gdzie indziej.":
-            "The disk with the models folder I can see has %@ free. Ollama may keep its models elsewhere.",
-        "Adres Ollamy, który mam, nie wskazuje na ten Mac, więc o nic pod nim nie pytam.":
-            "The Ollama address I have doesn't point to this Mac, so I ask it nothing.",
+        "Na dysku, na którym znalazłam te modele, jest %@ wolnego.": "The disk where I found these models has %@ free.",
+        "Nie wiem, gdzie Ollama trzyma modele, więc nie powiem, ile jest na nie miejsca.":
+            "I don't know where Ollama keeps its models, so I can't say how much space there is for them.",
+        "Jeśli z góry znam rozmiar pobierania, nie zacznę go, bo nie sprawdzę, czy się zmieści.":
+            "If I know the size of a download in advance, I won't start it, because I can't check whether it fits.",
+        "Ta Ollama odpowiada teraz na tym Macu. Nie sprawdzam tutaj, czy jest nowsza wersja.":
+            "This Ollama is answering on this Mac now. I don't check here whether there is a newer version.",
+        "Nie znalazłam jej w Homebrew, więc jej nie zaktualizuję.": "I didn't find it in Homebrew, so I won't update it.",
+        "Ollama jest ustawiona na inny adres niż ten, o który mogę pytać na tym Macu, więc o nic jej nie pytam.":
+            "Ollama is set to an address other than the ones I may ask on this Mac, so I ask it nothing.",
         "To, co odpowiada w miejscu Ollamy, odsyła mnie gdzie indziej. Nie idę tam.":
             "What answers in Ollama's place sends me somewhere else. I don't go there.",
         "Ollama nie odpowiedziała na czas.": "Ollama didn't answer in time.",

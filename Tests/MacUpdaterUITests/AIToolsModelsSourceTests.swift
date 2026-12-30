@@ -17,8 +17,11 @@ struct AIToolsModelsSourceTests {
         .connectionFailed,
     ]
 
-    private func page(_ models: [OllamaModel], unreadable: Int = 0, freeBytes: Int64? = nil) -> AIToolsSourcePage {
-        AIToolsModelsText.page(.listed(models, unreadable: unreadable), freeBytes: freeBytes)
+    private func page(
+        _ models: [OllamaModel], unreadable: Int = 0, space: OllamaModelsSpace = .folderUnknown,
+        program: AIToolsOllamaProgram = .init()
+    ) -> AIToolsSourcePage {
+        AIToolsModelsText.page(.listed(models, unreadable: unreadable), space: space, program: program)
     }
 
     private func entries(_ page: AIToolsSourcePage) -> [AIToolsSourceEntry] {
@@ -83,16 +86,62 @@ struct AIToolsModelsSourceTests {
         #expect(!text.contains("Pobierz ponownie"))
     }
 
-    @Test func freeSpaceIsSaidWithoutPresentingTheFolderAsCertain() throws {
-        let note = try #require(page([Self.local], freeBytes: 5_000_000_000).notes.first { $0.contains("wolnego") })
+    @Test func freeSpaceIsSaidForTheDiskWhereTheModelsWereFound() throws {
+        let notes = page([Self.local], space: .found(freeBytes: 5_000_000_000)).notes
+        let note = try #require(notes.first { $0.contains("wolnego") })
 
         #expect(note.contains(size(5_000_000_000)))
-        #expect(note.contains("może trzymać modele gdzie indziej"))
+        #expect(note.contains("na którym znalazłam te modele"))
+        #expect(!notes.contains { $0.contains("Nie wiem, gdzie") })
+    }
+
+    @Test func anUnknownFolderIsSaidTogetherWithWhatItStops() {
+        let downloadable = page([Self.local]).notes
+        let cloudOnly = page([Self.cloud]).notes
+
+        for notes in [downloadable, cloudOnly] {
+            #expect(notes.contains("Nie wiem, gdzie Ollama trzyma modele, więc nie powiem, ile jest na nie miejsca."))
+            #expect(!notes.contains { $0.contains("wolnego") })
+        }
+        #expect(downloadable.contains { $0.contains("nie zacznę go") })
+        #expect(!cloudOnly.contains { $0.contains("nie zacznę go") })
+    }
+
+    @Test func theServerShowsItsVersionAndEveryHomebrewCopyLeadsToItsOwnUpdate() {
+        let program = AIToolsOllamaProgram(answer: .answers(version: "0.40.1"), packages: [
+            OllamaPackage(kind: .formula, name: "ollama", version: "0.40.2"),
+            OllamaPackage(kind: .cask, name: "ollama-app", version: nil),
+        ])
+
+        let shown = entries(page([], program: program))
+
+        #expect(shown.map(\.version) == ["0.40.1", "0.40.2", nil])
+        #expect(shown.map(\.action) == [nil, .showUpdate(key: "f:ollama"), .showUpdate(key: "c:ollama-app")])
+        #expect(shown.allSatisfy { $0.ruledItem == nil && !$0.explanation.contains("Nie znalazłam jej w Homebrew") })
+        #expect(shown[2].explanation.contains("Nie udało mi się odczytać jej wersji."))
+    }
+
+    @Test func aServerWithoutAHomebrewCopyOffersNoUpdateAndClaimsNoNewerVersion() throws {
+        let entry = try #require(entries(page([], program: .init(answer: .answers(version: nil)))).first)
+
+        #expect(entry.version == nil)
+        #expect(entry.action == nil)
+        #expect(entry.explanation.contains("Nie udało mi się odczytać jej wersji."))
+        #expect(entry.explanation.contains("Nie znalazłam jej w Homebrew"))
+        #expect(entry.explanation.contains("Nie sprawdzam tutaj, czy jest nowsza wersja."))
+    }
+
+    @Test func aStoppedServerStillLeadsToTheUpdateOfItsCopy() {
+        let program = AIToolsOllamaProgram(packages: [OllamaPackage(kind: .formula, name: "ollama", version: "0.40.2")])
+
+        let stopped = AIToolsModelsText.page(.notRunning, space: .folderUnknown, program: program)
+
+        #expect(entries(stopped).map(\.action) == [.showUpdate(key: "f:ollama")])
     }
 
     @Test(arguments: [nil, 0, -1] as [Int64?])
     func spaceThatCannotBeToldIsNotShownAsANumber(freeBytes: Int64?) {
-        let notes = page([Self.local], freeBytes: freeBytes).notes
+        let notes = page([Self.local], space: .found(freeBytes: freeBytes)).notes
 
         #expect(notes.contains("Nie umiem powiedzieć, ile jest wolnego miejsca na modele."))
     }
@@ -114,7 +163,7 @@ struct AIToolsModelsSourceTests {
     }
 
     @Test func aStoppedServerIsCalmAndAdmitsItOnlyAskedOneAddress() {
-        let stopped = AIToolsModelsText.page(.notRunning, freeBytes: 1)
+        let stopped = AIToolsModelsText.page(.notRunning, space: .folderUnknown)
 
         #expect(stopped.summary == "Ollama nie działa, a ja jej nie uruchamiam")
         #expect(stopped.notes.count == 1)
@@ -125,7 +174,7 @@ struct AIToolsModelsSourceTests {
     @Test func everyFailureHasItsOwnWordsWithoutAnAddress() {
         for language in [AppLanguage.pl, .en] {
             withLanguage(language) {
-                let pages = Self.failures.map { AIToolsModelsText.page(.failed($0), freeBytes: 1) }
+                let pages = Self.failures.map { AIToolsModelsText.page(.failed($0), space: .folderUnknown) }
 
                 #expect(Set(pages.compactMap(\.notes.first)).count == Self.failures.count)
                 for page in pages {
@@ -141,7 +190,7 @@ struct AIToolsModelsSourceTests {
     }
 
     @Test func aStoppedReadClaimsNothingAboutModels() {
-        let stopped = AIToolsModelsText.page(nil, freeBytes: 1)
+        let stopped = AIToolsModelsText.page(nil, space: .folderUnknown)
 
         #expect(stopped.summary == "Przerwałam czytanie listy modeli")
         #expect(stopped.groups.isEmpty)
@@ -163,18 +212,41 @@ struct AIToolsModelsSourceTests {
         #expect(!text.contains("blobs"))
     }
 
-    @Test func theSourceAsksTheServerAndTheVolumeOfTheModelsFolder() async {
-        let folder = URL(fileURLWithPath: "/Volumes/Sample/models", isDirectory: true)
+    @Test func theSourceAsksTheSetAddressAndMeasuresWhereTheModelsAre() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "ollama-page-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let manifest = folder.appending(path: "manifests/registry.ollama.ai/library/m/1b")
+        try FileManager.default.createDirectory(
+            at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("abc".utf8).write(to: manifest)
+        let digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        let address = try #require(URL(string: "http://127.0.0.1:11500"))
         let source = AIToolsModelsSource(
-            lister: OllamaModelLister(transport: StubOllamaAnswer(body: #"{"models":[{"name":"m:1b","size":10}]}"#)),
-            modelsFolder: folder,
-            probe: { $0.path == folder.path ? 7_000_000_000 : nil })
+            settings: { OllamaSettings(address: address, modelsFolders: [folder]) },
+            transport: StubOllamaAnswer(port: 11500, bodies: [
+                "/api/tags": #"{"models":[{"name":"m:1b","size":10,"digest":"\#(digest)"}]}"#,
+                "/api/version": #"{"version":"0.40.1"}"#,
+            ]),
+            packages: { [] },
+            probe: { $0.lastPathComponent == "blobs" ? 7_000_000_000 : nil })
 
         let page = await source.read().page()
 
         #expect(source.source == .models)
-        #expect(entries(page).map(\.name) == ["m"])
+        #expect(entries(page).map(\.name) == ["Ollama", "m"])
+        #expect(entries(page).first?.version == "0.40.1")
         #expect(words(page).contains(size(7_000_000_000)))
+    }
+
+    @Test func anotherAddressIsRefusedAndNotShown() async {
+        let source = AIToolsModelsSource(
+            settings: { OllamaSettings(address: nil, modelsFolders: []) },
+            transport: StubOllamaAnswer(port: 11434, bodies: [:]), packages: { [] }, probe: { _ in nil })
+
+        let page = await source.read().page()
+
+        #expect(page.notes.first?.contains("ustawiona na inny adres") == true)
+        #expect(page.groups.isEmpty)
     }
 
     private static func local(named name: String) -> OllamaModel {
@@ -183,10 +255,11 @@ struct AIToolsModelsSourceTests {
 }
 
 private struct StubOllamaAnswer: HTTPTransport {
-    let body: String
+    let port: Int
+    let bodies: [String: String]
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
-        guard let url = request.url,
+        guard let url = request.url, url.port == port, let body = bodies[url.path()],
               let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
         else { throw URLError(.badURL) }
         return (Data(body.utf8), response)

@@ -111,6 +111,33 @@ struct OllamaModelListerTests {
         let lister = OllamaModelLister(transport: StubOllamaModelTransport(error: error))
 
         await #expect(throws: CancellationError.self) { try await lister.list() }
+        await #expect(throws: CancellationError.self) { try await lister.version() }
+    }
+
+    @Test func asksTheSameServerForItsVersion() async throws {
+        let transport = StubOllamaModelTransport(body: #"{"version":"0.40.1-rc1"}"#)
+        let lister = OllamaModelLister(address: { URL(string: "http://127.0.0.1:11500") }, transport: transport)
+
+        #expect(try await lister.version() == "0.40.1-rc1")
+        #expect(transport.requests.map(\.url?.absoluteString) == ["http://127.0.0.1:11500/api/version"])
+        #expect(transport.requests.map(\.httpMethod) == ["GET"])
+    }
+
+    @Test(arguments: [
+        (200, #"{"version":""}"#), (200, #"{"version":"1.0 <b>"}"#), (200, #"{"version":7}"#), (200, "<html>"),
+        (302, #"{"version":"1.0"}"#), (500, #"{"version":"1.0"}"#),
+    ])
+    func anAnswerThatIsNoVersionStaysUnknown(status: Int, body: String) async throws {
+        let transport = StubOllamaModelTransport(status: status, body: body)
+
+        #expect(try await OllamaModelLister(transport: transport).version() == nil)
+    }
+
+    @Test func aRefusedAddressGetsNoRequestForTheVersion() async throws {
+        let transport = StubOllamaModelTransport(body: #"{"version":"1.0"}"#)
+
+        #expect(try await OllamaModelLister(address: nil, transport: transport).version() == nil)
+        #expect(transport.requests.isEmpty)
     }
 }
 

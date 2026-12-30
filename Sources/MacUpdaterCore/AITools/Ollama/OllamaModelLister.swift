@@ -1,6 +1,7 @@
 import Foundation
 
-/// Lists the models through `GET /api/tags` of a server on this Mac. Throws only on cancellation.
+/// Asks a server on this Mac for its models, `GET /api/tags`, and its version, `GET /api/version`.
+/// Throws only on cancellation.
 public struct OllamaModelLister: Sendable {
     /// Ollama's documented address, on the loopback interface.
     public static var defaultAddress: URL? {
@@ -11,16 +12,37 @@ public struct OllamaModelLister: Sendable {
         return components.url
     }
 
-    private let address: URL?
+    private let address: @Sendable () async -> URL?
     private let transport: HTTPTransport
 
     public init(address: URL? = defaultAddress, transport: HTTPTransport = OllamaModelTransport()) {
+        self.init(address: { address }, transport: transport)
+    }
+
+    /// `address` is asked before every request.
+    public init(address: @escaping @Sendable () async -> URL?, transport: HTTPTransport = OllamaModelTransport()) {
         self.address = address
         self.transport = transport
     }
 
+    /// `nil` when the server gives no text of the shape of a version.
+    public func version() async throws -> String? {
+        guard let url = Self.url("/api/version", at: await address()) else { return nil }
+        do {
+            let (data, response) = try await transport.data(for: URLRequest(url: url))
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  let version = try? JSONDecoder().decode(VersionAnswer.self, from: data).version,
+                  version.wholeMatch(of: /[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}/) != nil else { return nil }
+            return version
+        } catch {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled { throw CancellationError() }
+            WegaLog.warning(.network, "Ollama version could not be read: \(type(of: error))")
+            return nil
+        }
+    }
+
     public func list() async throws -> OllamaModelListing {
-        guard let url = tagsURL() else { return Self.failed(.addressNotLocal) }
+        guard let url = Self.url("/api/tags", at: await address()) else { return Self.failed(.addressNotLocal) }
         do {
             let (data, response) = try await transport.data(for: URLRequest(url: url))
             return Self.listing(data, response)
@@ -40,8 +62,9 @@ public struct OllamaModelLister: Sendable {
         }
     }
 
-    /// `localhost` becomes the loopback address itself, so no name lookup can send the request away.
-    private func tagsURL() -> URL? {
+    /// `nil` for an address that is not this Mac's own. `localhost` becomes the loopback address
+    /// itself, so no name lookup can send the request away.
+    static func url(_ path: String, at address: URL?) -> URL? {
         guard let address,
               var components = URLComponents(url: address, resolvingAgainstBaseURL: true),
               components.scheme?.lowercased() == "http",
@@ -54,7 +77,7 @@ public struct OllamaModelLister: Sendable {
         case "::1", "[::1]": break
         default: return nil
         }
-        components.path = "/api/tags"
+        components.path = path
         return components.url
     }
 
@@ -70,6 +93,10 @@ public struct OllamaModelLister: Sendable {
     private static func failed(_ failure: OllamaModelListFailure) -> OllamaModelListing {
         WegaLog.warning(.network, "Ollama model list failed: \(failure)")
         return .failed(failure)
+    }
+
+    private struct VersionAnswer: Decodable {
+        let version: String
     }
 
     private struct Answer: Decodable {

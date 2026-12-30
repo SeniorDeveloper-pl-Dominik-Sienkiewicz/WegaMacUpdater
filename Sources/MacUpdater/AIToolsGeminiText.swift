@@ -46,7 +46,7 @@ enum AIToolsGeminiText {
         let item: AIToolsItem? = found.install.isRemote && AIToolsCatalogName.isAccepted(found.name)
             ? .geminiExtension(name: found.name)
             : nil
-        let detail = [installName(found.install), found.isEnabled == false ? tr("wyłączony") : nil]
+        let detail = [installName(found.install), found.isEnabled == false ? tr("wyłączone") : nil]
         return AIToolsSourceEntry(
             id: AIToolsItem.geminiExtension(name: found.name).key,
             name: found.name,
@@ -86,14 +86,14 @@ enum AIToolsGeminiText {
         func count(_ value: Int?) -> String { value.map { "\($0)" } ?? unknown }
         // The reader lists only names of letters, digits and hyphens; `item` has ruled out a leading hyphen.
         let command = item.map { _ in
-            AIToolsDetailsRow(label: tr("Polecenie"), value: "gemini extensions update \(found.name)")
+            AIToolsDetailsRow(label: tr("Polecenie aktualizacji"), value: "gemini extensions update \(found.name)")
         }
         return [
             AIToolsDetailsRow(label: tr("Wersja"), value: found.version),
             AIToolsDetailsRow(label: tr("Źródło"),
                               value: found.install == .unknown ? unknown : installName(found.install)),
             AIToolsDetailsRow(label: tr("Stan"),
-                              value: found.isEnabled.map { $0 ? tr("Włączony") : tr("Wyłączony") } ?? unknown),
+                              value: found.isEnabled.map { $0 ? tr("Włączone") : tr("Wyłączone") } ?? unknown),
             AIToolsDetailsRow(label: tr("Serwery MCP"), value: count(found.contents.mcpServers)),
             AIToolsDetailsRow(label: tr("Polecenia"), value: count(found.contents.commands)),
             AIToolsDetailsRow(label: tr("Pliki z kontekstem"), value: count(found.contents.contextFiles)),

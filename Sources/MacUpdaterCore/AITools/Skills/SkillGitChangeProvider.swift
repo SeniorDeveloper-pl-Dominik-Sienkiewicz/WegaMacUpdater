@@ -7,7 +7,7 @@ import Foundation
 /// clone byte for byte as it was, and the clone's configuration never takes part in a transfer.
 public struct SkillGitChangeProvider: AIToolsChangeProviding {
     /// Whose skills the update was tried with; `nil` is the shared folder. Any other agent is refused.
-    private static let checkedAgents: Set<AIToolsAgent?> = [nil, .claudeCode]
+    public static let checkedAgents: Set<AIToolsAgent?> = [nil, .claudeCode]
 
     private let home: URL
     private let inventory: SkillInventory

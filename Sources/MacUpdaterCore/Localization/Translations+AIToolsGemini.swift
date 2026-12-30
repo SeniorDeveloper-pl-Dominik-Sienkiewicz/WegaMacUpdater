@@ -26,7 +26,9 @@ extension Translations {
             "This is a link: the extension changes together with its folder, so there is nothing to update.",
         "Nie umiem ustalić, skąd pochodzi, więc niczego w nim nie zmienię.":
             "I can't tell where it comes from, so I won't change anything in it.",
-        "Polecenie": "Command",
+        "Polecenie aktualizacji": "Update command",
+        "Włączone": "On",
+        "wyłączone": "turned off",
         "Polecenia": "Commands",
         "Pliki z kontekstem": "Context files",
     ]

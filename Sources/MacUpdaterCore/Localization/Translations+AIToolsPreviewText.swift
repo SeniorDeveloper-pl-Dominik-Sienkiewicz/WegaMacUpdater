@@ -6,8 +6,8 @@ extension Translations {
         "Co pisze autor": "What the author says",
         "Co się zmienia w plikach": "What changes in the files",
         "Czytam…": "Reading…",
-        "Nie udało mi się pobrać słów autora, więc nie wiem, co pisze o tej aktualizacji.":
-            "I couldn't get the author's words, so I don't know what they say about this update.",
+        "Nie mam teraz słów autora, więc nie wiem, co pisze o tej aktualizacji.":
+            "I don't have the author's words right now, so I don't know what they say about this update.",
         "To słowa autora, nie moje. Nie sprawdzam, czy są prawdziwe.":
             "These are the author's words, not mine. I don't check whether they are true.",
         "To nie cały opis autora. Jego koniec się nie zmieścił.":

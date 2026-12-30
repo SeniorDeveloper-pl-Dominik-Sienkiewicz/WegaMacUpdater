@@ -23,7 +23,7 @@ enum AIToolsPreviewTextWords {
     static func authorNotes(_ state: AIToolsPreviewTextState) -> [String] {
         switch state {
         case .reading: return [reading]
-        case .unavailable: return [tr("Nie udało mi się pobrać słów autora, więc nie wiem, co pisze o tej aktualizacji.")]
+        case .unavailable: return [tr("Nie mam teraz słów autora, więc nie wiem, co pisze o tej aktualizacji.")]
         case .read(let text):
             switch text.release {
             case .described(_, let isCut, let gaps):

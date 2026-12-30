@@ -103,7 +103,7 @@ struct AIToolsModelsSourceTests {
             #expect(notes.contains("Nie wiem, gdzie Ollama trzyma modele, więc nie powiem, ile jest na nie miejsca."))
             #expect(!notes.contains { $0.contains("wolnego") })
         }
-        #expect(downloadable.contains { $0.contains("nie zacznę go") })
+        #expect(downloadable.contains { $0.contains("nie zaczynam go") })
         #expect(!cloudOnly.contains { $0.contains("nie zacznę go") })
     }
 
@@ -248,7 +248,7 @@ struct AIToolsModelsSourceTests {
 
         let page = await source.read().page()
 
-        #expect(page.notes.first?.contains("ustawiona na inny adres") == true)
+        #expect(page.notes.first?.contains("nie prowadzi do tego Maca") == true)
         #expect(page.groups.isEmpty)
     }
 

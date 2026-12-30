@@ -195,7 +195,7 @@ enum AIToolsSkillsText {
         case .noPermission: tr("macOS nie pozwala mi tego czytać.")
         case .unreadable: tr("Nie da się tego przeczytać.")
         case .unknownFormat: tr("Jest zapisane w formacie, którego nie znam.")
-        case .folderNotFound: tr("Nie znalazłam tego katalogu.")
+        case .folderNotFound: tr("Nie znalazłam tego folderu.")
         case .protectedLocation: tr("Ten katalog prowadzi do lokalizacji chronionej, więc go nie przeczytam.")
         case .otherSkillPlaces: tr("Plugin wskazuje też własne miejsca na skille, więc lista może być niepełna.")
         }
@@ -246,7 +246,7 @@ enum AIToolsSkillsText {
             case .unproven: tr("Bez pewności, że nic się w nim nie zmieniło, aktualizacji nie proponuję.")
             case .outsideSharedFolder: tr("Skills CLI trzyma go poza folderem wspólnym, a takich jeszcze nie aktualizuję.")
             case .uncheckedFolder:
-                tr("Aktualizacji skilli z folderów Gemini CLI i Cursor jeszcze nie sprawdziłam, więc jej nie proponuję.")
+                tr("Aktualizowania skilli w folderze tego agenta jeszcze nie wypróbowałam, więc go nie proponuję.")
             case .namesake:
                 tr("Agenci mają pod tą nazwą jeszcze inny folder albo dowiązanie, które Skills CLI mogłoby usunąć lub zastąpić, więc aktualizacji nie proponuję.")
             }
@@ -280,8 +280,7 @@ enum AIToolsSkillsText {
         case .changed: return .changed
         case .noBasis, nil: return .unproven
         }
-        // The update of a Git copy was tried with none of the folders of these agents.
-        guard isFromCLI else { return agent == .geminiCLI || agent == .cursor ? .uncheckedFolder : nil }
+        guard isFromCLI else { return SkillGitChangeProvider.checkedAgents.contains(agent) ? nil : .uncheckedFolder }
         if agent != nil { return .outsideSharedFolder }
         // The Skills CLI deletes such a link from the own folders of these agents.
         let cleared: [AIToolsAgent?] = [.codex, .cursor, .geminiCLI]

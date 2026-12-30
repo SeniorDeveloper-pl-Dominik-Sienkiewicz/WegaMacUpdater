@@ -40,7 +40,7 @@ enum AIToolsModelsText {
         }
         notes.append(sentence(space))
         if canDownload, space == .folderUnknown {
-            notes.append(tr("Jeśli z góry znam rozmiar pobierania, nie zacznę go, bo nie sprawdzę, czy się zmieści."))
+            notes.append(tr("Gdy rozmiar pobierania jest znany z góry, nie zaczynam go, bo nie mogę sprawdzić, czy się zmieści."))
         }
 
         let entries = models
@@ -171,7 +171,7 @@ enum AIToolsModelsText {
 
     private static func sentence(_ failure: OllamaModelListFailure) -> String {
         switch failure {
-        case .addressNotLocal: tr("Ollama jest ustawiona na inny adres niż ten, o który mogę pytać na tym Macu, więc o nic jej nie pytam.")
+        case .addressNotLocal: tr("Ollama jest ustawiona na adres, który nie prowadzi do tego Maca zwykłym HTTP, więc o nic jej nie pytam.")
         case .addressUnknown: tr("Nie udało mi się ustalić, pod jakim adresem działa Ollama, więc o nic jej nie pytam.")
         case .redirected: tr("To, co odpowiada w miejscu Ollamy, odsyła mnie gdzie indziej. Nie idę tam.")
         case .timedOut: tr("Ollama nie odpowiedziała na czas.")

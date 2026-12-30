@@ -62,7 +62,7 @@ struct AIToolsProjectFoldersCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     WegaCardHeader(
                         icon: "folder.badge.gearshape", title: tr("Skille z projektów"),
-                        caption: tr("Czytam tylko katalogi, które tu dodasz: skille w .agents, .claude, .gemini i .cursor oraz plik skills-lock.json. Projektów w podkatalogach nie szukam i niczego w projekcie nie zmieniam. Lokalizacje chronione (Dokumenty, Biurko, Pobrane, iCloud) odrzucam.")
+                        caption: tr("Czytam tylko foldery, które tu dodasz: skille w .agents, .claude, .gemini i .cursor oraz plik skills-lock.json. Projektów w podfolderach nie szukam i niczego w projekcie nie zmieniam. Lokalizacje chronione (Dokumenty, Biurko, Pobrane, iCloud) odrzucam.")
                     )
 
                     VStack(alignment: .leading, spacing: 12) {
@@ -94,7 +94,7 @@ struct AIToolsProjectFoldersCard: View {
 
     private func message(for rejection: CleanupProjectRootRejection) -> String {
         switch rejection {
-        case .protectedLocation: tr("Ten katalog leży w lokalizacji chronionej, więc go nie przeczytam.")
+        case .protectedLocation: tr("Ten folder leży w lokalizacji chronionej, więc go nie przeczytam.")
         case .alreadyListed: tr("Ten katalog jest już na liście.")
         }
     }

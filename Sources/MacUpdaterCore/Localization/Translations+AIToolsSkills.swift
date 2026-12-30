@@ -171,11 +171,11 @@ extension Translations {
             "I cannot undo the last update right now.",
         "Ostatniej aktualizacji nie cofnę, bo nie wiem, co po sobie zostawiła.":
             "I will not undo the last update, because I do not know what it left behind.",
-        "Aktualizacji skilli z folderów Gemini CLI i Cursor jeszcze nie sprawdziłam, więc jej nie proponuję.":
-            "I have not yet checked updates of skills in the folders of Gemini CLI and Cursor, so I offer none.",
+        "Aktualizowania skilli w folderze tego agenta jeszcze nie wypróbowałam, więc go nie proponuję.":
+            "I haven't tried updating skills in this agent's folder yet, so I don't offer it.",
         "Katalog ze skillami":
             "Folder with skills",
-        "Nie znalazłam tego katalogu.":
+        "Nie znalazłam tego folderu.":
             "I did not find this folder.",
         "Ten katalog prowadzi do lokalizacji chronionej, więc go nie przeczytam.":
             "This folder leads into a protected location, so I will not read it.",

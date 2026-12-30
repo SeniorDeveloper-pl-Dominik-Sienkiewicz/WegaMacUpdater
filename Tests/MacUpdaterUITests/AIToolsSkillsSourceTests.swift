@@ -245,8 +245,9 @@ struct AIToolsSkillsSourceTests {
             Refused(skills: [Self.found(Self.cli, nil), Self.found(Self.cli, .codex, isLink: true)], state: .unchanged, reason: "pod tą nazwą"),
             Refused(skills: [Self.found(Self.cli, nil), Self.found(Self.cli, .cursor, isLink: true)], state: .unchanged, reason: "pod tą nazwą"),
             Refused(skills: [Self.found(Self.cli, nil), Self.found(Self.cli, .geminiCLI, isLink: true)], state: .unchanged, reason: "pod tą nazwą"),
-            Refused(skills: [Self.found(Self.git, .cursor)], state: .unchanged, reason: "jeszcze nie sprawdziłam"),
-            Refused(skills: [Self.found(Self.git, .geminiCLI)], state: .unchanged, reason: "jeszcze nie sprawdziłam"),
+            Refused(skills: [Self.found(Self.git, .cursor)], state: .unchanged, reason: "jeszcze nie wypróbowałam"),
+            Refused(skills: [Self.found(Self.git, .codex)], state: .unchanged, reason: "jeszcze nie wypróbowałam"),
+            Refused(skills: [Self.found(Self.git, .geminiCLI)], state: .unchanged, reason: "jeszcze nie wypróbowałam"),
         ]
         withLanguage(.pl) {
             for refused in cases {

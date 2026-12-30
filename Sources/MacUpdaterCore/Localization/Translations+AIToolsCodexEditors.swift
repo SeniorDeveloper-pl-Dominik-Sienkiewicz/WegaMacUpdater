@@ -94,6 +94,6 @@ extension Translations {
         "Nazwa tego rozszerzenia ma nietypowy zapis, więc nie otworzę jego strony.":
             "This extension's name is written in an unusual way, so I won't open its page.",
         "%@ otworzy się w swoim bieżącym profilu, a nie w tym z tej pozycji.":
-            "%@ will open in its current profile, not in the one of this item.",
+            "%@ will open in its current profile, not in this item's profile.",
     ]
 }

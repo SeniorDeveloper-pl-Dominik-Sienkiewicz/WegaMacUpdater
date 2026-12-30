@@ -41,9 +41,11 @@ struct AIToolsSourceInspector: View {
             }
             if !buttons.isEmpty { Divider() }
             ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
+                let missingEditor = AIToolsEditorOpener().missingEditorReason(for: button.action)
                 Button(button.title) { onAction(button.action) }
                     .buttonStyle(WegaSecondaryButtonStyle())
-                if let note = note(button.action) ?? AIToolsEditorOpener().missingEditorReason(for: button.action) {
+                    .disabled(missingEditor != nil)
+                if let note = missingEditor ?? note(button.action) {
                     Text(note)
                         .font(.wega(.caption))
                         .foregroundStyle(.secondary)

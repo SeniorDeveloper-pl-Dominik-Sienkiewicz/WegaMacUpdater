@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/// Whether a finished update of a skill can be taken back right now.
+/// Whether an update of a skill can be taken back right now.
 public struct AIToolsUndoOffer: Equatable, Sendable {
     public let operation: UUID
     /// `nil` when undo is offered, otherwise why it is not.
@@ -39,8 +39,8 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
         return finding
     }
 
-    /// One for each confirmed update of the item that was not taken back yet, oldest first. For the
-    /// screens; it reads only.
+    /// One for each update of the item that may have changed it and was not taken back yet, oldest first.
+    /// For the screens; it reads only.
     public func undoOffers(for item: AIToolsItem) async -> [AIToolsUndoOffer] {
         guard case .loaded(let entries) = await history.history() else { return [] }
         let records = entries.map(\.record)
@@ -54,6 +54,16 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
             offers.append(AIToolsUndoOffer(operation: record.id, block: block))
         }
         return offers
+    }
+
+    /// The skills with an update that may be taken back, also those that are no longer in their folder.
+    public func undoableSkills() async -> [AIToolsItem] {
+        guard case .loaded(let entries) = await history.history() else { return [] }
+        var items: [AIToolsItem] = []
+        for record in entries.map(\.record) where Self.isUndoable(record) {
+            if let item = record.changedItem, !items.contains(item) { items.append(item) }
+        }
+        return items
     }
 
     public func perform(
@@ -78,7 +88,7 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
         let copy = try await copies.record(of: earlier)
         let installed = try AIToolsRecoveryInstall(copy.manifest.material, upTo: .max)
         guard installed.lock.restFingerprint == plan.evidence.last else { return nil }
-        if installed.holds(copy.manifest.tree.fingerprint, copy.manifest.entry) { return plan.candidate }
+        if installed.holds(copy.manifest) { return plan.candidate }
         return installed.holds(copy.result.fingerprint, copy.result.entry) ? plan.installed : nil
     }
 
@@ -89,6 +99,50 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
         guard skills.count == 1, case .skillsCLI(_, let hash) = skills[0].origin,
               (try? AIToolsSkillLocalChanges.match(folder: skills[0].folder, record: hash)) != nil else { return nil }
         return AIToolsChangeState(revision: hash)
+    }
+
+    // MARK: - After a crash
+
+    /// Remembers what an update left behind that ended while Wega was gone.
+    func rememberResult(of operation: UUID, verified: AIToolsChangeState?) async {
+        await copies.rememberResult(of: operation, verified: verified)
+    }
+
+    /// What is installed after an undo of `operation` that nobody saw end. One that was cut after the
+    /// folder and before the lock changed places is finished first, or its folder goes back.
+    func settledState(ofUndoing operation: UUID) async throws -> AIToolsChangeState? {
+        let copy = try await copies.record(of: operation)
+        let manifest = copy.manifest
+        var installed = try AIToolsRecoveryInstall(manifest.material, upTo: .max)
+        if isHalfDone(copy, installed) {
+            do {
+                try Self.checkPlace(of: manifest, isThere: true)
+                try swap.finish(copy, lock: installed.lock)
+            } catch {
+                AIToolsRecoveryCopies.logFailure("cut undo could not be finished", error, operation: operation)
+            }
+            installed = try AIToolsRecoveryInstall(manifest.material, upTo: .max)
+        }
+        let isDone = installed.holds(manifest)
+        guard isDone || installed.holds(copy.result.fingerprint, copy.result.entry) else { return nil }
+        AIToolsRestoreSwap.Leftovers(copy).remove()
+        return isDone ? manifest.state(of: manifest.entry) : Self.state(leftBy: copy)
+    }
+
+    private func isHalfDone(_ copy: AIToolsRecoveryCopies.Copy, _ installed: AIToolsRecoveryInstall) -> Bool {
+        let manifest = copy.manifest
+        let isPresent = { (path: String) in (try? AIToolsRecoveryTree.status(of: path)) != nil }
+        return !installed.holds(manifest) && installed.tree?.fingerprint == manifest.tree.fingerprint
+            && installed.lock.holds(copy.result.entry)
+            && isPresent(AIToolsRestoreSwap.Places(manifest).staging)
+            // The Skills CLI holds its record right now.
+            && !isPresent(manifest.lockFile + ".lock")
+    }
+
+    /// Empty when nobody could tell what the update left.
+    private static func state(leftBy copy: AIToolsRecoveryCopies.Copy) -> AIToolsChangeState {
+        guard copy.result.isUnproven != true, let entry = copy.result.entry else { return AIToolsChangeState() }
+        return copy.manifest.state(of: entry)
     }
 
     // MARK: - Admission
@@ -104,7 +158,7 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
 
     private static func isUndoable(_ record: AIToolsOperationRecord) -> Bool {
         guard case .skill = record.changedItem else { return false }
-        return record.outcome == .updated && record.phase != .undone && record.undoes == nil
+        return record.outcome?.mayHaveChanged == true && record.phase != .undone && record.undoes == nil
     }
 
     private func finding(
@@ -129,11 +183,12 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
         }
     }
 
-    /// The copy and what is installed, once both still are what they were right after the change.
+    /// The copy and what is there, once both still are what they were right after the change.
     private func examine(_ operation: UUID) async throws(AIToolsChangeBlock) -> Found {
         let copy = try await copies.copy(of: operation)
         let manifest = copy.manifest
-        try Self.checkPlace(of: manifest)
+        guard copy.result.isEdited != true else { throw .editedLater }
+        try Self.checkPlace(of: manifest, isThere: copy.result.fingerprint != nil)
         let installed: AIToolsRecoveryInstall
         do throws(AIToolsChangeBlock) {
             installed = try AIToolsRecoveryInstall(manifest.material, upTo: .max)
@@ -146,33 +201,49 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
         }
         guard installed.holds(copy.result.fingerprint, copy.result.entry) else { throw .editedLater }
 
-        let folder = URL(filePath: manifest.folder, directoryHint: .notDirectory).lastPathComponent
-        let states = [manifest.entry, copy.result.entry].map { entry in
-            AIToolsChangeState(revision: entry.revision(key: manifest.lockKey, folder: folder))
-        }
-        guard states.allSatisfy({ $0.revision != nil }),
-              let previousEntry = manifest.entry.fingerprint, let currentEntry = copy.result.entry.fingerprint
-        else { throw .copyDamaged }
-        return Found(copy: copy, installed: installed, previous: states[0], current: states[1], evidence: [
-            manifest.tree.fingerprint, previousEntry, copy.result.fingerprint, currentEntry, installed.lock.restFingerprint,
+        let (previous, current) = (manifest.state(of: manifest.entry), Self.state(leftBy: copy))
+        guard previous.revision != nil, current.revision != nil || copy.result.isUnproven == true,
+              let previousEntry = manifest.entry.fingerprint else { throw .copyDamaged }
+        return Found(copy: copy, installed: installed, previous: previous, current: current, evidence: [
+            manifest.tree.fingerprint, previousEntry, copy.result.fingerprint ?? "",
+            copy.result.entry?.fingerprint ?? "", installed.lock.restFingerprint,
         ])
     }
 
-    /// Whether this is the same install in the same place, and one Wega may still write.
-    private static func checkPlace(of manifest: AIToolsRecoveryManifest) throws(AIToolsChangeBlock) {
-        let folder = try AIToolsRecoveryTree.status(of: manifest.folder)
+    /// Whether this is the same install in the same place, and one Wega may still write. A folder that
+    /// was not there after the change has to be missing still.
+    private static func checkPlace(of manifest: AIToolsRecoveryManifest, isThere: Bool) throws(AIToolsChangeBlock) {
         let parents = [manifest.folder, manifest.lockFile].map(AIToolsRestoreSwap.Places.parent)
-        guard folder.st_mode & S_IFMT == S_IFDIR, folder.st_uid == manifest.folderOwner,
-              ([manifest.folder] + parents).allSatisfy({ access($0, R_OK | W_OK | X_OK) == 0 }) else {
+        if isThere {
+            let folder = try AIToolsRecoveryTree.status(of: manifest.folder)
+            guard folder.st_mode & S_IFMT == S_IFDIR, folder.st_uid == manifest.folderOwner else { throw .permissionsChanged }
+        } else if (try? AIToolsRecoveryTree.status(of: manifest.folder)) != nil {
+            throw .editedLater
+        }
+        guard ((isThere ? [manifest.folder] : []) + parents).allSatisfy({ access($0, R_OK | W_OK | X_OK) == 0 }) else {
             throw .permissionsChanged
         }
-        let root = URL(filePath: manifest.folder, directoryHint: .isDirectory)
-        guard (try? ClaudeProfileFiles(root: root).folder(at: manifest.folder).path) == manifest.folder else {
+        let canonical = isThere ? manifest.folder : parents[0]
+        let root = URL(filePath: canonical, directoryHint: .isDirectory)
+        guard (try? ClaudeProfileFiles(root: root).folder(at: canonical).path) == canonical else {
             throw .permissionsChanged
         }
         guard let lock = try? AIToolsRecoveryTree.status(of: manifest.lockFile) else { throw .recordUnreadable }
         guard lock.st_mode & S_IFMT == S_IFREG, lock.st_uid == manifest.lockOwner,
               access(manifest.lockFile, R_OK | W_OK) == 0 else { throw .permissionsChanged }
+    }
+}
+
+private extension AIToolsRecoveryManifest {
+    /// What an entry of the lock says of this skill.
+    func state(of entry: AIToolsRecoveryLock.Entry) -> AIToolsChangeState {
+        AIToolsChangeState(revision: entry.revision(key: lockKey, folder: folderName))
+    }
+}
+
+private extension AIToolsRecoveryInstall {
+    func holds(_ manifest: AIToolsRecoveryManifest) -> Bool {
+        holds(manifest.tree.fingerprint, manifest.entry)
     }
 }
 

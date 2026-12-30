@@ -62,6 +62,17 @@ struct AIToolsRecoveryTree: Codable, Equatable, Sendable {
         return AIToolsRecoveryTree(entries: entries, size: found.size)
     }
 
+    /// `nil` only when nothing at all is at that place.
+    static func readIfPresent(_ folder: String, upTo limit: Int64) throws(AIToolsChangeBlock) -> AIToolsRecoveryTree? {
+        do throws(AIToolsChangeBlock) {
+            _ = try status(of: folder)
+        } catch {
+            guard error == .itemMissing else { throw error }
+            return nil
+        }
+        return try read(folder, upTo: limit)
+    }
+
     /// The bytes of all files under `folder`, without reading them.
     static func size(of folder: String) -> Int64? {
         try? list(folder, upTo: .max).size

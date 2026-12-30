@@ -316,8 +316,11 @@ picks the provider of an item. The provider gives a plan or the reason why there
 reads the result. The executor reads the plan again before it starts and stops if anything differs, saves the
 start in the journal, keeps a copy where the table below allows undo, and takes the outcome only from the
 provider's fresh read. That read covers the neighbours too: another skill, tool or model that changed makes the
-outcome unconfirmed. `AIToolsChangeStore` holds the same lock as every other update, and a change left open by a
-crash is settled at the next launch by reading alone.
+outcome unconfirmed. `AIToolsChangeStore` holds the same lock as every other update. A change left open by a crash
+is settled at the next launch without starting a program: one that never reached its command changed nothing, and
+the earlier version of a uv tool or a model proves nothing, because dependencies may differ or the server may
+finish later. A started Skills CLI update cannot be stopped, since the CLI deletes the old folder before it copies
+the new one.
 
 [`AIToolsRollbackRule`](../Sources/MacUpdaterCore/AITools/Recovery/AIToolsRollbackRule.swift) decides who gets a
 copy and an undo. Both the content and its record must come back, and the restore must be provable:
@@ -329,6 +332,15 @@ copy and an undo. Both the content and its record must come back, and the restor
 | uv tool | no, its dependencies are not covered | no | no |
 | Ollama model | no, earlier content is not kept | yes | no |
 | Plugin | no | no | no |
+
+After every started change that is not proved to have changed nothing, the copy also gets a note of what is there,
+even a missing or partial folder. Undo is offered for an updated, an unconfirmed and an unexpected result, and only
+while the disk still matches that note, so a later edit is kept. If the content was no longer the verified one when
+the note was made, undo stays blocked.
+[`AIToolsRestoreSwap`](../Sources/MacUpdaterCore/AITools/Recovery/AIToolsRestoreSwap.swift) makes the folder and
+the lock ready beside the originals, lets each change places, and hashes only before and after those two steps. An
+undo cut between them is finished at the next launch, or the folder goes back. Leftovers are removed only when they
+are provably Wega's own.
 
 The copies are in `~/Library/Application Support/WegaMacUpdater/ai-tools-copies`, readable only by the user, for
 7 days and up to 200 MB. A copy that an unfinished operation needs is never removed. The diagnostics export does

@@ -105,6 +105,7 @@ enum AIToolsSkillsText {
             entries[.managed, default: []].append(managedEntry(for: found.skill))
         }
         let skillCount = entries.values.reduce(0) { $0 + $1.count }
+        entries[.shared, default: []] += missingEntries(findings)
         if !findings.links.isEmpty {
             entries[.links] = findings.links.map(linkEntry)
         }
@@ -113,8 +114,8 @@ enum AIToolsSkillsText {
             summary: summary(skillCount: skillCount, findings: findings, duplicated: duplicated.count),
             notes: notes(findings),
             groups: Section.allCases.compactMap { section in
-                entries[section].map { list in
-                    AIToolsSourceGroup(id: section.rawValue, title: section.title, entries: list.sorted(by: precedes))
+                entries[section].flatMap { list in
+                    list.isEmpty ? nil : AIToolsSourceGroup(id: section.rawValue, title: section.title, entries: list.sorted(by: precedes))
                 }
             }
         )
@@ -265,6 +266,7 @@ enum AIToolsSkillsText {
         switch block {
         case .copyGone: tr("Ostatniej aktualizacji już nie cofnę, bo nie mam kopii sprzed niej.")
         case .copyDamaged: tr("Ostatniej aktualizacji nie cofnę, bo kopia sprzed niej jest uszkodzona.")
+        case .resultUnknown: tr("Ostatniej aktualizacji nie cofnę, bo nie wiem, co po sobie zostawiła.")
         case .editedLater: tr("Ostatniej aktualizacji nie cofnę, bo po niej te pliki jeszcze się zmieniły.")
         case .newerOperation: tr("Tej wcześniejszej aktualizacji nie cofnę, bo po niej była już następna zmiana.")
         case .permissionsChanged: tr("Ostatniej aktualizacji nie cofnę, bo od tamtej pory zmieniły się uprawnienia do tych plików.")
@@ -365,6 +367,21 @@ enum AIToolsSkillsText {
             badge: AIToolsSourceBadge(text: tr("Od programu"), variant: .neutral),
             explanation: trf("Przynosi go i sam podmienia program %@, więc nic przy nim nie robię.", owner(skill.agent))
         )
+    }
+
+    /// The skills that are no longer in their folder although an update of them can be taken back.
+    private static func missingEntries(_ findings: AIToolsSkillsFindings) -> [AIToolsSourceEntry] {
+        let listed = Set(items(of: findings))
+        return findings.undos.compactMap { item, undo in
+            guard !listed.contains(item), case .skill(let name, _) = item, case .offered(let operation) = undo else { return nil }
+            return AIToolsSourceEntry(
+                id: id(of: item.key),
+                name: name,
+                badge: AIToolsSourceBadge(text: tr("Brakuje"), variant: .attention),
+                explanation: tr("Po ostatniej aktualizacji brakuje tego skilla albo jego części. Mogę przywrócić wersję sprzed niej."),
+                secondAction: .change(.undo(operation))
+            )
+        }
     }
 
     private static func linkEntry(_ link: AIToolsSkillsFindings.Link) -> AIToolsSourceEntry {

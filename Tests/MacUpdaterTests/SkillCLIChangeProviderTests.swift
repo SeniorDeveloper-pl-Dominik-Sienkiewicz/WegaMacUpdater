@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import MacUpdaterCore
 
@@ -287,6 +288,42 @@ struct SkillCLIChangeProviderTests {
             sandbox.onUpdate(update)
             #expect(await sandbox.provider().perform(plan, operation: UUID()) { _ in } == end)
         }
+    }
+
+    @Test func aStartedUpdateIsNotStoppedInTheMiddle() async throws {
+        let sandbox = try Sandbox()
+        defer { sandbox.tearDown() }
+        let plan = try await sandbox.plan()
+        let run = Mutex<Task<AIToolsChangeCommandEnd, Never>?>(nil)
+        let wasStopped = Mutex<Bool?>(nil)
+        sandbox.onUpdate { sandbox in
+            run.withLock { $0?.cancel() }
+            wasStopped.withLock { $0 = Task.isCancelled }
+            return try sandbox.install()
+        }
+        let (begin, continuation) = AsyncStream.makeStream(of: Void.self)
+        let task = Task {
+            for await _ in begin {}
+            return await sandbox.provider().perform(plan, operation: UUID()) { _ in }
+        }
+        run.withLock { $0 = task }
+        continuation.finish()
+
+        #expect(await task.value == .done)
+        #expect(wasStopped.withLock { $0 } == false)
+        #expect(try await sandbox.provider().state(after: plan) == .init(revision: sandbox.source.new))
+    }
+
+    @Test func aStopBeforeTheCommandStillStopsTheUpdate() async throws {
+        let sandbox = try Sandbox()
+        defer { sandbox.tearDown() }
+        let plan = try await sandbox.plan()
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await sandbox.provider().perform(plan, operation: UUID()) { _ in }
+        }
+        #expect(await task.value == .stopped)
+        #expect(!sandbox.commands.contains { $0.first == "update" })
     }
 
     // MARK: - After the change

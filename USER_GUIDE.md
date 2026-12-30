@@ -505,8 +505,13 @@ The result comes from reading the item again, so **Not confirmed** means that We
 installed now. It does not mean that the update failed.
 
 **Undo update…** is offered only for skills of the Skills CLI. Wega keeps a private copy of the earlier skill
-on this Mac for up to 7 days and 200 MB in total. If the skill was edited after the update, Wega keeps your
-edits, does not undo, and says why.
+on this Mac for up to 7 days and 200 MB in total. You can also undo an update that ended as **Not confirmed**, even
+when the skill's folder is missing or incomplete: Wega then says that it doesn't know exactly what is there, and
+puts back the version from before the update. If the skill was edited after the update, Wega keeps your edits, does
+not undo, and says why.
+
+Don't edit a skill while the Skills CLI updates it, because such edits are lost. Once that update has started, it
+can't be stopped.
 
 To turn the checks off, open **Settings** (**⌘,**), go to **Checking & Background** and switch off
 **Check AI tools**. Turning it off stops a running refresh, removes the plugin counts from the menu-bar

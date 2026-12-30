@@ -16,17 +16,25 @@ struct AIToolsRecoveryManifest: Codable, Equatable, Sendable {
     let tree: AIToolsRecoveryTree
     let entry: AIToolsRecoveryLock.Entry
 
+    var folderName: String { URL(filePath: folder, directoryHint: .notDirectory).lastPathComponent }
+
     var material: AIToolsRecoveryMaterial {
         AIToolsRecoveryMaterial(folder: folder, lockFile: lockFile, lockKey: lockKey)
     }
 }
 
-/// What was installed right after the change, by which a later edit is seen.
+/// What the change left behind, by which a later edit is seen.
 struct AIToolsRecoveryResult: Codable, Equatable, Sendable {
     static let fileName = "result.json"
 
-    let fingerprint: String
-    let entry: AIToolsRecoveryLock.Entry
+    /// `nil` when the folder was not there.
+    let fingerprint: String?
+    /// `nil` when the lock had no entry of the skill.
+    let entry: AIToolsRecoveryLock.Entry?
+    /// Whether nobody could tell what this is.
+    var isUnproven: Bool?
+    /// Whether it was no longer what the read after the change had verified.
+    var isEdited: Bool?
 }
 
 /// A saved value with a digest of its bytes, so that a damaged file is never taken for a whole one.
@@ -55,17 +63,18 @@ struct AIToolsRecoverySealed: Codable {
 
 /// A skill's folder and its entry in the lock, read together.
 struct AIToolsRecoveryInstall {
-    let tree: AIToolsRecoveryTree
+    /// `nil` when there is nothing at the place of the folder.
+    let tree: AIToolsRecoveryTree?
     let lock: AIToolsRecoveryLock
 
     init(_ material: AIToolsRecoveryMaterial, upTo limit: Int64) throws(AIToolsChangeBlock) {
-        tree = try AIToolsRecoveryTree.read(material.folder, upTo: limit)
+        tree = try AIToolsRecoveryTree.readIfPresent(material.folder, upTo: limit)
         lock = try AIToolsRecoveryLock.read(material.lockFile, key: material.lockKey)
     }
 
-    /// Whether the content and the entry are the given ones. Spacing in the lock does not count.
-    func holds(_ fingerprint: String, _ entry: AIToolsRecoveryLock.Entry) -> Bool {
-        guard let installed = lock.entry?.fingerprint else { return false }
-        return tree.fingerprint == fingerprint && installed == entry.fingerprint
+    /// Whether the content and the entry are the given ones; `nil` stands for a missing one. Spacing in
+    /// the lock does not count.
+    func holds(_ fingerprint: String?, _ entry: AIToolsRecoveryLock.Entry?) -> Bool {
+        tree?.fingerprint == fingerprint && lock.holds(entry)
     }
 }

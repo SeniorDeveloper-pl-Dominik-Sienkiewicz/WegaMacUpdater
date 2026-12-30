@@ -13,7 +13,7 @@ struct AIToolsChangeTextTests {
         .itemMissing, .unreadable, .notSupported, .toolMissing, .toolVersionUnchecked, .localChanges, .recordUnreadable,
         .noTrackedBranch, .diverged, .repositoryShared, .repositoryHooks, .offline, .accessDenied, .sourceGone,
         .serverNotRunning, .cloudModel, .ownVariant, .copyTooLarge, .noSpaceForCopy, .copyNotVerified, .copyGone,
-        .copyDamaged, .editedLater, .newerOperation, .permissionsChanged, .heldByRule,
+        .copyDamaged, .resultUnknown, .editedLater, .newerOperation, .permissionsChanged, .heldByRule,
         .postponed([.lowBattery]), .postponed([.meteredNetwork]),
     ] + AIToolsSkillNoBasis.allCases.map(AIToolsChangeBlock.noBasis)
 
@@ -99,13 +99,57 @@ struct AIToolsChangeTextTests {
         }
     }
 
-    @Test func theEndMentionsTheCopyOnlyAfterAProvenChange() {
+    @Test func theEndMentionsTheCopyUnlessNothingChanged() {
         let plan = Samples.plan(recovery: Samples.material)
         for outcome in AIToolsOperationOutcome.allCases {
             let text = AIToolsChangeRunText.wayBack(.init(plan: plan, end: .ended(outcome, command: .done)))
-            #expect((text != nil) == (outcome == .updated), "\(outcome)")
+            #expect((text != nil) == [.updated, .otherTarget, .unconfirmed].contains(outcome), "\(outcome)")
         }
         #expect(AIToolsChangeRunText.wayBack(.init(plan: plan, end: .notStarted(.stopped))) == nil)
+        withLanguage(.pl) {
+            let text = AIToolsChangeRunText.announcement(.init(plan: plan, end: .ended(.unconfirmed, command: .tooLong)))
+            #expect(text.contains("cofnąć"))
+        }
+    }
+
+    @Test func anUndoOfAnUnknownStateSaysSo() {
+        withLanguage(.pl) {
+            let unknown = Samples.plan(undoes: UUID(), method: .restore, installed: .init())
+            #expect(AIToolsChangeText.unknownNow(unknown)?.contains("Nie wiem dokładnie") == true)
+            #expect(AIToolsChangeText.unknownNow(unknown)?.contains("sprzed aktualizacji") == true)
+            #expect(AIToolsChangeText.unknownNow(Samples.plan(undoes: UUID(), method: .restore)) == nil)
+            #expect(AIToolsChangeText.unknownNow(Samples.plan(installed: .init())) == nil)
+        }
+    }
+
+    // MARK: - A Skills CLI update
+
+    @Test(arguments: [AppLanguage.pl, .en])
+    func aStartedSkillsCLIUpdateSaysThatItCannotBeStopped(_ language: AppLanguage) {
+        withLanguage(language) {
+            let plan = Samples.plan()
+            let stopping = AIToolsChangeRunText.title(plan, at: .copying, isStopping: true)
+            for step in [nil, .checking, .copying] as [AIToolsChangeStep?] {
+                #expect(AIToolsChangeRunText.canStop(plan, at: step))
+                #expect(AIToolsChangeRunText.stopNote(plan, at: step) == nil)
+            }
+            for step in [AIToolsChangeStep.changing(nil), .verifying] {
+                #expect(!AIToolsChangeRunText.canStop(plan, at: step))
+                #expect(AIToolsChangeRunText.stopNote(plan, at: step)?.contains(language == .pl ? "nie zatrzymam" : "can't stop") == true)
+                #expect(AIToolsChangeRunText.title(plan, at: step, isStopping: true) != stopping)
+            }
+            #expect(AIToolsChangeRunText.canStop(Samples.download(), at: .changing(nil)))
+            #expect(AIToolsChangeRunText.canStop(Samples.plan(Samples.tool, method: .uv), at: .changing(nil)))
+        }
+    }
+
+    @Test func onlyASkillsCLIUpdateAsksNotToEditTheSkill() {
+        withLanguage(.pl) {
+            #expect(AIToolsChangeText.editWarning(Samples.plan())?.contains("Nie zmieniaj") == true)
+            for plan in [Samples.plan(method: .git), Samples.plan(undoes: UUID(), method: .restore), Samples.download()] {
+                #expect(AIToolsChangeText.editWarning(plan) == nil)
+            }
+        }
     }
 
     // MARK: - The plan

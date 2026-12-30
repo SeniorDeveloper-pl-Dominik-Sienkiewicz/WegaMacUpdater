@@ -151,11 +151,27 @@ public struct SkillCLIChangeProvider: AIToolsChangeProviding {
             guard install.revision == plan.installed.revision, !reader.isRecordInUse(install),
                   try reader.surroundings(of: name, install) == plan.evidence else { return .couldNotStart }
             guard !Task.isCancelled else { return .stopped }
-            let result = try await run(command, ["update", name, "-g", "-y", "--json"], timeLimit: Self.updateTimeLimit)
-            return Task.isCancelled ? .stopped : Self.end(of: result, name: name)
+            return await update(name, command, operation: operation)
         } catch {
             if Self.isCancellation(error) { return .stopped }
-            if error is ProcessRunnerError { return .tooLong }
+            Self.logFailure("command could not be started", error, operation: operation)
+            return .couldNotStart
+        }
+    }
+
+    /// Runs in a task of its own: the CLI deletes the old folder before it copies the new one, so a
+    /// stop in between would leave no skill.
+    private func update(_ name: String, _ command: SkillCLICommand, operation: UUID) async -> AIToolsChangeCommandEnd {
+        do {
+            let result = try await Task {
+                try await run(command, ["update", name, "-g", "-y", "--json"], timeLimit: Self.updateTimeLimit)
+            }.value
+            return Self.end(of: result, name: name)
+        } catch ProcessRunnerError.cancelled {
+            return .stopped
+        } catch is ProcessRunnerError {
+            return .tooLong
+        } catch {
             Self.logFailure("command could not be started", error, operation: operation)
             return .couldNotStart
         }

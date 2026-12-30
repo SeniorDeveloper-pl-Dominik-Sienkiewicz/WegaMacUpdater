@@ -123,13 +123,13 @@ public final class AIToolsChangeExecutor: Sendable {
     ) async -> AIToolsChangeEnd {
         // Only tells a later launch how far this one got; the outcome does not depend on it.
         try? await journal.advance(operation, to: .verifying)
-        let outcome = await outcome(of: plan, provider, operation: operation, command: command)
+        let (outcome, state) = await outcome(of: plan, provider, operation: operation, command: command)
         WegaLog.log(
             .info, .process, "AI tools change by \(plan.method): \(outcome.rawValue), command \(command)",
             operationID: operation
         )
-        if outcome == .updated, let material = plan.recovery {
-            await copies.rememberResult(of: material, for: operation)
+        if outcome.mayHaveChanged, let material = plan.recovery {
+            await copies.rememberResult(of: material, for: operation, verified: state)
         }
         await finish(operation, as: outcome)
         if outcome == .updated, case .undo(let earlier) = plan.target {
@@ -145,16 +145,29 @@ public final class AIToolsChangeExecutor: Sendable {
     private func outcome(
         of plan: AIToolsChangePlan, _ provider: any AIToolsChangeProviding, operation: UUID,
         command: AIToolsChangeCommandEnd
-    ) async -> AIToolsOperationOutcome {
-        guard command != .couldNotStart else { return .failed }
+    ) async -> (outcome: AIToolsOperationOutcome, state: AIToolsChangeState?) {
+        guard command != .couldNotStart else { return (.failed, nil) }
         do {
-            let outcome = AIToolsOperationOutcome.proven(
-                by: try await provider.state(after: plan), previous: plan.installed, candidate: plan.candidate
-            )
-            return outcome == .unchanged && command == .failed ? .failed : outcome
+            let state = try await provider.state(after: plan)
+            let outcome: AIToolsOperationOutcome = if case .undo = plan.target {
+                .provenUndo(by: state, previous: plan.installed, candidate: plan.candidate)
+            } else {
+                .proven(by: state, previous: plan.installed, candidate: plan.candidate)
+            }
+            guard outcome == .unchanged else { return (outcome, state) }
+            if command == .failed { return (.failed, state) }
+            return (plan.method == .ollama && Self.mayFinishLater(command) ? .unconfirmed : .unchanged, state)
         } catch {
             Self.logFailure("read after the change failed", error, operation: operation)
-            return .unconfirmed
+            return (.unconfirmed, nil)
+        }
+    }
+
+    /// Whether the Ollama server may still download although Wega no longer hears of it.
+    private static func mayFinishLater(_ command: AIToolsChangeCommandEnd) -> Bool {
+        switch command {
+        case .stopped, .tooLong, .connectionLost, .unexpectedAnswer: true
+        case .done, .failed, .couldNotStart: false
         }
     }
 

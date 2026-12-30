@@ -12,6 +12,7 @@ struct AIToolsSkillsSource: AIToolsSourceProviding {
     var git: @Sendable () -> URL? = { AIToolsSkillsSource.commandLineGit() }
     var runner: any ProcessRunning = ProcessRunner()
     /// Whether the last update of each of these skills can be taken back; a skill without one is left out.
+    /// It may also name skills that an update left without their folder, which no list can show.
     var undos: @Sendable ([AIToolsItem]) async -> [AIToolsItem: AIToolsSkillUndo] = { _ in [:] }
 
     var source: AIToolsSource { .skills }

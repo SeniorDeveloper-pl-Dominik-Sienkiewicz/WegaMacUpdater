@@ -134,9 +134,10 @@ final class AIToolsRecoveryBench: Sendable {
 
     func start(_ item: AIToolsItem? = nil, undoing: UUID? = nil) async throws -> UUID {
         let item = item ?? self.item
+        let (before, after) = undoing == nil ? (Self.first, Self.second) : (Self.second, Self.first)
         return try await journal.start(AIToolsChangePlan(
             target: undoing.map { .undo($0) } ?? .update(item), item: item, method: .skillsCLI,
-            installed: Self.state(Self.first), candidate: Self.state(Self.second), recovery: material
+            installed: Self.state(before), candidate: Self.state(after), recovery: undoing == nil ? material : nil
         ), at: now)
     }
 
@@ -146,9 +147,47 @@ final class AIToolsRecoveryBench: Sendable {
         try await copies.makeCopy(of: material, for: operation)
         try await journal.advance(operation, to: .running)
         try install(Self.second)
-        await copies.rememberResult(of: material, for: operation)
+        await copies.rememberResult(of: material, for: operation, verified: Self.state(Self.second))
         try await journal.finish(operation, as: .updated, at: now)
         return operation
+    }
+
+    /// An update that got as far as its command, which then left what `leave` puts there.
+    func startedUpdate(_ copies: AIToolsRecoveryCopies, leave: () throws -> Void) async throws -> UUID {
+        let operation = try await start()
+        try await copies.makeCopy(of: material, for: operation)
+        try await journal.advance(operation, to: .running)
+        try leave()
+        return operation
+    }
+
+    /// The same, ended with an outcome that does not say what is there.
+    func unprovedUpdate(
+        _ copies: AIToolsRecoveryCopies, as outcome: AIToolsOperationOutcome = .unconfirmed, leave: () throws -> Void
+    ) async throws -> UUID {
+        let operation = try await startedUpdate(copies, leave: leave)
+        await copies.rememberResult(of: material, for: operation, verified: nil)
+        try await journal.finish(operation, as: outcome, at: now)
+        return operation
+    }
+
+    /// The journal as the next launch opens it.
+    func reopenedJournal() -> AIToolsOperationJournal {
+        AIToolsOperationJournal(fileURL: base.appending(path: "wega/journal.json"))
+    }
+
+    /// Settles what is open as the next launch does; gives the outcomes, oldest first.
+    func settleAfterRestart(_ copies: AIToolsRecoveryCopies) async throws -> [AIToolsOperationRecord] {
+        let journal = reopenedJournal()
+        let reader = AIToolsRestoreProvider(copies: copies, history: journal, home: home)
+        try await AIToolsInterruptedChanges(journal: journal, provider: { _ in reader }, restore: reader, now: { [self] in now }).settle()
+        return try await journal.operations()
+    }
+
+    /// The names an undo of `operation` uses beside the skill and beside the lock.
+    func staging(_ operation: UUID) -> URL { skills.appending(path: ".wega-restore-\(operation.uuidString)") }
+    func readyLock(_ operation: UUID) -> URL {
+        home.appending(path: ".agents/.wega-restore-\(operation.uuidString).json")
     }
 
     /// A copy whose operation has ended.

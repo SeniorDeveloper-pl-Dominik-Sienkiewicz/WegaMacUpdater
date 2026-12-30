@@ -167,5 +167,16 @@ extension Translations {
         "Trzymaj tę wersję": "Keep this version",
         "Mogę zapamiętać regułę, która trzyma %@. Wtedy nie zaproponuję tej aktualizacji ponownie.":
             "I can save a rule that keeps %@. Then I won't offer this update again.",
+        "Tej zmiany już nie zatrzymam, bo skill mógłby zostać bez części plików. Poczekaj do końca.":
+            "I can't stop this change anymore, because the skill could be left without some of its files. Wait until it ends.",
+        "Mam kopię sprzed tej aktualizacji. Przez 7 dni możesz ją cofnąć na liście skilli.":
+            "I have a copy from before this update. For 7 days you can undo it in the list of skills.",
+        "Zostało to, co było przed próbą.": "What was there before the try is still there.",
+        "Nie zmieniaj plików tego skilla, dopóki aktualizacja się nie skończy. Takie zmiany by przepadły.":
+            "Don't edit the files of this skill until the update ends. Such edits would be lost.",
+        "Nie wiem dokładnie, co tu teraz jest. Przywrócę wersję sprzed aktualizacji.":
+            "I don't know exactly what is here now. I will put back the version from before the update.",
+        "Nie wiem, co zostawiła tamta aktualizacja, więc nie odróżnię od niej Twoich późniejszych zmian. Niczego nie ruszam.":
+            "I don't know what that update left behind, so I can't tell your later edits from it. I leave everything alone.",
     ]
 }

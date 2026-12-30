@@ -39,6 +39,11 @@ struct AIToolsChangeSheet: View {
         }
     }
 
+    /// Escape is pressed to leave a sheet, so it stops a change only where stopping leaves everything whole.
+    static func escapeStops(_ plan: AIToolsChangePlan, at step: AIToolsChangeStep?) -> Bool {
+        AIToolsChangeRunText.canStop(plan, at: step) && AIToolsChangeRunText.stopNote(plan, at: step) == nil
+    }
+
     private var isRunning: Bool {
         if case .running = store.phase { true } else { false }
     }
@@ -75,7 +80,7 @@ struct AIToolsChangeSheet: View {
         } buttons: {
             Button(tr("Zatrzymaj")) { store.stop() }
                 .buttonStyle(WegaSecondaryButtonStyle())
-                .keyboardShortcut(.cancelAction)
+                .keyboardShortcut(Self.escapeStops(plan, at: step) ? .cancelAction : nil)
                 .disabled(isStopping || !AIToolsChangeRunText.canStop(plan, at: step))
         }
     }

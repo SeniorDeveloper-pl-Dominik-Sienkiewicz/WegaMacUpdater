@@ -17,6 +17,8 @@ struct AIToolsPluginListView: View {
     /// The screen's own, so each opening of the section starts at „Wszystkie”.
     @State private var filter = AIToolsFilter.all
     @State private var isNarrow = false
+    @State private var tabStop: AIToolsPluginID?
+    @FocusState private var focusedPlugin: AIToolsPluginID?
 
     /// Under this width the three columns do not fit and the version moves under the name.
     private nonisolated static let narrowWidth: CGFloat = 520
@@ -114,6 +116,7 @@ struct AIToolsPluginListView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)
         } else {
+            let ids = rows.map(\.id)
             VStack(spacing: 0) {
                 ForEach(rows) { plugin in
                     HStack(spacing: 0) {
@@ -121,17 +124,36 @@ struct AIToolsPluginListView: View {
                             AIToolsUpdateCheckbox(plugin: plugin, updates: updates)
                                 .padding(.leading, Self.rowInset)
                         }
-                        row(plugin)
+                        row(plugin, among: ids)
                     }
                     if plugin.id != rows.last?.id { Divider().opacity(0.3).padding(.leading, 50) }
                 }
             }
+            .focusSection()
+            .onChange(of: focusedPlugin) { _, id in if let id { tabStop = id } }
         }
     }
 
-    /// One accessible element; a click, Space and Return all select it, also when it already is,
-    /// so the binding's owner can open the details again.
-    private func row(_ plugin: AIToolsPlugin) -> some View {
+    private func focus(_ id: AIToolsPluginID) {
+        tabStop = id
+        focusedPlugin = id
+    }
+
+    private func move(from id: AIToolsPluginID, by offset: Int, among ids: [AIToolsPluginID]) -> KeyPress.Result {
+        guard let next = AIToolsRowKeys.neighbour(of: id, in: ids, offset: offset) else { return .ignored }
+        focus(next)
+        return .handled
+    }
+
+    /// The plugin Space may tick now; `nil` for a row without a checkbox and while an update is open.
+    private func tickable(_ plugin: AIToolsPlugin) -> (identity: AIToolsPluginIdentity, store: AIToolsUpdateStore)? {
+        guard let updates, !updates.store.isOpen, let identity = plugin.updateOffer(rules: updates.rules) else { return nil }
+        return (identity, updates.store)
+    }
+
+    /// One accessible element; a click and Return select it, also when it already is, so the binding's
+    /// owner can open the details again. Space ticks a row with a checkbox and selects any other.
+    private func row(_ plugin: AIToolsPlugin, among ids: [AIToolsPluginID]) -> some View {
         let isSelected = selection == plugin.id
         return HStack(spacing: 8) {
             identity(plugin).frame(maxWidth: .infinity, alignment: .leading)
@@ -147,14 +169,27 @@ struct AIToolsPluginListView: View {
         .frame(minHeight: 48)
         .queueRowSelection(isSelected)
         .contentShape(Rectangle())
-        .onTapGesture { selection = plugin.id }
-        .focusable()
-        .onKeyPress(keys: [.space, .return]) { _ in
+        .onTapGesture {
+            focus(plugin.id)
             selection = plugin.id
+        }
+        .focusable(AIToolsRowKeys.isTabStop(plugin.id, in: ids, stop: tabStop))
+        .focused($focusedPlugin, equals: plugin.id)
+        .onKeyPress(keys: [.space, .return]) { press in
+            let tick = tickable(plugin)
+            switch AIToolsRowKeys.press(isSpace: press.key == .space, canTick: tick != nil) {
+            case .tick: tick.map { $0.store.select($0.identity, !$0.store.selection.contains($0.identity)) }
+            case .open: selection = plugin.id
+            }
             return .handled
         }
+        .onKeyPress(.upArrow) { move(from: plugin.id, by: -1, among: ids) }
+        .onKeyPress(.downArrow) { move(from: plugin.id, by: 1, among: ids) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(AIToolsPluginListText.spoken(plugin, rules: rules))
+        .accessibilityHint(tickable(plugin) == nil
+            ? tr("Naciśnij Return lub spację, aby pokazać szczegóły.")
+            : tr("Naciśnij Return, aby pokazać szczegóły, lub spację, aby zaznaczyć do aktualizacji."))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { selection = plugin.id }
     }

@@ -108,6 +108,9 @@ extension Translations {
         "Folder na tym Macu": "Folder on this Mac",
         "Odśwież katalog…": "Refresh catalog…",
         "Odświeżyć katalog %@?": "Refresh the %@ catalog?",
+        "%@: katalog %@": "%@: %@ catalog",
+        "Naciśnij Return, aby pokazać szczegóły, lub spację, aby zaznaczyć do aktualizacji.":
+            "Press Return to show details, or Space to select for updating.",
         "Uruchomię Claude Code, a on pobierze katalog z %@.":
             "I will start Claude Code, and it will download the catalog from %@.",
         "Uruchomię Claude Code, a on pobierze ten katalog z jego źródła.":

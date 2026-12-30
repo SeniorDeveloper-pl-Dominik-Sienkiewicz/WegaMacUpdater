@@ -13,6 +13,9 @@ struct AIToolsSourceView: View {
     /// The groups the user opened or closed, against how they start.
     @State private var toggledGroups: Set<String> = []
     @State private var isNarrow = false
+    /// The Tab stop of each group, by the group.
+    @State private var tabStops: [String: String] = [:]
+    @FocusState private var focusedEntry: String?
     @State private var isBandCollapsed = false
 
     /// The columns of the plugin list, so that the pages look alike.
@@ -32,9 +35,16 @@ struct AIToolsSourceView: View {
 
     private var isScanning: Bool { isReading || page == nil }
 
+    /// What VoiceOver hears when a read ends.
+    static func announcement(_ source: AIToolsSource, page: AIToolsSourcePage) -> String {
+        "\(AIToolsSourceText.title(source)): \(page.summary)"
+    }
+
+    private let announcer: any AccessibilityAnnouncing = LiveAccessibilityAnnouncer()
+
     var body: some View {
         VStack(spacing: 0) {
-            ToolMiniBand(
+            AIToolsBandView(
                 title: AIToolsSourceText.title(source), summary: page?.summary ?? AIToolsSourceText.reading,
                 action: ToolMiniBandAction(title: AIToolsSectionText.checkAgain) { onCheckAgain() },
                 state: isScanning ? .scanning(progress: nil) : .calm, isCollapsed: isBandCollapsed
@@ -54,6 +64,9 @@ struct AIToolsSourceView: View {
             isBandCollapsed = $0
         }
         .wegaCompanionHidden(isScanning)
+        .onChange(of: isScanning) { _, scans in
+            if !scans, let page { announcer.announce(Self.announcement(source, page: page)) }
+        }
     }
 
     private func content(_ page: AIToolsSourcePage) -> some View {
@@ -151,20 +164,36 @@ struct AIToolsSourceView: View {
     /// Lazy, because a group can hold a whole catalog.
     private func card(_ group: AIToolsSourceGroup, columns: Columns) -> some View {
         WegaCard(padded: false) {
+            let ids = group.entries.map(\.id)
             LazyVStack(spacing: 0) {
                 ForEach(group.entries) { entry in
                     VStack(spacing: 0) {
-                        row(entry, columns: columns)
+                        row(entry, columns: columns, in: group.id, among: ids)
                         if entry.id != group.entries.last?.id { Divider().opacity(0.3).padding(.leading, 50) }
                     }
                 }
             }
         }
+        .focusSection()
+        .onChange(of: focusedEntry) { _, id in
+            if let id, group.entries.contains(where: { $0.id == id }) { tabStops[group.id] = id }
+        }
+    }
+
+    private func focus(_ id: String, in group: String) {
+        tabStops[group] = id
+        focusedEntry = id
+    }
+
+    private func move(from id: String, by offset: Int, in group: String, among ids: [String]) -> KeyPress.Result {
+        guard let next = AIToolsRowKeys.neighbour(of: id, in: ids, offset: offset) else { return .ignored }
+        focus(next, in: group)
+        return .handled
     }
 
     /// One accessible element; a click, Space and Return all select it, also when it already is,
     /// so the binding's owner can open the details again.
-    private func row(_ entry: AIToolsSourceEntry, columns: Columns) -> some View {
+    private func row(_ entry: AIToolsSourceEntry, columns: Columns, in group: String, among ids: [String]) -> some View {
         let isSelected = selection == entry.id
         return HStack(spacing: 8) {
             identity(entry).frame(maxWidth: .infinity, alignment: .leading)
@@ -180,12 +209,18 @@ struct AIToolsSourceView: View {
         .frame(minHeight: 48)
         .queueRowSelection(isSelected)
         .contentShape(Rectangle())
-        .onTapGesture { selection = entry.id }
-        .focusable()
+        .onTapGesture {
+            focus(entry.id, in: group)
+            selection = entry.id
+        }
+        .focusable(AIToolsRowKeys.isTabStop(entry.id, in: ids, stop: tabStops[group]))
+        .focused($focusedEntry, equals: entry.id)
         .onKeyPress(keys: [.space, .return]) { _ in
             selection = entry.id
             return .handled
         }
+        .onKeyPress(.upArrow) { move(from: entry.id, by: -1, in: group, among: ids) }
+        .onKeyPress(.downArrow) { move(from: entry.id, by: 1, in: group, among: ids) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(AIToolsSourceText.spoken(entry))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)

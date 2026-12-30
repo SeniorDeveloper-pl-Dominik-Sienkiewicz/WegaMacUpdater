@@ -46,17 +46,19 @@ struct UVToolRegistry: Sendable {
         request.httpShouldHandleCookies = false
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let data: Data
+        let response: URLResponse
         do {
-            let (body, response) = try await transport.data(for: request)
-            guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 else {
-                throw Self.failed("unexpected answer", .unreadable)
-            }
-            data = body
-        } catch let error as URLError {
-            if error.code == .cancelled { throw CancellationError() }
-            throw Self.failed("no connection, code \(error.code.rawValue)", .offline)
+            (data, response) = try await transport.data(for: request)
         } catch is UVToolRegistryTransport.AnswerTooLarge {
             throw Self.failed("answer too large", .unreadable)
+        } catch {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled { throw CancellationError() }
+            // A proxy that cannot be reached fails in CFNetwork's own domain, not as a `URLError`.
+            let nsError = error as NSError
+            throw Self.failed("no connection, \(nsError.domain), code \(nsError.code)", .offline)
+        }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw Self.failed("unexpected answer", .unreadable)
         }
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data),
               UVToolName(normalising: answer.info.name) == name

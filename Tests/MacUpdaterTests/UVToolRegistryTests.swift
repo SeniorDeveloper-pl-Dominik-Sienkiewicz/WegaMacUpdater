@@ -48,6 +48,14 @@ struct UVToolRegistryTests {
         await #expect(throws: CancellationError.self) { try await newest(UVToolIndex { throw URLError(.cancelled) }) }
     }
 
+    /// A proxy that cannot be reached fails in CFNetwork's own domain, not as a `URLError`.
+    @Test func aFailureOfTheConnectionInAnotherFormIsAMissingConnectionToo() async {
+        await #expect(throws: AIToolsChangeBlock.offline) {
+            try await newest(UVToolIndex { throw NSError(domain: "kCFErrorDomainCFNetwork", code: 310) })
+        }
+        await #expect(throws: CancellationError.self) { try await newest(UVToolIndex { throw CancellationError() }) }
+    }
+
     // MARK: - The transport
 
     @Test func aRedirectIsNotFollowed() async throws {

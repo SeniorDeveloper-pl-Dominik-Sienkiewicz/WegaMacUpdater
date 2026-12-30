@@ -296,7 +296,7 @@ struct AIToolsClaudePlanningTests {
 
     /// `formatter` installed at 1.0.0 from the first commit of its catalog, whose second commit
     /// offers 1.1.0 with one changed skill.
-    private struct Profile {
+    struct Profile {
         static let git = URL(filePath: "/usr/bin/git")
         static let plugin = AIToolsPlanSamples.identity("formatter@tools")
         static let catalog = ".claude/plugins/marketplaces/tools"
@@ -376,7 +376,7 @@ struct AIToolsClaudePlanningTests {
         }
 
         @discardableResult
-        private static func run(_ arguments: [String], in repository: String) async throws -> String {
+        static func run(_ arguments: [String], in repository: String) async throws -> String {
             let result = try await ProcessRunner().run(ProcessRequest(
                 executableURL: git,
                 arguments: ["-C", repository, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid"] + arguments,

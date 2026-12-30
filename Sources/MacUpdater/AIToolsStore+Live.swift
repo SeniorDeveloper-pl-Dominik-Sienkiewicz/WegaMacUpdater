@@ -7,6 +7,7 @@ extension AIToolsStore {
     static let shared: AIToolsStore = {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let reader = ClaudePluginReader(home: home)
+        let planning = AIToolsClaudePlanning(home: home, git: { AIToolsSkillsSource.commandLineGit() }, savedOriginals: .live())
         let (changes, change) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         let store = AIToolsStore(
             reader: reader,
@@ -15,7 +16,8 @@ extension AIToolsStore {
                 home: home,
                 locateCommand: { BinaryLocator().locateClaude() },
                 knownCatalogs: { await reader.knownCatalogs() },
-                environment: ProcessInfo.processInfo.environment
+                environment: ProcessInfo.processInfo.environment,
+                beforeRefresh: { await planning.saveOriginals(beforeRefreshOf: $0) }
             ),
             results: AIToolsSavedResult.live(),
             prober: AIToolsBackgroundProbe(ClaudeCodeProbe(home: home)) { change.yield() },

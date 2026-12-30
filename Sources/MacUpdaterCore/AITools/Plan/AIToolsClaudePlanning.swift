@@ -1,19 +1,27 @@
 import Foundation
 
 /// Plans the update of one Claude Code plugin from the files of the profile and the catalog copies on
-/// this Mac. Every answer comes from a fresh read; nothing is written and no network is used. What the
-/// files do not prove stays unknown.
+/// this Mac. Every answer comes from a fresh read; no network is used, and only `saveOriginals` writes,
+/// into Wega's own file. What the files do not prove stays unknown.
 public struct AIToolsClaudePlanning: AIToolsUpdatePlanning {
     let reader: ClaudePluginReader
     let runner: any ProcessRunning
     let git: @Sendable () -> URL?
+    let savedOriginals: AIToolsSavedOriginals?
 
     /// `git` is asked only for a plugin of a cloned catalog; without one it cannot be told whether that
-    /// plugin was edited.
-    public init(home: URL, runner: any ProcessRunning = ProcessRunner(), git: @escaping @Sendable () -> URL?) {
+    /// plugin was edited. Without `savedOriginals` that cannot be told either once a refresh has taken
+    /// the installed revision away.
+    public init(
+        home: URL,
+        runner: any ProcessRunning = ProcessRunner(),
+        git: @escaping @Sendable () -> URL?,
+        savedOriginals: AIToolsSavedOriginals? = nil
+    ) {
         reader = ClaudePluginReader(home: home)
         self.runner = runner
         self.git = git
+        self.savedOriginals = savedOriginals
     }
 
     /// Throws also when the plugin's own catalog is damaged: that is no proof of there being no update.

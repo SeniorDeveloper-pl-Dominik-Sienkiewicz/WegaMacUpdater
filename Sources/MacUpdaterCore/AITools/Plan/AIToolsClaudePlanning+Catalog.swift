@@ -77,6 +77,13 @@ extension AIToolsClaudePlanning {
         return CatalogSource(of: catalog, in: declared).flatMap(listed.differs(from:))
     }
 
+    /// Tells the source of a catalog from any other without holding its address. `nil` when the source
+    /// has a part whose meaning is not known or that could be a secret.
+    func sourceFingerprint(ofCatalog catalog: String) -> String? {
+        guard let data = try? reader.files.read(.catalogList) else { return nil }
+        return CatalogSource(of: catalog, in: Self.object(data))?.fingerprint
+    }
+
     private static func object(_ data: Data) -> [String: Any]? {
         (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
@@ -112,6 +119,21 @@ extension AIToolsClaudePlanning {
             }
             let rest = Set((fields.allKeys + other.fields.allKeys).compactMap { $0 as? String }).subtracting(Self.comparedKeys)
             return rest.contains { differs(from: other, in: $0) } ? nil : false
+        }
+
+        var fingerprint: String? {
+            let texts = fields as? [String: String]
+            guard kind == .git, address != nil, let texts, Set(texts.keys).isSubset(of: Self.comparedKeys) else { return nil }
+            var parts = texts
+            if let url = texts["url"] {
+                guard !url.contains("?"), !url.contains("#") else { return nil }
+                // `address` is known, so an `@` can only end the user name and the password.
+                let scheme = url.range(of: "://").map { url[..<$0.upperBound] } ?? ""
+                let server = url.lastIndex(of: "@").map { url[url.index(after: $0)...] } ?? url.dropFirst(scheme.count)
+                parts["url"] = String(scheme + server)
+            }
+            guard let text = try? JSONSerialization.data(withJSONObject: parts, options: .sortedKeys) else { return nil }
+            return AIToolsSavedOriginals.hash(of: text)
         }
 
         /// GitHub does not tell upper and lower case apart.

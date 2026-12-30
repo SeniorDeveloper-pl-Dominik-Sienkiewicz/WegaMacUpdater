@@ -34,7 +34,8 @@ struct OllamaPullWatchTests {
             .goesOn(.init(completedBytes: 41_533_422, totalBytes: 45_960_573)),
             .goesOn(.init(completedBytes: 41_533_422, totalBytes: 45_960_589)),
             .goesOn(.init(completedBytes: 41_533_829, totalBytes: 45_960_996)),
-            .goesOn(nil), .goesOn(nil), .ended(.done),
+            .goesOn(.init(completedBytes: 45_960_996, totalBytes: 45_960_996)),
+            .goesOn(nil), .ended(.done),
         ])
     }
 
@@ -63,6 +64,15 @@ struct OllamaPullWatchTests {
             == .goesOn(.init(completedBytes: 40, totalBytes: 100)))
         #expect(watch.read(layer("a", total: 100), at: .zero)
             == .goesOn(.init(completedBytes: 0, totalBytes: 100)))
+    }
+
+    /// The server sends no last line for a layer, so the lines alone end short of the total.
+    @Test func verifyingCompletesOnlyTheLayersTheServerNamed() {
+        var watch = watch([.init(digest: "a", bytes: 100), .init(digest: "b", bytes: 20)])
+        _ = watch.read(layer("a", total: 100, completed: 95), at: .zero)
+
+        #expect(watch.read(status("verifying sha256 digest"), at: .zero)
+            == .goesOn(.init(completedBytes: 100, totalBytes: 120)))
     }
 
     @Test(arguments: [

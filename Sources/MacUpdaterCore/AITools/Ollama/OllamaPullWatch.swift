@@ -16,6 +16,7 @@ struct OllamaPullWatch: Sendable {
     private struct LayerProgress {
         var total: Int64?
         var completed: Int64 = 0
+        var isNamed = false
     }
 
     static let silenceLimit = Duration.seconds(120)
@@ -53,7 +54,9 @@ struct OllamaPullWatch: Sendable {
         }
         switch line.status {
         case "success": return .ended(.done)
-        case "verifying sha256 digest": enter(.verifying, at: now)
+        case "verifying sha256 digest":
+            enter(.verifying, at: now)
+            return .goesOn(completeNamedLayers())
         case "writing manifest", "removing unused layers", "removing any unused layers": enter(.finishing, at: now)
         default: break
         }
@@ -67,9 +70,21 @@ struct OllamaPullWatch: Sendable {
         var layer = before ?? LayerProgress()
         layer.total = Self.known(line.total) ?? layer.total
         layer.completed = min(Self.known(line.completed) ?? 0, layer.total ?? .max)
+        layer.isNamed = true
         layers[digest] = layer
         if before?.completed != layer.completed { lastChange = now }
+        return changedProgress()
+    }
 
+    /// The server verifies only what it holds whole, and often sends no last line for a layer.
+    private mutating func completeNamedLayers() -> AIToolsTransferProgress? {
+        for (digest, layer) in layers where layer.isNamed {
+            layers[digest]?.completed = layer.total ?? layer.completed
+        }
+        return changedProgress()
+    }
+
+    private mutating func changedProgress() -> AIToolsTransferProgress? {
         let progress = AIToolsTransferProgress(completedBytes: completedBytes, totalBytes: totalBytes)
         guard progress != reported else { return nil }
         reported = progress

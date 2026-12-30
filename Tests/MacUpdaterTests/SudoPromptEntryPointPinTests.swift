@@ -17,6 +17,7 @@ struct SudoPromptEntryPointPinTests {
         "Sources/WegaHelperKit/TouchIDSudoConfigurator.swift": "the Terminal commands, shown only while recoveryOnlyReason is nil",
         "Sources/MacUpdaterCore/AskpassHelper.swift": "the legacy script writer, unused by the app",
         "Sources/MacUpdaterCore/SudoShim.swift": "the legacy script writer, unused by the app",
+        "Sources/MacUpdaterCore/AITools/MCP/MCPServerKind.swift": "recognises the name in a client's settings; runs nothing",
     ]
 
     /// Every route, and the code that shows it asks the gate.

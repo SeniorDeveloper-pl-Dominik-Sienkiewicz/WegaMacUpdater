@@ -124,7 +124,7 @@ menu-bar check never runs it.
 | <img src="https://cdn.simpleicons.org/jetbrains/000000/ffffff" alt="JetBrains" height="16"> JetBrains | IDE updates | Release API and Toolbox handoff |
 | Sparkle and vendor feeds | Versions and vendor handoffs | HTTPS appcasts and [release API contracts](docs/architecture/release-api-contracts.md) |
 | Claude Code | Installed plugins, catalog versions and plugin updates | Local profile files and [confirmed `claude` commands](USER_GUIDE.md#claude-code-plugins) |
-| Other AI tools | Skills, agent programs, Codex plugins, editor extensions, MCP servers and Ollama models | [Local data and confirmed single updates](USER_GUIDE.md#other-ai-tools) |
+| Other AI tools | Skills, agent programs, Codex plugins, Gemini CLI extensions, editor extensions, MCP servers and Ollama models | [Local data and confirmed single updates](USER_GUIDE.md#other-ai-tools) |
 
 ## License
 

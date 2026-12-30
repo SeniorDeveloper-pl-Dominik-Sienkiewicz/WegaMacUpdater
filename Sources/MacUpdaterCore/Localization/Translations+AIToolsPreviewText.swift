@@ -38,6 +38,21 @@ extension Translations {
         "Znak + to linia dodana, a znak − usunięta.": "The + sign marks an added line and the − sign a removed one.",
         "Niewidoczne znaki pokazuję jako ich kody, na przykład ⟨U+202E⟩.":
             "I show invisible characters as their codes, for example ⟨U+202E⟩.",
+        "Znak ␍ na końcu linii to CR, czyli koniec linii w stylu Windows.":
+            "The ␍ sign at the end of a line is CR, a Windows-style line ending.",
+        "Znak ⊘ mówi, że za ostatnią linią pliku nie ma znaku końca linii.":
+            "The ⊘ sign means that no line break follows the last line of the file.",
+        "Gdzie widzę coś, co wygląda jak znany mi klucz, piszę [secret]. Nie każdy klucz rozpoznam.":
+            "Where I see something that looks like a key I know, I write [secret]. I won't recognize every key.",
+        "Nie pokazuję treści tego pliku, bo mogą w nim być klucze. To, co umiem powiedzieć o jego zmianach, jest na liście wyżej.":
+            "I don't show what is in this file, because it can hold keys. What I can tell about its changes is on the list above.",
+        "%@ (na końcu znak CR)": "%@ (ends with a CR character)",
+        "%@ (bez znaku końca linii)": "%@ (no line break at the end)",
+        "Znak … na początku albo końcu linii mówi, że jest za długa i pokazuję tylko jej część.":
+            "The … sign at the start or end of a line means it is too long and I show only a part of it.",
+        "Nie porównałam tego pliku do końca. Wśród linii usuniętych i dodanych mogą być takie, które się nie zmieniły.":
+            "I did not compare this file to the end. Some lines shown as removed and added may not have changed.",
+        "%@ (tylko część długiej linii)": "%@ (only a part of a long line)",
         "Dodana linia: %@": "Added line: %@",
         "Usunięta linia: %@": "Removed line: %@",
         "Pominięte niezmienione linie": "Unchanged lines left out",

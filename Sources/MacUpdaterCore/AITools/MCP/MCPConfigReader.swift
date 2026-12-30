@@ -129,16 +129,43 @@ public struct MCPConfigReader: Sendable {
         let files = ClaudeProfileFiles(root: home)
         do throws(ClaudeProfileFiles.Refusal) {
             let folder = try files.folder(".gemini/extensions", in: files.folder(at: home.path))
-            for name in try files.names(in: folder) {
-                let manifest = content("\(name)/gemini-extension.json", in: folder, files: files) {
-                    .json($0, for: .geminiCLI, isServerFile: false)
-                }
-                if manifest.state != .missing, manifest != MCPConfigContent(state: .read) { return .incomplete }
+            for name in try files.names(in: folder) where !bringsNoServer(name, in: folder, files: files) {
+                return .incomplete
             }
             return .read
         } catch {
             return MCPConfigState(error)
         }
+    }
+
+    private struct InstallRecord: Decodable {
+        let type: ClaudeTolerant<String>?
+        let source: ClaudeTolerant<String>?
+    }
+
+    /// A linked extension has only its install record in its own folder; its manifest is in the
+    /// folder the record names, which is read only inside the home folder.
+    private func bringsNoServer(
+        _ name: String,
+        in folder: ClaudeProfileFiles.Folder,
+        files: ClaudeProfileFiles
+    ) -> Bool {
+        func servers(_ path: String, in folder: ClaudeProfileFiles.Folder) -> MCPConfigContent {
+            content(path, in: folder, files: files) { .json($0, for: .geminiCLI, isServerFile: false) }
+        }
+        do throws(ClaudeProfileFiles.Refusal) {
+            let data = try files.read("\(name)/.gemini-extension-install.json", in: folder)
+            if let record = try? JSONDecoder().decode(InstallRecord.self, from: data), record.type?.value == "link" {
+                let linked = try files.folder(at: record.source?.value ?? "")
+                return servers("gemini-extension.json", in: linked) == MCPConfigContent(state: .read)
+            }
+        } catch {
+            guard error == .missing else { return false }
+            // No record, or a record of a link whose folder is gone.
+            if (try? files.read("\(name)/.gemini-extension-install.json", in: folder)) != nil { return false }
+        }
+        let own = servers("\(name)/gemini-extension.json", in: folder)
+        return own.state == .missing || own == MCPConfigContent(state: .read)
     }
 
     // MARK: - files

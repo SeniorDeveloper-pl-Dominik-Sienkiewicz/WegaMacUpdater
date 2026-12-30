@@ -41,6 +41,7 @@ struct DetailColumn: View {
     @Environment(AIToolsStore.self) private var aiTools: AIToolsStore?
     @Environment(AIToolsSourcesStore.self) private var aiToolsSources: AIToolsSourcesStore?
     @Environment(AIToolsUpdateStore.self) private var aiToolsUpdates: AIToolsUpdateStore?
+    @Environment(AIToolsChangeStore.self) private var aiToolsChanges: AIToolsChangeStore?
     @Environment(\.openSettings) private var openSettings
 
     /// Cancelled and replaced (never left to race) whenever a new quip starts, so a scan
@@ -222,8 +223,11 @@ struct DetailColumn: View {
             sources.open(.plugins)
         case .openPage(let url):
             WorkspaceURLOpener().open(url)
-        case .change:
-            break
+        case .change(let target):
+            guard case .source(let source) = sources.page else { return }
+            let entry = sources.readings[source]?.page().groups.lazy.flatMap(\.entries)
+                .first { $0.action == action || $0.secondAction == action }
+            aiToolsChanges?.prepare(.init(target: target, item: entry?.item, source: source))
         }
     }
 
@@ -335,6 +339,7 @@ struct DetailColumn: View {
                             plugins: aiTools,
                             sources: aiToolsSources,
                             updates: updates(of: aiTools),
+                            changes: aiToolsChanges,
                             pluginSelection: $selectedPlugin.opening($showInspector),
                             entrySelection: $selectedAIToolsEntry.opening($showInspector),
                             onRefresh: { aiTools.refreshCatalog($0) },

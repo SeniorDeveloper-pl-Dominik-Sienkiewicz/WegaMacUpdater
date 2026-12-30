@@ -6,7 +6,7 @@ struct AIToolsHistoryText: Equatable {
 
     let heading: String
     let name: String
-    /// Where the plugin comes from and its versions.
+    /// Where the item comes from and its versions.
     let detail: String
     let outcome: Outcome
 
@@ -24,14 +24,22 @@ struct AIToolsHistoryText: Equatable {
 
     init(_ entry: AIToolsOperationHistoryEntry) {
         let record = entry.record
-        heading = record.undoes == nil ? tr("Aktualizacja pluginu") : tr("Cofnięcie aktualizacji pluginu")
-        name = record.plugin?.name ?? tr("Plugin, którego nazwy nie odczytałam")
-        detail = ["Claude Code", record.plugin?.catalog, Self.versions(entry)].compactMap { $0 }.joined(separator: " · ")
-        outcome = Self.outcome(of: entry.state)
+        let isUndo = record.undoes != nil
+        if let item = record.changedItem {
+            heading = Self.heading(item, isUndo: isUndo)
+            name = AIToolsChangeText.name(item)
+            detail = [AIToolsRuleText.source(record.item), Self.versions(entry)].compactMap { $0 }.joined(separator: " · ")
+            outcome = Self.outcome(of: entry, isUndo: isUndo)
+        } else {
+            heading = isUndo ? tr("Cofnięcie aktualizacji pluginu") : tr("Aktualizacja pluginu")
+            name = record.plugin?.name ?? tr("Plugin, którego nazwy nie odczytałam")
+            detail = ["Claude Code", record.plugin?.catalog, Self.versions(entry)].compactMap { $0 }.joined(separator: " · ")
+            outcome = Self.pluginOutcome(of: entry.state)
+        }
     }
 
     static var unreadable: String {
-        tr("Nie umiem odczytać historii narzędzi AI. Zostawiam jej plik bez zmian. Dopóki go nie odczytam, nie zaktualizuję żadnego pluginu.")
+        tr("Nie umiem odczytać historii narzędzi AI. Zostawiam jej plik bez zmian. Dopóki go nie odczytam, niczego tu nie zaktualizuję.")
     }
 
     static func label(_ filter: AIToolsHistoryFilter) -> String {
@@ -41,7 +49,44 @@ struct AIToolsHistoryText: Equatable {
         }
     }
 
-    private static func outcome(of state: AIToolsOperationState) -> Outcome {
+    private static func heading(_ item: AIToolsItem, isUndo: Bool) -> String {
+        switch item {
+        case .skill: return isUndo ? tr("Cofnięcie aktualizacji skilla") : tr("Aktualizacja skilla")
+        case .uvTool: return isUndo ? tr("Cofnięcie aktualizacji narzędzia") : tr("Aktualizacja narzędzia")
+        case .model: return isUndo ? tr("Cofnięcie pobrania modelu") : tr("Ponowne pobranie modelu")
+        case .plugin, .agentCLI, .mcpServer, .editorExtension: return isUndo ? tr("Cofnięcie zmiany") : tr("Zmiana")
+        }
+    }
+
+    /// Of a skill, a uv tool or a model. Wega knows no more than the file: one that ended in an
+    /// early phase was stopped before anything was replaced.
+    private static func outcome(of entry: AIToolsOperationHistoryEntry, isUndo: Bool) -> Outcome {
+        switch entry.state {
+        case .running:
+            .init(tr("Zmiana jeszcze trwa"), .uncertain)
+        case .stoppedBeforeChange:
+            .init(tr("Przerwano przed zmianą"), .uncertain, tr("Nic się nie zmieniło."))
+        case .ended(.unchanged) where entry.record.phase == .planned || entry.record.phase == .copyMade:
+            .init(tr("Przerwano przed zmianą"), .uncertain, tr("Nic się nie zmieniło."))
+        case .unknown:
+            .init(tr("Brak zapisanego wyniku"), .uncertain,
+                  tr("Praca przerwała się w trakcie zmiany. Nie wiem, co po niej zostało."))
+        case .undone:
+            .init(tr("Cofnięto tę aktualizację"), .uncertain)
+        case .ended(.updated):
+            .init(isUndo ? tr("Przywrócono") : tr("Zaktualizowano"), .good)
+        case .ended(.unchanged):
+            .init(tr("Bez zmiany"), .uncertain, tr("Było potem to samo co przedtem."))
+        case .ended(.otherTarget):
+            .init(tr("Zainstalowało się co innego"), .uncertain, tr("Było potem co innego, niż pokazywał podgląd."))
+        case .ended(.failed):
+            .init(tr("Nie udało się"), .bad, tr("Nic się nie zmieniło."))
+        case .ended(.unconfirmed):
+            .init(tr("Nie potwierdzono"), .uncertain, tr("Nie udało mi się ustalić, co było potem zainstalowane."))
+        }
+    }
+
+    private static func pluginOutcome(of state: AIToolsOperationState) -> Outcome {
         switch state {
         case .running:
             .init(tr("Aktualizacja jeszcze trwa"), .uncertain)

@@ -124,6 +124,7 @@ enum AIToolsChangeRunText {
         case .needsConsent: tr("Ta zmiana wymaga zgody, której nie mam, więc jej nie zaczęłam. Otwórz podgląd jeszcze raz.")
         case .blocked(let block): AIToolsChangeText.text(block)
         case .startNotSaved: tr("Nie udało mi się zapisać, że zaczynam, więc niczego nie zmieniłam.")
+        case .earlierChangeOpen: tr("Nie wiem jeszcze, jak skończyła się wcześniejsza zmiana, więc nowej nie zaczęłam. Sprawdzę to przy następnym uruchomieniu Wegi.")
         }
     }
 

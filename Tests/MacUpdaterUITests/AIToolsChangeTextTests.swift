@@ -21,7 +21,7 @@ struct AIToolsChangeTextTests {
     @Test(arguments: [AppLanguage.pl, .en])
     func everyReasonHasItsOwnWords(_ language: AppLanguage) {
         withLanguage(language) {
-            let halts: [AIToolsChangeHalt] = [.stopped, .alreadyRunning, .stateUnreadable, .changed, .needsConsent, .startNotSaved]
+            let halts: [AIToolsChangeHalt] = [.stopped, .alreadyRunning, .stateUnreadable, .changed, .needsConsent, .startNotSaved, .earlierChangeOpen]
             let all = Self.blocks.map(AIToolsChangeText.text) + halts.map(AIToolsChangeRunText.text)
             #expect(Set(all).count == all.count)
         }
@@ -61,6 +61,7 @@ struct AIToolsChangeTextTests {
             #expect(warning.contains("uruchomić własny kod"))
             #expect(warning.contains("Zamknij najpierw programy"))
             #expect(warning.contains("może zepsuć"))
+            #expect(warning.contains("zastąpić plik o tej samej nazwie"))
         }
     }
 

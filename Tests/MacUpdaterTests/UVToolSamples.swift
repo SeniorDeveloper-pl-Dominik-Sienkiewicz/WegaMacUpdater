@@ -67,9 +67,9 @@ struct UVToolMac {
     }
 
     /// What a completed upgrade leaves.
-    func upgrade(to version: String = "1.1.0") throws {
+    func upgrade(to version: String = "1.1.0", needs: [String] = ["helper-lib"]) throws {
         try files.remove("\(Self.packages)/docs_tool-1.0.0.dist-info")
-        try addPackage("docs-tool", version: version, to: "docs-tool", needs: ["helper-lib"], command: "docs-server")
+        try addPackage("docs-tool", version: version, to: "docs-tool", needs: needs, command: "docs-server")
     }
 
     func provider(

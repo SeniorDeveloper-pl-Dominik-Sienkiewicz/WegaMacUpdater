@@ -68,6 +68,8 @@ public enum AIToolsChangeHalt: Equatable, Sendable {
     case needsConsent
     case blocked(AIToolsChangeBlock)
     case startNotSaved
+    /// An earlier change of this item has no known end. The next launch reads what became of it.
+    case earlierChangeOpen
 }
 
 public enum AIToolsChangeStep: Equatable, Sendable {

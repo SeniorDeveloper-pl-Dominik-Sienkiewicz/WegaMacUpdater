@@ -291,21 +291,25 @@ extension NotificationRouter {
 /// `App` value.
 @MainActor
 private enum LivePluginUpdates {
-    static let store = AIToolsUpdateStore.live(beside: AIToolsStore.shared, after: { await settling?.value })
+    static let store = AIToolsUpdateStore.live(beside: AIToolsStore.shared, after: { await settling.wait() })
     static let sources = AIToolsSourcesStore.live(beside: AIToolsStore.shared, undos: live.undos)
-    static let changes = live.store(after: { await settling?.value }, readAgain: { sources.checkAgain($0) })
+    static let changes = live.store(after: { await settling.wait() }, readAgain: { sources.checkAgain($0) })
     private static let live = AIToolsLiveChanges()
-    private static var settling: Task<Void, Never>?
+    private static let settling = makeSettling()
+
+    private static func makeSettling() -> AIToolsSettling {
+        AIToolsSettling(
+            settle: {
+                await AIToolsUpdateStore.settleInterrupted()
+                await live.settleInterrupted()
+            },
+            removeOldCopies: { await live.removeOldCopies() }
+        )
+    }
 
     /// Called after a second copy of Wega has quit, so an update of the running copy is left alone.
-    /// Switched off, no tool is read, but Wega's own old copies still go.
     static func settleInterrupted() {
-        guard settling == nil else { return }
-        let isSwitchedOff = AIToolsStore.shared.setting == false
-        settling = Task {
-            guard !isSwitchedOff else { return await live.removeOldCopies() }
-            await AIToolsUpdateStore.settleInterrupted()
-            await live.settleInterrupted()
-        }
+        AIToolsStore.shared.whenSwitchedOn = { settling.switchedOn() }
+        settling.start(isSwitchedOff: AIToolsStore.shared.setting == false)
     }
 }

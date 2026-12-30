@@ -68,6 +68,14 @@ struct AIToolsChangeExecutorTests {
         #expect(bench.steps == ["finding"])
     }
 
+    @Test func aChangeWhoseEarlierOneHasNoKnownEndSaysSo() async throws {
+        let storage = MemoryStorage()
+        _ = try await AIToolsOperationJournal(storage: storage).start(plan(), at: time)
+        let bench = Bench(.ready(plan()))
+        #expect(await run(plan(), bench, journal: .init(storage: storage)) == .notStarted(.earlierChangeOpen))
+        #expect(bench.steps == ["finding"])
+    }
+
     @Test func theCopyIsMadeBeforeTheChangeAndItsFailureStopsIt() async throws {
         let shown = plan(recovery: material)
         let journal = AIToolsOperationJournal(storage: MemoryStorage())

@@ -81,7 +81,7 @@ public struct OllamaTransferCost: Equatable, Sendable {
         bytes >= 0 ? bytes : nil
     }
 
-    private static func saturatingSum(_ lhs: Int64, _ rhs: Int64) -> Int64 {
+    static func saturatingSum(_ lhs: Int64, _ rhs: Int64) -> Int64 {
         let (sum, overflow) = lhs.addingReportingOverflow(rhs)
         return overflow ? .max : sum
     }

@@ -57,29 +57,30 @@ struct AIToolsModelsSourceTests {
         #expect(entry.rows.map(\.value).contains("Nie ustalono"))
     }
 
-    @Test func everyKindIsSaidInWordsAndNothingOffersADownload() {
+    @Test func onlyAModelThatCanBeDownloadedAgainOffersIt() {
         let listed = entries(page([Self.cloud, Self.variant, Self.local]))
 
         #expect(listed.map(\.badge?.text) == ["Model w chmurze", "Własny wariant", "Model na tym Macu"])
-        #expect(listed.map(\.action) == [nil, nil, nil])
-        #expect(listed.map(\.item) == [nil, nil, nil])
+        #expect(listed.map(\.action) == [nil, nil, .change(.update(.model(name: "llama3.2:3b")))])
+        #expect(listed.map(\.item) == [nil, nil, .model(name: "llama3.2:3b")])
         #expect(listed[0].explanation.contains("nie mam czego pobierać"))
         #expect(listed[1].explanation.contains("llama3.2:3b"))
         #expect(listed[1].explanation.contains("Nie pobieram go"))
     }
 
-    @Test func whyNewerCannotBeKnownIsSaidOnce() {
+    @Test func whatTheButtonAsksAndWhatWegaNeverDoesIsSaidOnce() {
         let notes = page([Self.local, Self.local(named: "qwen3:8b")]).notes
 
-        #expect(notes.filter { $0.contains("nowsza wersja") }.count == 1)
-        #expect(notes.filter { $0.contains("później") }.count == 1)
+        #expect(notes.filter { $0.contains("pytam rejestr Ollamy") }.count == 1)
+        #expect(notes.filter { $0.contains("żadnego nie usuwam") }.count == 1)
+        #expect(!notes.contains { $0.contains("później") })
     }
 
     @Test func cloudReferencesAndOwnVariantsAreNeverPromisedADownload() {
         let text = words(page([Self.cloud, Self.variant]))
 
         #expect(!text.contains("nowsza wersja"))
-        #expect(!text.contains("później"))
+        #expect(!text.contains("Pobierz ponownie"))
     }
 
     @Test func freeSpaceIsSaidWithoutPresentingTheFolderAsCertain() throws {

@@ -29,8 +29,8 @@ enum AIToolsModelsText {
             notes.append(trf("Pominęłam to, czego nie umiem odczytać na liście Ollamy: %@.", trp("%@ pozycji", unreadable)))
         }
         if models.contains(where: \.canBeDownloadedAgain) {
-            notes.append(tr("Nie wiem, czy dla któregoś modelu jest nowsza wersja: Ollama nie mówi tego bez pobierania."))
-            notes.append(tr("Ponowne pobieranie modeli dodam później."))
+            notes.append(tr("Nie wiem z góry, czy dla któregoś modelu jest nowsza wersja. Dopiero gdy naciśniesz „Pobierz ponownie…”, pytam rejestr Ollamy o ten tag."))
+            notes.append(tr("Żadnego modelu nie uruchamiam i żadnego nie usuwam."))
         }
         notes.append(space(freeBytes))
 
@@ -53,6 +53,7 @@ enum AIToolsModelsText {
         let digest = model.digest.map { AIToolsDetailsText.short($0.replacingOccurrences(of: "sha256:", with: "")) }
         // A cloud reference stores only a stub, so its size says nothing about the model.
         let isCloud = model.kind == .cloudReference
+        let item = model.canBeDownloadedAgain ? AIToolsItem.model(name: model.name) : nil
         return AIToolsSourceEntry(
             id: model.name,
             name: shownName(fullName) ?? tr("Model bez nazwy do pokazania"),
@@ -64,7 +65,9 @@ enum AIToolsModelsText {
                 AIToolsDetailsRow(label: tr("Tag modelu"), value: tag ?? tr("Nie ustalono")),
                 AIToolsDetailsRow(label: isCloud ? tr("Rozmiar na tym Macu") : tr("Rozmiar"), value: size),
                 AIToolsDetailsRow(label: tr("Skrót treści"), value: digest ?? tr("Nie ustalono")),
-            ])
+            ],
+            action: item.map { .change(.update($0)) },
+            item: item)
     }
 
     private static func badge(_ kind: OllamaModel.Kind) -> AIToolsSourceBadge {
@@ -78,7 +81,8 @@ enum AIToolsModelsText {
     private static func explanation(_ kind: OllamaModel.Kind) -> String {
         switch kind {
         case .local:
-            return tr("Ten model leży na tym Macu. Nie ustaliłam, czy pochodzi z biblioteki Ollamy, czy powstał tutaj.")
+            let origin = tr("Ten model leży na tym Macu. Nie ustaliłam, czy pochodzi z biblioteki Ollamy, czy powstał tutaj.")
+            return "\(origin) \(tr("Jeśli powstał tutaj, ponowne pobranie może zastąpić go innym modelem o tej samej nazwie."))"
         case .ownVariant(let base):
             let (name, tag) = split(base)
             let origin = shownName(name).map { shown in

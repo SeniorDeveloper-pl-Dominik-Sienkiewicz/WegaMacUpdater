@@ -140,7 +140,7 @@ extension ScanStore {
             return
         }
 
-        let agentCommandsBefore = await scanAgentCommands(for: plannedItems)
+        let (agentCommandsBefore, mcpPackagesBefore) = await (scanAgentCommands(for: plannedItems), scanMCPPackages(for: plannedItems))
         let caskPreparation: ForegroundCaskPreparation?
         if runnableCaskNames.isEmpty {
             caskPreparation = nil
@@ -271,7 +271,7 @@ extension ScanStore {
             return
         }
 
-        let agentCommands = await agentCommandOutcomes(for: plannedItems, since: agentCommandsBefore)
+        let (agentCommands, mcpServers) = await (agentCommandOutcomes(for: plannedItems, since: agentCommandsBefore), mcpServerChecks(for: plannedItems, after: run.summary, since: mcpPackagesBefore))
         let confirmed = await rescanAfterUpdate(verificationItems, operationLease: operationLease)
 
         // The rescan is the last phase an item has to clear: whatever the tool claimed, an
@@ -291,7 +291,7 @@ extension ScanStore {
         report(run: run, planned: plannedItems,
                caskOperationID: caskPreparation?.operation.operation.id,
                caskAppPaths: (caskPreparation?.appPaths ?? [:]).merging(replacementPaths) { first, _ in first },
-               replacementOperations: replacementOperations, agentCommands: agentCommands)
+               replacementOperations: replacementOperations, agentCommands: agentCommands, mcpServers: mcpServers)
         finishReplacementSelection(replacementRows)
         // LT-01 — the run's committed snapshots are the undo section's content.
         refreshUndoableUpdates()
@@ -351,13 +351,14 @@ extension ScanStore {
     /// waits in the report; `closeRunReport()` raises its sticky banner if it is still unsettled.
     func report(run: UpdateRunOutcome, planned: [OutdatedItem], caskOperationID: UUID? = nil,
                 caskAppPaths: [String: URL] = [:], replacementOperations: [String: UUID] = [:],
-                agentCommands: [String: AgentCLIUpdateCheck.Outcome] = [:]) {
+                agentCommands: [String: AgentCLIUpdateCheck.Outcome] = [:],
+                mcpServers: [String: MCPPackageUpdateCheck] = [:]) {
         let summary = run.summary
         let report = UpdateRunReport.make(
             planned: planned, summary: summary,
             skippedKeys: updateInterruption.skippedKeys, heldForPasswordKeys: heldForPasswordKeys,
             heldForSafetyKeys: heldForSafetyKeys, appStoreHandoffs: appStoreHandoffs,
-            agentCommands: agentCommands, wasStopped: updateInterruption.didSkipWork,
+            agentCommands: agentCommands, mcpServers: mcpServers, wasStopped: updateInterruption.didSkipWork,
             startedAt: runBoard.startedAt, finishedAt: dependencies.now(),
             caskOperationID: caskOperationID, caskAppPaths: caskAppPaths,
             replacementOperations: replacementOperations, stillOutdatedKeys: stillOutdatedKeys,

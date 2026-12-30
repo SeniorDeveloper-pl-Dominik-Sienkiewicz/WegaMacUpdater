@@ -11,37 +11,58 @@ enum AIToolsMCPText {
             problems.append(tr("Codex: nie umiem odczytać listy pluginów, więc nie pokazuję serwerów, które z nich pochodzą."))
         }
         let isEmpty = count == 0 && problems.isEmpty
+        let packages = MCPPackageDependents.groups(of: clients.flatMap(\.servers).map { ($0.server, $0.link) })
         return AIToolsSourcePage(
             summary: count == 0 && !problems.isEmpty ? tr("Nie wiem, ile masz serwerów MCP") : trp("%@ serwerów", count),
             notes: unique(problems) + [
                 isEmpty ? tr("Nie znalazłam serwerów MCP w ustawieniach Claude Code, Codex ani Gemini CLI.") : nil,
                 tr("Serwerów ustawionych w pojedynczych projektach nie czytam. Nie sprawdzam też, które serwery są wyłączone."),
             ].compactMap(\.self),
-            groups: clients.filter { !$0.servers.isEmpty }.map(group)
+            groups: clients.filter { !$0.servers.isEmpty }.map { group($0, packages) }
         )
     }
 
-    private static func group(_ client: AIToolsMCPClientServers) -> AIToolsSourceGroup {
+    static func name(of client: AIToolsAgent) -> String {
+        switch client {
+        case .claudeCode: "Claude Code"
+        case .claudeDesktop: "Claude Desktop"
+        case .codex: "Codex"
+        case .copilot: "GitHub Copilot"
+        case .cursor: "Cursor"
+        case .geminiCLI: "Gemini CLI"
+        case .vsCode: "VS Code"
+        }
+    }
+
+    /// The servers that share a package, told apart by the client.
+    static func names(_ servers: [MCPPackageDependents.Server]) -> String {
+        servers.map { "\($0.name) (\(name(of: $0.client)))" }.joined(separator: ", ")
+    }
+
+    private static func group(_ client: AIToolsMCPClientServers, _ packages: [MCPPackageDependents]) -> AIToolsSourceGroup {
         var seen: [String: Int] = [:]
         let entries = client.servers.map { found in
             // Two files of one plugin or administrator can name the same server.
             let key = found.server.item.key
             seen[key, default: 0] += 1
             let place = seen[key, default: 1]
-            return entry(found, id: place == 1 ? key : "\(key)#\(place)")
+            return entry(found, id: place == 1 ? key : "\(key)#\(place)", packages)
         }
         return AIToolsSourceGroup(id: client.client.rawValue, title: name(of: client.client), entries: entries)
     }
 
-    private static func entry(_ found: AIToolsMCPClientServers.Server, id: String) -> AIToolsSourceEntry {
+    private static func entry(
+        _ found: AIToolsMCPClientServers.Server, id: String, _ packages: [MCPPackageDependents]
+    ) -> AIToolsSourceEntry {
         let kind = AIToolsMCPServerKind(found.server)
+        let dependents = packages.first { found.link == .package($0.package) }?.servers ?? []
         let version: String? = if case .temporaryPackage(_, let version) = kind.install { version } else { nil }
         return AIToolsSourceEntry(
             id: id,
             name: found.server.name,
             detail: launchWords(kind),
             version: version,
-            explanation: explanation(found, kind),
+            explanation: explanation(found, kind, dependents),
             rows: rows(found, kind),
             action: action(found, kind)
         )
@@ -51,6 +72,7 @@ enum AIToolsMCPText {
         // The action names no client, and only Claude Code's plugins have a list of their own to show.
         if case .plugin(let plugin) = kind.install { return found.server.client == .claudeCode ? .showPlugin(plugin) : nil }
         guard case .package(let package) = found.link else { return nil }
+        if case .uvTool(let name) = package { return .change(.update(.uvTool(name: name))) }
         return package.updateKey.map(AIToolsSourceAction.showUpdate)
     }
 
@@ -75,7 +97,9 @@ private extension AIToolsMCPText {
         }
     }
 
-    static func explanation(_ found: AIToolsMCPClientServers.Server, _ kind: AIToolsMCPServerKind) -> String {
+    static func explanation(
+        _ found: AIToolsMCPClientServers.Server, _ kind: AIToolsMCPServerKind, _ dependents: [MCPPackageDependents.Server]
+    ) -> String {
         switch kind.install {
         case .plugin(let plugin):
             return trf("Ten serwer należy do pluginu %@. Zmienia się razem z nim, więc nie aktualizuję go osobno.", plugin.name)
@@ -88,16 +112,18 @@ private extension AIToolsMCPText {
         case .ownScript:
             return tr("Ten serwer to skrypt. Nie wiem, skąd pochodzi, więc go nie aktualizuję.")
         case .localProgram:
-            return programExplanation(found.link ?? .none(.placeNotEstablished))
+            return programExplanation(found.link ?? .none(.placeNotEstablished), dependents)
         case .notEstablished:
             return tr("Z ustawień nie wynika, co naprawdę uruchamia ten serwer, więc nie mogę go aktualizować.")
         }
     }
 
-    static func programExplanation(_ link: AIToolsMCPPackageLink) -> String {
+    static func programExplanation(_ link: AIToolsMCPPackageLink, _ dependents: [MCPPackageDependents.Server]) -> String {
         switch link {
         case .package(.uvTool(let name)):
-            trf("Ten serwer uruchamia program z narzędzia %@, zainstalowanego przez uv. Takich narzędzi jeszcze nie aktualizuję.", name)
+            trf("Ten serwer uruchamia program z narzędzia %@, zainstalowanego przez uv. Jego aktualizacja obejmie wszystkie serwery, które z niego korzystają: %@.", name, names(dependents))
+        case .package(let package) where dependents.count > 1:
+            trf("Ten serwer uruchamia program z pakietu %@ (%@). Korzystają z niego: %@. To jeden pakiet i jedna aktualizacja, a nowszą wersję pokażę w „Aktualizacjach”, jeśli ją znajdę.", package.name, installer(of: package), names(dependents))
         case .package(let package):
             trf("Ten serwer uruchamia program z pakietu %@ (%@). Ten pakiet sprawdzam w „Aktualizacjach” i tam pokażę nowszą wersję, jeśli ją znajdę.", package.name, installer(of: package))
         case .none(.placeNotEstablished):
@@ -184,18 +210,6 @@ private extension AIToolsMCPText {
         case .pluginList: trf("%@, lista pluginów", client)
         case .pluginServers(let plugin), .pluginManifest(let plugin): trf("%@, plugin %@", client, plugin.name)
         case .extensions: trf("%@, rozszerzenia", client)
-        }
-    }
-
-    static func name(of client: AIToolsAgent) -> String {
-        switch client {
-        case .claudeCode: "Claude Code"
-        case .claudeDesktop: "Claude Desktop"
-        case .codex: "Codex"
-        case .copilot: "GitHub Copilot"
-        case .cursor: "Cursor"
-        case .geminiCLI: "Gemini CLI"
-        case .vsCode: "VS Code"
         }
     }
 }

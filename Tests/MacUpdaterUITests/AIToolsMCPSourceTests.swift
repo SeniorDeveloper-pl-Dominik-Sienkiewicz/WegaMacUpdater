@@ -116,7 +116,43 @@ struct AIToolsMCPSourceTests {
         #expect(fixture.fingerprint() == before)
     }
 
+    @Test func twoClientsOfOnePackageShareOneOperationThatNamesBoth() throws {
+        let uv = AIToolsMCPPackage.uvTool("docs-tool"), npm = AIToolsMCPPackage.npm("notes-server")
+        let page = withLanguage(.pl) {
+            AIToolsMCPText.page([
+                Self.client(.claudeCode, [("docs", uv), ("notes", npm), ("lost", nil)]),
+                Self.client(.codex, [("search", uv), ("notes", npm)]),
+            ], areCodexPluginsRead: true)
+        }
+        let entries = page.groups.flatMap(\.entries)
+        let actions = entries.map(\.action)
+
+        let uvAction = AIToolsSourceAction.change(.update(.uvTool(name: "docs-tool")))
+        #expect(actions == [uvAction, .showUpdate(key: "n:notes-server"), nil, uvAction, .showUpdate(key: "n:notes-server")])
+        for entry in entries where entry.action == uvAction {
+            #expect(entry.explanation.contains("docs (Claude Code), search (Codex)"))
+        }
+        for entry in entries where entry.name == "notes" {
+            #expect(entry.explanation.contains("notes (Claude Code), notes (Codex)"))
+        }
+        #expect(entries.allSatisfy { $0.item == nil }, "a rule of the package stays with its own row")
+        #expect(page.summary == withLanguage(.pl) { trp("%@ serwerów", 5) })
+    }
+
     // MARK: - helpers
+
+    private static func client(
+        _ client: AIToolsAgent, _ servers: [(name: String, package: AIToolsMCPPackage?)]
+    ) -> AIToolsMCPClientServers {
+        AIToolsMCPClientServers(client: client, files: [], servers: servers.map { name, package in
+            .init(
+                server: AIToolsMCPServer(
+                    name: name, client: client, scope: .user, plugin: nil, launch: .command(program: "docs-server", target: nil)
+                ),
+                link: package.map(AIToolsMCPPackageLink.package) ?? AIToolsMCPPackageLink.none(.programMissing)
+            )
+        })
+    }
 
     private static func installNpm(_ name: String, in fixture: ClaudeProfileFixture, prefix: String = "npm") throws -> String {
         let folder = "\(prefix)/lib/node_modules/\(name)"

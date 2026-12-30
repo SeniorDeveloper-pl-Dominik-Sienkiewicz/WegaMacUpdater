@@ -9,12 +9,12 @@ public enum AIToolsProjectFolders {
         (defaults.stringArray(forKey: defaultsKey) ?? []).filter(CleanupPathText.isAbsolute).map(directory)
     }
 
-    /// Refuses what `ProtectedLocationGuard.checkSubtree` refuses, which includes a folder that
-    /// contains a protected one, so the home folder cannot be listed.
+    /// Refuses a folder that is or leads into a protected location or contains one, so the home folder
+    /// cannot be listed. A link can be changed later, so whoever reads a folder asks again.
     public static func add(
         _ url: URL, to defaults: UserDefaults, protectedLocations: ProtectedLocationGuard
     ) -> CleanupProjectRootRejection? {
-        guard (try? protectedLocations.checkSubtree(url)) != nil else { return .protectedLocation }
+        guard protectedLocations.readablePlace(of: url) != nil else { return .protectedLocation }
         let current = folders(from: defaults)
         let candidate = CleanupPathText.components(of: url.path)
         guard !current.contains(where: { CleanupPathText.components(of: $0.path) == candidate }) else {

@@ -259,6 +259,85 @@ struct AIToolsSkillsSourceTests {
         }
     }
 
+    @Test func aSkillThatAProjectHoldsNamesTheGlobalPlaceAndOffersNoUpdate() {
+        let cases: [(skills: [AIToolsSkillsFindings.Found], item: AIToolsItem)] = [
+            ([Self.found(Self.git, nil, project: "shop"), Self.found(Self.git, .claudeCode, isLink: true)], .skill(name: "review", agent: .claudeCode)),
+            ([Self.found(Self.git, nil, project: "shop"), Self.found(Self.git, .claudeCode, isLink: true, name: "bar")], .skill(name: "bar", agent: .claudeCode)),
+            ([Self.found(Self.git, nil, isLink: true, name: "foo"), Self.found(Self.git, .claudeCode, name: "bar")], .skill(name: "foo", agent: nil)),
+        ]
+        withLanguage(.pl) {
+            for (skills, item) in cases {
+                guard case .skill(let name, _) = item else { continue }
+                let entry = Self.entry(skills, .unchanged)
+                #expect(entry?.item == item)
+                #expect(entry?.name == name)
+                if skills.contains(where: { $0.project != nil }) {
+                    #expect(entry?.action == nil)
+                    #expect(entry?.explanation.contains("z projektów") == true)
+                }
+            }
+        }
+    }
+
+    @Test func twoCursorSkillsOfOneNameHaveNoItem() {
+        let entries = Self.entries(AIToolsSkillsText.page(for: AIToolsSkillsFindings(skills: [
+            Self.found(.copiedFolder, .cursor, folder: "/nowhere/first/review"),
+            Self.found(.copiedFolder, .cursor, folder: "/nowhere/second/review"),
+        ])))
+
+        #expect(entries.count == 2)
+        #expect(entries.allSatisfy { $0.item == nil && $0.action == nil })
+    }
+
+    @Test func aProjectFolderThatIsNotThereIsSaidOnceAndNotTakenForABrokenLink() async throws {
+        let fixture = try ClaudeProfileFixture("page-gone")
+        defer { fixture.tearDown() }
+
+        let reading = await Self.source(fixture, projects: [Self.url(fixture, "work/gone")]).read()
+
+        withLanguage(.pl) {
+            let notes = reading.page().notes.filter { $0.contains("gone") }
+            #expect(notes.count == 1)
+            #expect(notes.first?.contains("Nie znalazłam") == true)
+            #expect(!Self.text(reading.page()).contains("donikąd"))
+        }
+    }
+
+    @Test func aProjectFolderThatLeadsIntoAProtectedPlaceIsToldAndNotRead() async throws {
+        let fixture = try ClaudeProfileFixture("page-protected")
+        defer { fixture.tearDown() }
+        try Self.skill(fixture, "Documents/work/.claude/skills/secret")
+        try fixture.link("work", to: Self.url(fixture, "Documents/work"))
+
+        let reading = await Self.source(fixture, projects: [Self.url(fixture, "work")]).read()
+
+        withLanguage(.pl) {
+            #expect(Self.entries(reading.page()).isEmpty)
+            #expect(reading.page().notes.contains { $0.contains("work") && $0.contains("chronion") })
+        }
+    }
+
+    @Test func twoProjectsOfOneNameAreToldApart() async throws {
+        let fixture = try ClaudeProfileFixture("page-twins")
+        defer { fixture.tearDown() }
+        for parent in ["a", "b"] {
+            try fixture.link("\(parent)/shop/.claude/skills/lost", to: Self.url(fixture, "\(parent)/shop/nowhere"))
+            try fixture.write("{ ", to: "\(parent)/shop/skills-lock.json")
+        }
+
+        let projects = [Self.url(fixture, "a/shop"), Self.url(fixture, "b/shop")]
+        let reading = await Self.source(fixture, projects: projects).read()
+
+        withLanguage(.pl) {
+            let page = reading.page()
+            let entries = Self.entries(page)
+            #expect(Set(entries.map(\.id)).count == 2)
+            #expect(Set(entries.compactMap(\.detail)).count == 2)
+            #expect(page.notes.filter { $0.contains("a/shop") }.count == 1)
+            #expect(page.notes.filter { $0.contains("b/shop") }.count == 1)
+        }
+    }
+
     @Test func theSameNameInAProjectStopsNoUpdate() {
         let project = Self.found(.copiedFolder, .claudeCode, folder: "/nowhere/shop/review", project: "shop")
 
@@ -323,9 +402,12 @@ struct AIToolsSkillsSourceTests {
 
     private static func found(
         _ origin: AIToolsSkillOrigin?, _ agent: AIToolsAgent?, folder: String = "/nowhere/review",
-        isLink: Bool = false, project: String? = nil
+        isLink: Bool = false, project: String? = nil, name: String = "review"
     ) -> AIToolsSkillsFindings.Found {
-        .init(skill: AIToolsSkill(name: "review", agent: agent, origin: origin, folder: folder, isLink: isLink), project: project)
+        .init(
+            skill: AIToolsSkill(name: name, agent: agent, origin: origin, folder: folder, isLink: isLink),
+            project: project.map { URL(filePath: "/nowhere/\($0)", directoryHint: .isDirectory) }
+        )
     }
 
     /// The entry of the skill in `/nowhere/review`, which every other sample stands beside.

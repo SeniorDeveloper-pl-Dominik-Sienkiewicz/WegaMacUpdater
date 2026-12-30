@@ -16,6 +16,8 @@ public struct SkillInventory: Sendable {
     public enum Place: Equatable, Sendable {
         /// An entry of a skills folder that could not be followed to a skill.
         case entry(name: String, agent: AIToolsAgent?)
+        /// The folder the skills folders are looked for in, such as a project's.
+        case root
         /// A whole skills folder; `agent == nil` is the shared one.
         case folder(agent: AIToolsAgent?)
         case lock
@@ -29,6 +31,8 @@ public struct SkillInventory: Sendable {
         case noPermission
         case unreadable
         case unknownFormat
+        case folderNotFound
+        case protectedLocation
         /// The plugin names places of its own for skills, so its list may be incomplete.
         case otherSkillPlaces
     }
@@ -173,7 +177,11 @@ public struct SkillInventory: Sendable {
         do throws(ClaudeProfileFiles.Refusal) {
             return try files.folder(at: url.path)
         } catch {
-            report(error, at: .folder(agent: nil), into: &listing)
+            if error == .missing {
+                listing.problems.append(Problem(place: .root, reason: .folderNotFound))
+            } else {
+                report(error, at: .root, into: &listing)
+            }
             return nil
         }
     }
@@ -201,7 +209,7 @@ public struct SkillInventory: Sendable {
         case .missing:
             switch place {
             case .entry, .folder: .brokenLink
-            case .lock, .pluginList, .plugin: nil
+            case .root, .lock, .pluginList, .plugin: nil
             }
         case .noPermission: .noPermission
         case .outside: .outsideAllowedFolders

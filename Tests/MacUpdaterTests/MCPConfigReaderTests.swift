@@ -231,6 +231,18 @@ struct MCPConfigReaderTests {
         #expect(await Self.reader(fixture).geminiCLI(project: nil).state(of: .extensions) == state)
     }
 
+    @Test func geminiDoesNotFollowALinkedExtensionIntoAProtectedPlace() async throws {
+        let fixture = try ClaudeProfileFixture("mcp-gemini-protected")
+        defer { fixture.tearDown() }
+        try fixture.write(#"{ "name": "plain" }"#, to: "Documents/linked/gemini-extension.json")
+        try fixture.write(
+            #"{ "type": "link", "source": "\#(fixture.home.appending(path: "Documents/linked").path)" }"#,
+            to: ".gemini/extensions/linked/.gemini-extension-install.json"
+        )
+
+        #expect(await Self.reader(fixture).geminiCLI(project: nil).state(of: .extensions) == .incomplete)
+    }
+
     @Test func geminiDoesNotFollowALinkedExtensionOutOfTheHomeFolder() async throws {
         let fixture = try ClaudeProfileFixture("mcp-gemini-outside")
         defer { fixture.tearDown() }

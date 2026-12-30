@@ -166,6 +166,31 @@ struct SkillGitChangeProviderTests {
         #expect(sandbox.runner.requests.isEmpty)
     }
 
+    @Test func aCloneThatLiesInAProjectsSkillsFolderIsRefused() async throws {
+        let sandbox = try await SkillGitSandbox()
+        defer { sandbox.remove() }
+        try await sandbox.publish(["SKILL.md": "two\n"])
+        try sandbox.move(to: "work/app/.agents/skills/notes")
+        try FileManager.default.createSymbolicLink(
+            at: sandbox.skill, withDestinationURL: sandbox.home.appending(path: "work/app/.agents/skills/notes")
+        )
+
+        #expect(try await sandbox.finding() == .blocked(.notSupported))
+        #expect(try await sandbox.provider().state(of: SkillGitSandbox.item) != nil)
+    }
+
+    @Test func aCloneLinkedFromElsewhereIsStillUpdated() async throws {
+        let sandbox = try await SkillGitSandbox()
+        defer { sandbox.remove() }
+        try await sandbox.publish(["SKILL.md": "two\n"])
+        try sandbox.move(to: "code/notes")
+        try FileManager.default.createSymbolicLink(
+            at: sandbox.skill, withDestinationURL: sandbox.home.appending(path: "code/notes")
+        )
+
+        _ = try await sandbox.readyPlan()
+    }
+
     // MARK: - The source
 
     @Test func aRemovedSourceIsGoneAndNothingIsRemovedHere() async throws {

@@ -37,6 +37,23 @@ struct AIToolsProjectFoldersTests {
         #expect(defaults.object(forKey: AIToolsProjectFolders.defaultsKey) == nil, "a refused folder stores nothing")
     }
 
+    @Test func aFolderReachedThroughALinkIntoAProtectedPlaceIsRefused() throws {
+        let home = try CleanupTempHome()
+        try home.directory("Documents/work")
+        try home.symlink("work", to: home.url("Documents/work").path)
+        try home.directory("code/app")
+        try home.symlink("app", to: home.url("code/app").path)
+        let locations = ProtectedLocationGuard(home: home.home, mounts: LiveMountTable())
+        let (defaults, teardown) = TestDefaults.isolated("ai-tools-project-folders-link")
+        defer { teardown() }
+
+        #expect(AIToolsProjectFolders.add(home.url("work"), to: defaults, protectedLocations: locations) == .protectedLocation)
+        #expect(locations.readablePlace(of: home.url("work")) == nil)
+        #expect(locations.readablePlace(of: home.url("app"))?.path
+                == home.url("code/app").path)
+        #expect(locations.readablePlace(of: home.url("gone")) != nil)
+    }
+
     @Test func theSameFolderIsNotListedTwice() {
         let (defaults, teardown) = TestDefaults.isolated("ai-tools-project-folders-twice")
         defer { teardown() }

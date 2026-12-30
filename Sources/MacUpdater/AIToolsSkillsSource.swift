@@ -49,15 +49,20 @@ struct AIToolsSkillsSource: AIToolsSourceProviding {
         add(global, project: nil, into: &findings)
         try await addCodex(into: &findings)
 
+        let locations = ProtectedLocationGuard(home: home, mounts: LiveMountTable())
         for folder in projectFolders() {
-            let name = folder.lastPathComponent
-            let listing = try await inventory.project(at: folder)
-            addLinks(below: folder, folders: SkillInventory.skillFolders, project: name, into: &findings)
-            add(listing, project: name, into: &findings)
+            // A link on the way may have changed since the folder was chosen.
+            guard let place = locations.readablePlace(of: folder) else {
+                findings.problems.append(.init(place: .root, reason: .protectedLocation, project: folder))
+                continue
+            }
+            let listing = try await inventory.project(at: place)
+            addLinks(below: place, folders: SkillInventory.skillFolders, project: folder, into: &findings)
+            add(listing, project: folder, into: &findings)
         }
     }
 
-    private func add(_ listing: SkillInventory.Listing, project: String?, into findings: inout AIToolsSkillsFindings) {
+    private func add(_ listing: SkillInventory.Listing, project: URL?, into findings: inout AIToolsSkillsFindings) {
         findings.skills += listing.skills.map { .init(skill: $0, project: project) }
         findings.managed += listing.managed.map { .init(skill: $0, project: project) }
         for problem in listing.problems {
@@ -86,7 +91,7 @@ struct AIToolsSkillsSource: AIToolsSourceProviding {
     }
 
     private func addLinks(
-        below root: URL, folders: [(String, AIToolsAgent?)], project: String?,
+        below root: URL, folders: [(String, AIToolsAgent?)], project: URL?,
         into findings: inout AIToolsSkillsFindings
     ) {
         let location = SkillGroupsCanonicalLocation(bounds: [root.path])
@@ -111,8 +116,8 @@ struct AIToolsSkillsSource: AIToolsSourceProviding {
 
     private func states(of skills: [AIToolsSkillsFindings.Found]) async -> [String: AIToolsSkillLocalState] {
         let installs = SkillGroups(of: skills.map(\.skill)).installs
-        let checked = installs.compactMap { install -> AIToolsSkill? in
-            guard let place = install.places.first else { return nil }
+        let checked = installs.map { install -> AIToolsSkill in
+            let place = AIToolsSkillsText.place(of: install, found: skills.filter { $0.skill.folder == install.folder })
             return AIToolsSkill(
                 name: place.name, agent: place.agent, origin: AIToolsSkillsText.origin(of: install.places),
                 folder: install.folder, isLink: place.isLink

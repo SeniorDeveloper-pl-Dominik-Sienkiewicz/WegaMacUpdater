@@ -173,6 +173,14 @@ extension Translations {
             "I will not undo the last update, because I do not know what it left behind.",
         "Aktualizacji skilli z folderów Gemini CLI i Cursor jeszcze nie sprawdziłam, więc jej nie proponuję.":
             "I have not yet checked updates of skills in the folders of Gemini CLI and Cursor, so I offer none.",
+        "Katalog ze skillami":
+            "Folder with skills",
+        "Nie znalazłam tego katalogu.":
+            "I did not find this folder.",
+        "Ten katalog prowadzi do lokalizacji chronionej, więc go nie przeczytam.":
+            "This folder leads into a protected location, so I will not read it.",
+        "Pod tą nazwą są tu dwa skille i nie umiem wskazać jednego, więc nie proponuję aktualizacji.":
+            "Two skills carry this name here and I cannot point to one of them, so I offer no update.",
         "Brakuje": "Missing",
         "Po ostatniej aktualizacji brakuje tego skilla albo jego części. Mogę przywrócić wersję sprzed niej.":
             "After the last update this skill or a part of it is missing. I can put back the version from before it.",

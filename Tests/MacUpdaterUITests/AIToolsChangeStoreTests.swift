@@ -68,6 +68,40 @@ struct AIToolsChangeStoreTests {
         #expect(screen.store.phase == .idle)
     }
 
+    @Test func turningTheSectionOffEndsAPreparationAndAPreviewUnconfirmed() async {
+        let preparing = Screen(Samples.plan())
+        preparing.store.prepare(Samples.request(preparing.provider.plan))
+        let preparation = preparing.store.work
+        preparing.store.sectionSwitchedOff()
+        await preparation?.value
+        #expect(preparing.store.phase == .idle)
+
+        let shown = Screen(Samples.plan())
+        await shown.preview()
+        shown.store.sectionSwitchedOff()
+        await shown.confirm()
+        #expect(shown.store.phase == .idle)
+        #expect(shown.provider.changes == 0)
+    }
+
+    @Test func turningTheSectionOffLeavesARunAndItsResult() async {
+        let (gate, open) = AsyncStream<Never>.makeStream()
+        let screen = Screen(Samples.plan()) { _ in
+            for await _ in gate {}
+            return .done
+        }
+        await screen.preview()
+        screen.store.confirm()
+        await screen.until { $0.provider.changes == 1 }
+        screen.store.sectionSwitchedOff()
+        open.finish()
+        await screen.store.work?.value
+        #expect(screen.result?.end == .ended(.updated, command: .done))
+
+        screen.store.sectionSwitchedOff()
+        #expect(screen.result != nil)
+    }
+
     @Test func aFailedReadIsToldAndOffersNothingToConfirm() async {
         let store = AIToolsChangeStore(.init(
             finding: { _ in throw CocoaError(.fileReadNoPermission) }, run: { _, _, _ in .notStarted(.stopped) },

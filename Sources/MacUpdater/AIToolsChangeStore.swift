@@ -70,6 +70,14 @@ final class AIToolsChangeStore {
         phase = .idle
     }
 
+    /// The section was turned off: nothing may be prepared or confirmed in it. A run and its result stay.
+    func sectionSwitchedOff() {
+        switch phase {
+        case .preparing, .preview: close()
+        case .idle, .running, .ended: break
+        }
+    }
+
     private static func finding(for target: AIToolsChangeTarget, _ dependencies: Dependencies) async -> AIToolsChangeFinding {
         do {
             return try await dependencies.finding(target)

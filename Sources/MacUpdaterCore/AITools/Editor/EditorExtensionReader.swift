@@ -163,8 +163,13 @@ private extension EditorExtensionReader {
                 let path: String
             }
 
+            struct Metadata: Decodable {
+                let isApplicationScoped: Bool?
+            }
+
             let identifier: Identifier
             let version: String
+            let metadata: ClaudeTolerant<Metadata>?
             let relativeLocation: ClaudeTolerant<String>?
             let location: ClaudeTolerant<Location>?
 
@@ -180,10 +185,16 @@ private extension EditorExtensionReader {
         let removed: Set<String>
         private(set) var extensions: [EditorExtension] = []
         private(set) var unreadableCount = 0
+        /// The default list's extensions the editor shows in every profile.
+        private var forAllProfiles: [EditorExtension] = []
 
-        /// Fails, adding nothing, when `data` is no list.
+        /// Fails, adding nothing, when `data` is no list. The default list is added first.
+        ///
+        /// A profile's list is what the editor shows there: the default list's extensions for all
+        /// profiles take the place of its own copies, and its own entries marked so are skipped.
         mutating func add(_ data: Data, profile: String?, block: EditorExtensionChangeBlock?) throws {
             var listed: Set<String> = []
+            let replaced = Set(profile == nil ? [] : forAllProfiles.map { $0.id.lowercased() })
             for element in try JSONDecoder().decode([ClaudeTolerant<Entry>].self, from: data) {
                 guard let entry = element.value, let folder = entry.folder,
                       let (publisher, name) = Self.identity(entry.identifier.id),
@@ -191,20 +202,39 @@ private extension EditorExtensionReader {
                     unreadableCount += 1
                     continue
                 }
-                guard present.contains(folder), !removed.contains(folder.lowercased()) else { continue }
+                let isForAllProfiles = entry.metadata?.value?.isApplicationScoped == true
+                guard present.contains(folder), !removed.contains(folder.lowercased()),
+                      profile == nil || !(isForAllProfiles || replaced.contains(entry.identifier.id.lowercased()))
+                else { continue }
                 // Two entries of one extension would share a key; which one the editor loads is unknown.
                 guard listed.insert(entry.identifier.id.lowercased()).inserted else {
                     unreadableCount += 1
                     continue
                 }
-                extensions.append(EditorExtension(
+                let found = EditorExtension(
                     publisher: publisher,
                     name: name,
                     version: entry.version,
                     editor: editor,
                     profile: profile,
                     changeBlock: block
-                ))
+                )
+                extensions.append(found)
+                if profile == nil, isForAllProfiles { forAllProfiles.append(found) }
+            }
+            if let profile { addForAllProfiles(to: profile, block: block) }
+        }
+
+        mutating func addForAllProfiles(to profile: String, block: EditorExtensionChangeBlock?) {
+            extensions += forAllProfiles.map {
+                EditorExtension(
+                    publisher: $0.publisher,
+                    name: $0.name,
+                    version: $0.version,
+                    editor: editor,
+                    profile: profile,
+                    changeBlock: block
+                )
             }
         }
 
@@ -229,16 +259,16 @@ private extension EditorExtensionReader {
         into entries: inout Entries
     ) -> EditorExtensionProfileList {
         guard !profile.sharesDefault else { return .sharesDefault }
+        let block = Self.block(for: profile, among: profiles, editor: editor)
         do {
-            try entries.add(
-                user.extensionList(of: profile.location),
-                profile: profile.location,
-                block: Self.block(for: profile, among: profiles, editor: editor)
-            )
+            try entries.add(user.extensionList(of: profile.location), profile: profile.location, block: block)
+            return .own
+        } catch ClaudeProfileFiles.Refusal.missing {
+            // A profile nothing was installed in has no list.
+            entries.addForAllProfiles(to: profile.location, block: block)
             return .own
         } catch let refusal as ClaudeProfileFiles.Refusal {
-            // A profile nothing was installed in has no list.
-            return refusal == .missing ? .own : .unreadable(Self.failure(refusal))
+            return .unreadable(Self.failure(refusal))
         } catch {
             return .unreadable(.damagedData)
         }

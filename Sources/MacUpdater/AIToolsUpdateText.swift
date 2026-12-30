@@ -29,6 +29,41 @@ enum AIToolsUpdateText {
         return String(visible) + (scalars.count > nameLimit ? "…" : "")
     }
 
+    /// One line of other people's text, whole: tabs become spaces and every character that cannot
+    /// be seen, or changes the direction, is replaced by its code, such as ⟨U+202E⟩.
+    static func visible(_ line: String) -> String {
+        var result = String.UnicodeScalarView()
+        for scalar in line.unicodeScalars {
+            if scalar == "\t" {
+                result.append(contentsOf: "    ".unicodeScalars)
+            } else if isHidden(scalar) {
+                let code = String(scalar.value, radix: 16, uppercase: true)
+                let padding = String(repeating: "0", count: max(0, 4 - code.count))
+                result.append(contentsOf: "⟨U+\(padding)\(code)⟩".unicodeScalars)
+            } else {
+                result.append(scalar)
+            }
+        }
+        return String(result)
+    }
+
+    /// `visible(_:)` line by line, keeping the line breaks.
+    static func visibleLines(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { visible(String($0)) }
+            .joined(separator: "\n")
+    }
+
+    private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
+        // U+FE0F only picks the emoji look of the character before it.
+        if scalar == "\u{FE0F}" { return false }
+        switch scalar.properties.generalCategory {
+        case .control, .format, .lineSeparator, .paragraphSeparator, .privateUse, .surrogate, .unassigned: return true
+        default: return scalar.properties.isDefaultIgnorableCodePoint
+        }
+    }
+
     // MARK: - The sheet
 
     static func title(_ preview: AIToolsUpdatePreview) -> String {

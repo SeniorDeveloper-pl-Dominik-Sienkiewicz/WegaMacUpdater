@@ -80,6 +80,7 @@ struct AIToolsUpdatePreviewView: View {
         .font(.wega(.callout))
         if let note = AIToolsUpdateText.orderNote(for: plan) { AIToolsUpdateSentence(note) }
         changes(plan.changes)
+        AIToolsPreviewTextView(plan: plan, store: store)
         if hasUncheckedEdits {
             WegaCallout(.warning, title: AIToolsUpdateText.uncheckedEditsTitle, detail: {
                 AIToolsUpdateSentence(AIToolsUpdateText.uncheckedEditsMessage)

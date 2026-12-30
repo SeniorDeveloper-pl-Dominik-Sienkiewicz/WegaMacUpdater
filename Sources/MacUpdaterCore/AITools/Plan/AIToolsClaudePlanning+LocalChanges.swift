@@ -1,18 +1,21 @@
 import Foundation
 
 /// Compares an install with the revision it was made from, where this Mac still holds that revision:
-/// in the Git objects of a cloned catalog, or in a catalog copy stamped with that very revision.
+/// in the Git objects of a cloned catalog, or in a catalog copy stamped with that very revision. When
+/// a refresh took the revision away, what Wega saved of it before that refresh stands in.
 extension AIToolsClaudePlanning {
     private typealias Snapshots = AIToolsSkillLocalChanges
 
-    private struct Original {
-        let mode: Snapshots.FileMode
+    struct Original {
+        let mode: AIToolsSkillLocalChanges.FileMode
         let hash: String
     }
 
-    private struct NoBasis: Error {}
+    struct NoBasis: Error {}
 
-    private static let timeLimit: TimeInterval = 20
+    private struct RevisionMissing: Error {}
+
+    static let timeLimit: TimeInterval = 20
     private static let convertingAttributes = ["filter", "ident", "working-tree-encoding"]
     /// What Claude Code writes into its own copy.
     private static let ownMarks: Set<String> = [".in_use", ".orphaned_at"]
@@ -24,11 +27,16 @@ extension AIToolsClaudePlanning {
               let installed = folder(of: install), let place, let path = place.path else { return nil }
         do {
             if ClaudeCatalogCopy.isGitClone(place.folder, files: reader.files) {
-                return try await differs(installed, fromCommit: revision, at: path, in: place.folder)
+                guard let git = git() else { return nil }
+                do {
+                    return try await differs(installed, fromCommit: revision, at: path, in: place.folder, git: git)
+                } catch is RevisionMissing {
+                    return try differs(installed, fromSaved: install)
+                }
             }
-            guard let stamp = ClaudeCatalogCopy.revision(ofCatalogIn: place.folder, files: reader.files),
-                  AIToolsRevision.same(stamp, revision),
-                  let source = place.pluginFolder(files: reader.files) else { return nil }
+            guard let stamp = ClaudeCatalogCopy.revision(ofCatalogIn: place.folder, files: reader.files) else { return nil }
+            guard AIToolsRevision.same(stamp, revision) else { return try differs(installed, fromSaved: install) }
+            guard let source = place.pluginFolder(files: reader.files) else { return nil }
             let originals = try Self.files(in: source).mapValues {
                 Original(mode: $0.mode, hash: Snapshots.hex(Snapshots.blobHash($0.content)))
             }
@@ -43,20 +51,29 @@ extension AIToolsClaudePlanning {
         _ installed: ClaudeProfileFiles.Folder,
         fromCommit revision: String,
         at path: String,
-        in catalog: ClaudeProfileFiles.Folder
+        in catalog: ClaudeProfileFiles.Folder,
+        git: URL
     ) async throws -> Bool? {
-        guard let git = git() else { return nil }
-        let parts = path.split(separator: "/").filter { $0 != "." }
-        guard !CleanupPathText.isAbsolute(path), !parts.contains("..") else { return nil }
-        let folder = parts.joined(separator: "/")
-        let listing = try await answer(git, catalog, ["ls-tree", "-r", "-z", "\(revision):\(folder)"])
-        let originals = try Self.originals(listing)
+        let folder = try Self.repositoryFolder(path)
+        let originals = try await originals(in: revision, at: folder, git: git, in: catalog)
         let (edited, isCertain) = try Self.compare(installed, with: originals)
         guard !edited.isEmpty else { return isCertain ? false : nil }
-        let rewritten = edited.filter { originals[$0] != nil }
-        guard rewritten.count == edited.count else { return true }
-        let prefix = folder.isEmpty ? "" : folder + "/"
-        return try await areConverted(rewritten.map { prefix + $0 }, git: git, in: catalog) ? nil : true
+        guard edited.allSatisfy({ originals[$0] != nil }) else { return true }
+        return try await convertedPaths(edited, at: folder, git: git, in: catalog).isEmpty ? true : nil
+    }
+
+    private func differs(
+        _ installed: ClaudeProfileFiles.Folder, fromSaved install: ClaudeInstalledPlugins.Entry
+    ) throws -> Bool? {
+        guard let key = originalsKey(of: install), let saved = savedOriginals?.files(for: key) else { return nil }
+        let originals = try saved.mapValues { file in
+            guard let mode = Snapshots.FileMode(rawValue: file.mode) else { throw NoBasis() }
+            return Original(mode: mode, hash: file.hash)
+        }
+        let (edited, isCertain) = try Self.compare(installed, with: originals)
+        guard !edited.isEmpty else { return isCertain ? false : nil }
+        guard edited.allSatisfy({ saved[$0] != nil }) else { return true }
+        return edited.contains { saved[$0]?.isConverted == true } ? nil : true
     }
 
     /// `edited` holds the files whose content is not the original's and those that were added.
@@ -98,13 +115,41 @@ extension AIToolsClaudePlanning {
 
     // MARK: - Git
 
-    /// A file that Git converts, such as one in large file storage, differs from its commit untouched.
-    private func areConverted(_ paths: [String], git: URL, in repository: ClaudeProfileFiles.Folder) async throws -> Bool {
-        let output = try await answer(git, repository, ["check-attr", "-z"] + Self.convertingAttributes + ["--"] + paths)
-        let fields = output.split(separator: "\0", omittingEmptySubsequences: false)
+    /// The folder of a plugin as Git names it, from the top of the repository.
+    static func repositoryFolder(_ path: String) throws -> String {
+        let parts = path.split(separator: "/").filter { $0 != "." }
+        guard !CleanupPathText.isAbsolute(path), !parts.contains("..") else { throw NoBasis() }
+        return parts.joined(separator: "/")
+    }
+
+    /// Throws `RevisionMissing` only when Git itself says that it does not have the revision.
+    func originals(
+        in revision: String, at folder: String, git: URL, in repository: ClaudeProfileFiles.Folder,
+        within limit: TimeInterval = Self.timeLimit
+    ) async throws -> [String: Original] {
+        let listing = try await run(git, repository, ["ls-tree", "-r", "-z", "\(revision):\(folder)"], within: limit)
+        if listing.exitCode == 0 { return try Self.originals(listing.stdout) }
+        let search = try await run(git, repository, ["rev-parse", "--verify", "--quiet", "\(revision)^{commit}"], within: limit)
+        throw search.exitCode == 1 ? RevisionMissing() : NoBasis()
+    }
+
+    /// Those of `paths`, given from `folder`, that Git converts: such a file, for example one in large
+    /// file storage, differs from its commit untouched.
+    func convertedPaths(
+        _ paths: [String], at folder: String, git: URL, in repository: ClaudeProfileFiles.Folder,
+        within limit: TimeInterval = Self.timeLimit
+    ) async throws -> Set<String> {
+        let prefix = folder.isEmpty ? "" : folder + "/"
+        let command = ["check-attr", "-z"] + Self.convertingAttributes + ["--"] + paths.map { prefix + $0 }
+        let output = try await run(git, repository, command, within: limit)
+        let fields = output.stdout.split(separator: "\0", omittingEmptySubsequences: false)
         // Three fields for each path and attribute, and the empty one after the last terminator.
-        guard fields.count == paths.count * Self.convertingAttributes.count * 3 + 1 else { throw NoBasis() }
-        return stride(from: 2, to: fields.count, by: 3).contains { fields[$0] != "unspecified" && fields[$0] != "unset" }
+        guard output.exitCode == 0,
+              fields.count == paths.count * Self.convertingAttributes.count * 3 + 1 else { throw NoBasis() }
+        let converted = stride(from: 0, to: fields.count - 1, by: 3).filter {
+            fields[$0 + 2] != "unspecified" && fields[$0 + 2] != "unset"
+        }
+        return Set(converted.map { String(fields[$0].dropFirst(prefix.count)) })
     }
 
     private static func originals(_ listing: String) throws -> [String: Original] {
@@ -121,7 +166,9 @@ extension AIToolsClaudePlanning {
 
     /// Asks only what Git answers from its objects and attributes, which runs no program the
     /// repository names. No protocol is allowed, so a missing object is never fetched.
-    private func answer(_ git: URL, _ repository: ClaudeProfileFiles.Folder, _ command: [String]) async throws -> String {
+    private func run(
+        _ git: URL, _ repository: ClaudeProfileFiles.Folder, _ command: [String], within limit: TimeInterval
+    ) async throws -> ProcessResult {
         let options = [
             "--no-optional-locks", "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
             "-C", repository.path,
@@ -131,18 +178,16 @@ extension AIToolsClaudePlanning {
             arguments: options + command,
             environment: Self.environment(repository),
             inheritParentEnvironment: false,
-            timeout: Self.timeLimit,
-            idleTimeout: Self.timeLimit
+            timeout: limit,
+            idleTimeout: limit
         )
         request.standardInput = .nullDevice
         request.outputLogging = .suppressed
         request.outputDrainLimit = 2
         // A diagnostics trace would record the paths.
-        let result = try await UpdateDiagnostics.$current.withValue(nil) { [request] in
+        return try await UpdateDiagnostics.$current.withValue(nil) { [request] in
             try await runner.run(request)
         }
-        guard result.exitCode == 0 else { throw NoBasis() }
-        return result.stdout
     }
 
     private static func environment(_ repository: ClaudeProfileFiles.Folder) -> [String: String] {

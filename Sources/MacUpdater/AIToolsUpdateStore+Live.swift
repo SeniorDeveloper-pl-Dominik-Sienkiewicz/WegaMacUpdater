@@ -9,7 +9,7 @@ extension AIToolsUpdateStore {
     /// No update starts before `earlierWork` has ended.
     static func live(beside plugins: AIToolsStore, after earlierWork: @escaping @Sendable () async -> Void) -> AIToolsUpdateStore {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let planning = AIToolsClaudePlanning(home: home, git: { AIToolsSkillsSource.commandLineGit() })
+        let planning = AIToolsClaudePlanning(home: home, git: { AIToolsSkillsSource.commandLineGit() }, savedOriginals: .live())
         let admission = AIToolsAdmissionRule { await planning.facts(for: $0) }
         let executor = AIToolsPlanExecutor(.init(
             runner: ProcessRunner(),

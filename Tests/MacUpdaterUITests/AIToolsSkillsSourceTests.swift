@@ -78,7 +78,7 @@ struct AIToolsSkillsSourceTests {
         }
     }
 
-    @Test func aPluginSkillPointsToItsPluginAndUpdatingIsExplainedOnce() async throws {
+    @Test func aPluginSkillPointsToItsPluginAndACopiedFolderOffersNoUpdate() async throws {
         let fixture = try ClaudeProfileFixture("page-plugin")
         defer { fixture.tearDown() }
         let install = ".claude/plugins/cache/tools/formatter/1.0.0"
@@ -98,10 +98,8 @@ struct AIToolsSkillsSourceTests {
             #expect(entries.first { $0.name == "format" }?.action == .showPlugin(formatter))
             #expect(entries.first { $0.name == "handmade" }?.action == nil)
             #expect(entries.first { $0.name == "format" }?.explanation.contains("formatter@tools") == true)
-            let told: [String] = page.notes.filter { $0.contains("Aktualizowania skilli") }
-            #expect(told.count == 1)
-            let onRows: [AIToolsSourceEntry] = entries.filter { $0.explanation.contains("Aktualizowania skilli") }
-            #expect(onRows.isEmpty)
+            #expect(entries.first { $0.name == "handmade" }?.explanation.contains("Nie wiem, skąd wziąć nowszą wersję") == true)
+            #expect(!Self.text(page).contains("jeszcze nie obsługuję"))
         }
     }
 
@@ -183,7 +181,114 @@ struct AIToolsSkillsSourceTests {
         }
     }
 
+    // MARK: - updates
+
+    private static let cli = AIToolsSkillOrigin.skillsCLI(source: nil, folderHash: "a")
+    private static let git = AIToolsSkillOrigin.gitCopy(repository: "/nowhere/repo")
+
+    @Test(arguments: [(cli, nil), (git, nil), (git, .claudeCode)] as [(AIToolsSkillOrigin, AIToolsAgent?)])
+    func aSkillWithoutAnObstacleOffersAnUpdateAndClaimsNoNewerVersion(origin: AIToolsSkillOrigin, agent: AIToolsAgent?) {
+        withLanguage(.pl) {
+            let entry = Self.entry([Self.found(origin, agent)], .unchanged)
+            #expect(entry?.action == .change(.update(.skill(name: "review", agent: agent))))
+            #expect(entry?.explanation.contains("sprawdzę dopiero, gdy naciśniesz przycisk") == true)
+            #expect(entry?.version == nil)
+            #expect(entry?.badge?.text == "Bez zmian")
+        }
+    }
+
+    private struct Refused {
+        let skills: [AIToolsSkillsFindings.Found]
+        let state: AIToolsSkillLocalState?
+        let reason: String
+    }
+
+    @Test func aSkillWithAnObstacleOffersNoUpdateAndSaysWhy() {
+        let change = AIToolsSkillLocalState.changed([.init(path: "SKILL.md", kind: .changed)])
+        let namesake = Self.found(.copiedFolder, .claudeCode, folder: "/nowhere/own")
+        let cases: [Refused] = [
+            Refused(skills: [Self.found(.copiedFolder, .claudeCode)], state: .noBasis(.noRecord), reason: "Nie wiem, skąd wziąć"),
+            Refused(skills: [Self.found(nil, nil)], state: .noBasis(.originUnknown), reason: "Nie wiem, skąd wziąć"),
+            Refused(skills: [Self.found(Self.git, .claudeCode)], state: change, reason: "zastąpić te zmiany"),
+            Refused(skills: [Self.found(Self.cli, nil)], state: .noBasis(.differsFromRecord), reason: "Bez pewności"),
+            Refused(skills: [Self.found(Self.cli, nil)], state: nil, reason: "Bez pewności"),
+            Refused(skills: [Self.found(Self.cli, nil, project: "shop")], state: .unchanged, reason: "z projektów"),
+            Refused(skills: [Self.found(Self.git, .claudeCode, project: "shop")], state: .unchanged, reason: "z projektów"),
+            Refused(skills: [Self.found(Self.cli, .claudeCode)], state: .unchanged, reason: "poza folderem wspólnym"),
+            Refused(skills: [Self.found(Self.cli, nil), namesake], state: .unchanged, reason: "pod tą nazwą"),
+            Refused(skills: [Self.found(Self.cli, nil), Self.found(Self.cli, .codex, isLink: true)], state: .unchanged, reason: "pod tą nazwą"),
+        ]
+        withLanguage(.pl) {
+            for refused in cases {
+                let reason = refused.reason
+                let entry = Self.entry(refused.skills, refused.state)
+                #expect(entry?.action == nil, "\(reason)")
+                #expect(entry?.explanation.contains(reason) == true, "\(reason)")
+                #expect(entry?.explanation.contains("naciśniesz") == false, "\(reason)")
+            }
+        }
+    }
+
+    @Test func theSameNameInAProjectStopsNoUpdate() {
+        let project = Self.found(.copiedFolder, .claudeCode, folder: "/nowhere/shop/review", project: "shop")
+
+        let entry = Self.entry([Self.found(Self.cli, nil), project], .unchanged)
+
+        #expect(entry?.action == .change(.update(.skill(name: "review", agent: nil))))
+    }
+
+    @Test func theLastUpdateCanBeTakenBackOrThePageSaysWhyNot() {
+        let item = AIToolsItem.skill(name: "review", agent: nil)
+        let operation = UUID()
+        let broken = AIToolsSkillLocalState.noBasis(.differsFromRecord)
+        let offered = Self.entry([Self.found(Self.cli, nil)], broken, undos: [item: .offered(operation: operation)])
+        #expect(offered?.action == nil)
+        #expect(offered?.secondAction == .change(.undo(operation)))
+
+        withLanguage(.pl) {
+            let blocks: [AIToolsChangeBlock] = [.copyGone, .copyDamaged, .editedLater, .newerOperation, .permissionsChanged, .unreadable]
+            let sentences = blocks.map { block in
+                let entry = Self.entry([Self.found(Self.cli, nil)], .unchanged, undos: [item: .blocked(block)])
+                #expect(entry?.secondAction == nil)
+                return entry?.explanation ?? ""
+            }
+            #expect(Set(sentences).count == blocks.count)
+            #expect(sentences.allSatisfy { $0.contains("cofn") })
+        }
+    }
+
+    @Test func theUndoStateIsAskedForTheSkillsOfThePageAlone() async throws {
+        let fixture = try ClaudeProfileFixture("page-undo")
+        defer { fixture.tearDown() }
+        try Self.skill(fixture, ".agents/skills/placed")
+        try Self.skill(fixture, "work/shop/.claude/skills/deploy")
+        let operation = UUID()
+        var source = Self.source(fixture, projects: [Self.url(fixture, "work/shop")])
+        source.undos = { items in Dictionary(uniqueKeysWithValues: items.map { ($0, .offered(operation: operation)) }) }
+
+        let entries = Self.entries(await source.read().page())
+
+        #expect(entries.first { $0.name == "placed" }?.secondAction == .change(.undo(operation)))
+        #expect(entries.contains { $0.name == "deploy" && $0.secondAction == nil })
+    }
+
     // MARK: - helpers
+
+    private static func found(
+        _ origin: AIToolsSkillOrigin?, _ agent: AIToolsAgent?, folder: String = "/nowhere/review",
+        isLink: Bool = false, project: String? = nil
+    ) -> AIToolsSkillsFindings.Found {
+        .init(skill: AIToolsSkill(name: "review", agent: agent, origin: origin, folder: folder, isLink: isLink), project: project)
+    }
+
+    /// The entry of the skill in `/nowhere/review`, which every other sample stands beside.
+    private static func entry(
+        _ skills: [AIToolsSkillsFindings.Found], _ state: AIToolsSkillLocalState?, undos: [AIToolsItem: AIToolsSkillUndo] = [:]
+    ) -> AIToolsSourceEntry? {
+        var findings = AIToolsSkillsFindings(skills: skills, undos: undos)
+        findings.states["/nowhere/review"] = state
+        return entries(AIToolsSkillsText.page(for: findings)).first { $0.badge?.text != tr("Niesprawdzony") || skills.count == 1 }
+    }
 
     private static func source(_ fixture: ClaudeProfileFixture, projects: [URL] = []) -> AIToolsSkillsSource {
         AIToolsSkillsSource(home: fixture.home, projectFolders: { projects }, git: { nil })

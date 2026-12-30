@@ -30,6 +30,8 @@
   "googleDriveDownload": "https://www.google.com/drive/download/",
   "adobeProductCatalog": "https://prod-rel-ffc-ccm.oobesaas.adobe.com/adobe-ffc-external/core/v6/products/all?_type=xml&channel=ccm&platform=macarm64,macuniversal&productType=Desktop",
   "adobeCreativeCloud": "https://creativecloud.adobe.com/apps/all/desktop",
+  "claudeCodeUpdatePage": "https://code.claude.com/docs/en/setup#update-claude-code",
+  "codexUpdatePage": "https://learn.chatgpt.com/docs/codex/cli",
   "projectRepository": "https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater",
   "projectIssues": "https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/issues",
   "projectNewIssue": "https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/WegaMacUpdater/issues/new",

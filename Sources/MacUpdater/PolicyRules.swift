@@ -10,7 +10,8 @@ struct PolicyRulesList: View {
     var catalog: RuleCatalog?
 
     var body: some View {
-        ForEach(entries) { entry in
+        ForEach(entries) { stored in
+            let entry = AIToolsRuleText.listed(stored)
             HStack(spacing: 10) {
                 Image(systemName: Self.icon(for: entry.policy))
                     .foregroundStyle(.secondary)
@@ -18,18 +19,16 @@ struct PolicyRulesList: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(entry.displayName).font(.wega(.body, weight: .medium))
                     Text(RuleSubject.source(entry.key)).font(.wega(.caption)).foregroundStyle(.secondary)
-                    Text(Self.description(of: entry.policy))
+                    Text(AIToolsRuleText.description(of: entry))
                         .font(.wega(.subheadline))
                         .fixedSize(horizontal: false, vertical: true)
-                    if let catalog {
-                        let names = catalog.affected(by: entry)
-                        Text(names.isEmpty ? tr("Ta reguła nie ukrywa teraz żadnej aktualizacji.")
-                            : trf("Ukrywa: %@", names.joined(separator: ", ")))
-                            .font(.wega(.caption)).foregroundStyle(.secondary)
+                    if let effect = Self.effect(of: entry, catalog: catalog) {
+                        Text(effect).font(.wega(.caption)).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer()
-                Button(tr("Przywróć")) { onRestore(entry) }
+                Button(tr("Przywróć")) { onRestore(stored) }
                     .controlSize(.small)
                     .help(trf("Usuń regułę dla %@", entry.displayName))
                     .accessibilityLabel(trf("Przywróć %@", entry.displayName))
@@ -42,19 +41,21 @@ struct PolicyRulesList: View {
         }
     }
 
+    /// What the rule does beside its own words. The catalog knows apps and packages only, so it
+    /// says nothing about what a rule of an AI item hides.
+    static func effect(of entry: UpdatePolicyEntry, catalog: RuleCatalog?) -> String? {
+        if entry.key.hasPrefix("ai:") { return AIToolsRuleText.automaticUpdatesNote }
+        guard let catalog else { return nil }
+        let names = catalog.affected(by: entry)
+        return names.isEmpty ? tr("Ta reguła nie ukrywa teraz żadnej aktualizacji.")
+            : trf("Ukrywa: %@", names.joined(separator: ", "))
+    }
+
     private static func icon(for policy: UpdatePolicy) -> String {
         switch policy {
         case .ignored: return "bell.slash"
         case .pinned:  return "pin"
         case .skipped: return "forward.end"
-        }
-    }
-
-    private static func description(of policy: UpdatePolicy) -> String {
-        switch policy {
-        case .ignored:              return tr("Wszystkie wydania do usunięcia reguły")
-        case .pinned(let version):  return trf("Ukrywa wersje nowsze niż %@ do usunięcia reguły", version)
-        case .skipped(let version): return trf("Pomija tylko %@. Inne wydania są widoczne.", version)
         }
     }
 }

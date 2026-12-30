@@ -45,7 +45,7 @@ enum SidebarTab: String, Identifiable {
         case .cleanup:   return tr("Duplikaty i pozostałości")
         case .migration: return tr("Przenieś do Homebrew")
         case .inventory: return tr("Pełny obchód")
-        case .aiTools:   return tr("Pluginy Claude Code")
+        case .aiTools:   return tr("Pluginy, skille, serwery i modele")
         case .sources:   return tr("Stan źródeł")
         case .logs:      return tr("Co się działo")
         }
@@ -78,6 +78,13 @@ extension AIToolsWindowFacts {
     @MainActor
     init(_ store: AIToolsStore) {
         self.init(isVisible: store.isSectionVisible, newerPlugins: store.newerCount, hasList: store.hasList)
+    }
+
+    /// With the other sources: they keep the section visible without Claude Code, and the side
+    /// panel belongs to the open page.
+    @MainActor
+    init(_ store: AIToolsStore, sources: AIToolsSourcesStore, rules: [String: UpdatePolicyEntry] = [:]) {
+        self.init(isVisible: sources.isSectionVisible, newerPlugins: store.newerCount(after: rules), hasList: sources.hasRows)
     }
 }
 

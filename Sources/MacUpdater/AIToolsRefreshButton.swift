@@ -22,10 +22,16 @@ struct AIToolsRefreshButton: View {
         .buttonStyle(WegaSecondaryButtonStyle())
         .disabled(!control.isEnabled)
         .help(control.disabledReason ?? "")
+        .accessibilityLabel(Self.spoken(control.action, catalog: catalog.name))
         .accessibilityHint(control.disabledReason ?? "")
         .fixedSize()
         .sheet(isPresented: $isConfirming) { confirmationSheet }
         .wegaAttention(isConfirming)
+    }
+
+    /// Every row of the catalog card draws the same button, so VoiceOver also hears the name.
+    static func spoken(_ action: AIToolsRefreshControl.Action, catalog: String) -> String {
+        trf("%@: katalog %@", AIToolsCatalogText.buttonTitle(action), catalog)
     }
 
     var confirmationSheet: some View {

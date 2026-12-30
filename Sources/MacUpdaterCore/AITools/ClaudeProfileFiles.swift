@@ -1,7 +1,7 @@
 import Foundation
 
-/// The only way Wega opens a file of Claude Code's profile, `~/.claude`. Nothing here creates,
-/// changes or locks a file.
+/// The only way Wega opens a file of Claude Code's profile, `~/.claude`, or of another AI tool's
+/// folder. Nothing here creates, changes or locks a file.
 ///
 /// The profile's own files name the folders to read next, and anyone could have written them. Such
 /// a path is followed to its end without opening anything, judged, and only then opened, with no
@@ -30,7 +30,12 @@ struct ClaudeProfileFiles: Sendable {
 
     /// A folder already resolved and inside its limits; only this file can make one.
     struct Folder: Equatable, Sendable {
-        fileprivate let path: String
+        /// Absolute, with every link followed.
+        let path: String
+
+        fileprivate init(path: String) {
+            self.path = path
+        }
     }
 
     private static let sizeLimit = 16 * 1024 * 1024
@@ -39,6 +44,12 @@ struct ClaudeProfileFiles: Sendable {
 
     init(home: URL) {
         profile = home.appending(path: ".claude", directoryHint: .isDirectory).path
+    }
+
+    /// For the folder of another tool: `folder(at:)` stays inside `root`. The `Fixed` files are
+    /// Claude Code's and are not read through it.
+    init(root: URL) {
+        profile = root.path
     }
 
     /// Whether the file is there. Only "no such file or folder" says no: a place Wega may not look

@@ -19,13 +19,17 @@ public struct UpdatePolicyEntry: Codable, Equatable, Sendable, Identifiable {
     public var key: String
     public var displayName: String
     public var policy: UpdatePolicy
+    /// Makes a `pinned` rule hold exactly its version instead of being an upper limit. Only
+    /// ``AIToolsItemRules`` reads it; a rule saved without it is an upper limit.
+    public var holdsExactVersion: Bool?
 
     public var id: String { key }
 
-    public init(key: String, displayName: String, policy: UpdatePolicy) {
+    public init(key: String, displayName: String, policy: UpdatePolicy, holdsExactVersion: Bool? = nil) {
         self.key = key
         self.displayName = displayName
         self.policy = policy
+        self.holdsExactVersion = holdsExactVersion
     }
 }
 

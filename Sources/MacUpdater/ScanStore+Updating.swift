@@ -140,6 +140,7 @@ extension ScanStore {
             return
         }
 
+        let (agentCommandsBefore, mcpPackagesBefore) = await (scanAgentCommands(for: plannedItems), scanMCPPackages(for: plannedItems))
         let caskPreparation: ForegroundCaskPreparation?
         if runnableCaskNames.isEmpty {
             caskPreparation = nil
@@ -270,6 +271,7 @@ extension ScanStore {
             return
         }
 
+        let (agentCommands, mcpServers) = await (agentCommandOutcomes(for: plannedItems, since: agentCommandsBefore), mcpServerChecks(for: plannedItems, after: run.summary, since: mcpPackagesBefore))
         let confirmed = await rescanAfterUpdate(verificationItems, operationLease: operationLease)
 
         // The rescan is the last phase an item has to clear: whatever the tool claimed, an
@@ -289,7 +291,7 @@ extension ScanStore {
         report(run: run, planned: plannedItems,
                caskOperationID: caskPreparation?.operation.operation.id,
                caskAppPaths: (caskPreparation?.appPaths ?? [:]).merging(replacementPaths) { first, _ in first },
-               replacementOperations: replacementOperations)
+               replacementOperations: replacementOperations, agentCommands: agentCommands, mcpServers: mcpServers)
         finishReplacementSelection(replacementRows)
         // LT-01 — the run's committed snapshots are the undo section's content.
         refreshUndoableUpdates()
@@ -348,13 +350,15 @@ extension ScanStore {
     /// row and a banner), and the banners whose button fixes a failure. A changed publisher
     /// waits in the report; `closeRunReport()` raises its sticky banner if it is still unsettled.
     func report(run: UpdateRunOutcome, planned: [OutdatedItem], caskOperationID: UUID? = nil,
-                caskAppPaths: [String: URL] = [:], replacementOperations: [String: UUID] = [:]) {
+                caskAppPaths: [String: URL] = [:], replacementOperations: [String: UUID] = [:],
+                agentCommands: [String: AgentCLIUpdateCheck.Outcome] = [:],
+                mcpServers: [String: MCPPackageUpdateCheck] = [:]) {
         let summary = run.summary
         let report = UpdateRunReport.make(
             planned: planned, summary: summary,
             skippedKeys: updateInterruption.skippedKeys, heldForPasswordKeys: heldForPasswordKeys,
             heldForSafetyKeys: heldForSafetyKeys, appStoreHandoffs: appStoreHandoffs,
-            wasStopped: updateInterruption.didSkipWork,
+            agentCommands: agentCommands, mcpServers: mcpServers, wasStopped: updateInterruption.didSkipWork,
             startedAt: runBoard.startedAt, finishedAt: dependencies.now(),
             caskOperationID: caskOperationID, caskAppPaths: caskAppPaths,
             replacementOperations: replacementOperations, stillOutdatedKeys: stillOutdatedKeys,
@@ -430,6 +434,12 @@ extension ScanStore {
             emitActivitySignal(.idle)
             emitWegaState(WegaState(pose: .sad, line: tr("Zmienił się podpis producenta")))
             WegaLog.warning(.homebrew, "Zmienił się podpis producenta")
+            return
+        }
+        if report.agentCommandReviewOnly {
+            emitActivitySignal(.idle)
+            emitWegaState(WegaState(pose: .watching, line: report.statusTitle))
+            WegaLog.warning(.homebrew, report.failureLogLinesBeyondTheSummary.joined(separator: "\n"))
             return
         }
         if interrupted && summary.allItemsUpgraded { return }

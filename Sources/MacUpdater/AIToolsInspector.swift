@@ -1,25 +1,28 @@
 import SwiftUI
 import MacUpdaterCore
 
-/// The side panel of the AI Tools section: the selected plugin's details. It offers no way to install,
-/// update or switch a plugin.
-struct AIToolsInspector<RefreshArea: View>: View {
+/// The side panel of the AI Tools section: the selected plugin's details. What can be done with it is
+/// handed in; nothing here installs or switches a plugin.
+struct AIToolsInspector<UpdateArea: View, RefreshArea: View>: View {
     private let result: AIToolsCheckResult
     private let isCurrent: Bool
     private let selection: AIToolsPluginID?
     private let now: Date
     private let chip: (AIToolsPlugin) -> AIToolsChip
+    private let updateArea: (AIToolsPlugin) -> UpdateArea
     private let refreshArea: (AIToolsCatalog) -> RefreshArea
 
     /// The chip and the refresh area are handed in, so the panel says what the row and the catalog card say.
     init(result: AIToolsCheckResult, isCurrent: Bool, selection: AIToolsPluginID?, now: Date,
          chip: @escaping (AIToolsPlugin) -> AIToolsChip,
+         @ViewBuilder updateArea: @escaping (AIToolsPlugin) -> UpdateArea,
          refreshArea: @escaping (AIToolsCatalog) -> RefreshArea) {
         self.result = result
         self.isCurrent = isCurrent
         self.selection = selection
         self.now = now
         self.chip = chip
+        self.updateArea = updateArea
         self.refreshArea = refreshArea
     }
 
@@ -50,11 +53,7 @@ struct AIToolsInspector<RefreshArea: View>: View {
                 .accessibilityAddTraits(.isHeader)
             rows(AIToolsDetailsText.contents(plugin.contents))
             Divider()
-            let note = tr("Wega jeszcze nie aktualizuje pluginów. Zrobisz to w Claude Code, w menu /plugin.")
-            // A word joiner keeps the command in one piece when the line breaks.
-            Text(note.replacingOccurrences(of: "/plugin", with: "/\u{2060}plugin"))
-                .accessibilityLabel(note)
-                .foregroundStyle(.secondary)
+            updateArea(plugin)
             if let catalog {
                 refreshArea(catalog)
             }

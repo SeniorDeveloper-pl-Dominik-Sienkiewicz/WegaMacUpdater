@@ -38,6 +38,13 @@ final class ProcessOutputPolicyTests: XCTestCase {
         XCTAssertEqual(detail.fields.first { $0.key == "exit" }?.value, "1")
     }
 
+    func testSuppressedLoggingKeepsArgumentsOutOfTheExitDetail() {
+        let detail = ProcessRunner.exitLogDetail(
+            command: "git -C /Users/me/private-project ls-tree", exitCode: 128, stderr: "", logging: .suppressed)
+        XCTAssertTrue(detail.fields.contains { $0.value == "git" })
+        XCTAssertFalse(detail.fields.contains { $0.value.contains("private-project") })
+    }
+
     func testFullLoggingKeepsStderrInTheExitDetail() {
         let detail = ProcessRunner.exitLogDetail(
             command: "brew", exitCode: 1, stderr: "Error: x", logging: .full)

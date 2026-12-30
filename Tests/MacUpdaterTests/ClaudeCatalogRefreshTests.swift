@@ -155,6 +155,33 @@ struct ClaudeCatalogRefreshTests {
         }
     }
 
+    @Test func whatHasToHappenBeforeARefreshEndsBeforeTheCommandStarts() async {
+        let steps = Mutex<[String]>([])
+        let runner = FakeRefreshRunner { _ in
+            steps.withLock { $0.append("command") }
+            return ProcessResult(exitCode: 0, stdout: Self.ok, stderr: "")
+        }
+        func refresh(_ before: @escaping @Sendable () -> Void = {}) -> ClaudeCatalogRefresh {
+            ClaudeCatalogRefresh(
+                runner: runner, home: URL(filePath: "/sample/home"), locateCommand: { Self.command },
+                knownCatalogs: { [AIToolsKnownCatalog(name: "sample-tools", refreshBlock: nil)] }, environment: [:],
+                beforeRefresh: { catalog in
+                    steps.withLock { $0.append(catalog) }
+                    before()
+                }
+            )
+        }
+
+        #expect(await refresh().refresh(catalog: "sample-tools") == .ended(.done))
+        #expect(await refresh().refresh(catalog: "unlisted") == .ended(.unknownCatalog))
+        let stopped = await Task {
+            await refresh { withUnsafeCurrentTask { $0?.cancel() } }.refresh(catalog: "sample-tools")
+        }.value
+
+        #expect(stopped == .ended(.stopped))
+        #expect(steps.withLock { $0 } == ["sample-tools", "command", "sample-tools"])
+    }
+
     @MainActor
     @Test func neitherTheAnswerTextNorTheErrorOutputReachesTheLog() async {
         let secret = "https://git.example.com/private-token.git"

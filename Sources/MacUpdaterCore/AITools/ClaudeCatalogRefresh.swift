@@ -16,20 +16,25 @@ public struct ClaudeCatalogRefresh: AIToolsRefreshing {
     private let locateCommand: @Sendable () -> URL?
     private let knownCatalogs: @Sendable () async -> [AIToolsKnownCatalog]
     private let environment: [String: String]
+    private let beforeRefresh: @Sendable (String) async -> Void
 
     /// `environment` is Wega's own; only the variables the command needs are taken from it.
+    /// `beforeRefresh` gets the catalog's name while its old copy is still there, and the command
+    /// starts once it returns.
     public init(
         runner: any ProcessRunning,
         home: URL,
         locateCommand: @escaping @Sendable () -> URL?,
         knownCatalogs: @escaping @Sendable () async -> [AIToolsKnownCatalog],
-        environment: [String: String]
+        environment: [String: String],
+        beforeRefresh: @escaping @Sendable (String) async -> Void = { _ in }
     ) {
         self.runner = runner
         self.home = home
         self.locateCommand = locateCommand
         self.knownCatalogs = knownCatalogs
         self.environment = environment
+        self.beforeRefresh = beforeRefresh
     }
 
     public func refresh(catalog: String) async -> AIToolsRefreshEnd {
@@ -77,6 +82,8 @@ public struct ClaudeCatalogRefresh: AIToolsRefreshing {
         guard let known = catalogs.first(where: { $0.name == catalog }) else { return .ended(.unknownCatalog) }
         guard AIToolsCatalogName.isAccepted(catalog), known.refreshBlock == nil else { return .notStarted }
 
+        await beforeRefresh(catalog)
+        guard !Task.isCancelled else { return .ended(.stopped) }
         return .ended(try await run(command, catalog: catalog))
     }
 
@@ -98,7 +105,7 @@ public struct ClaudeCatalogRefresh: AIToolsRefreshing {
         var request = ProcessRequest(
             executableURL: command,
             arguments: ["plugin", "marketplace", "update", catalog, "--json"],
-            environment: commandEnvironment(command),
+            environment: ClaudeCommandEnvironment.variables(for: command, home: home, own: environment),
             inheritParentEnvironment: false,
             timeout: Self.timeLimit,
             idleTimeout: Self.timeLimit
@@ -108,19 +115,6 @@ public struct ClaudeCatalogRefresh: AIToolsRefreshing {
         // A helper the command leaves behind must not keep the refresh running.
         request.outputDrainLimit = 2
         return request
-    }
-
-    private func commandEnvironment(_ command: URL) -> [String: String] {
-        let passed = ["USER", "LOGNAME", "TMPDIR", "LANG", "SSH_AUTH_SOCK"]
-        var result = environment.filter { passed.contains($0.key) }
-        result["HOME"] = home.path
-        result["PATH"] = "\(command.deletingLastPathComponent().path):\(SystemPaths.homebrewProcessPath)"
-        result["GIT_TERMINAL_PROMPT"] = "0"
-        result["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
-        result["DISABLE_TELEMETRY"] = "1"
-        result["DISABLE_ERROR_REPORTING"] = "1"
-        result["DISABLE_AUTOUPDATER"] = "1"
-        return result
     }
 
     private static func outcome(of result: ProcessResult) -> AIToolsRefreshOutcome {

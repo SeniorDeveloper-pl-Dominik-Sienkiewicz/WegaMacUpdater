@@ -52,6 +52,8 @@ final class AIToolsStore {
     @ObservationIgnored var endedRefresh: AIToolsRefreshEnd?
     /// The number taken when the switch was last turned off; a refresh confirmed before it is dropped.
     @ObservationIgnored private(set) var switchedOffRun = 0
+    /// Called each time the user switches the section on.
+    @ObservationIgnored var whenSwitchedOn: @MainActor () -> Void = {}
     @ObservationIgnored private var subscriptions: [AnyCancellable] = []
 
     private let reader: any AIToolsReading
@@ -116,6 +118,11 @@ final class AIToolsStore {
     /// The one number for the sidebar and the menu bar. A previous result gives none.
     var newerCount: Int { age == .current ? result?.newerCount ?? 0 : 0 }
 
+    /// The saved switch, for a part of Wega that has no store.
+    static func isSwitchedOff(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: settingKey) as? Bool == false
+    }
+
     var isSectionVisible: Bool { setting == true || isClaudeCodeFound }
 
     var hasList: Bool { section == .list }
@@ -143,6 +150,7 @@ final class AIToolsStore {
         defaults.set(on, forKey: Self.settingKey)
         setting = on
         if on {
+            whenSwitchedOn()
             startCheck()
         } else {
             switchedOffRun = replaceRunningCheck()

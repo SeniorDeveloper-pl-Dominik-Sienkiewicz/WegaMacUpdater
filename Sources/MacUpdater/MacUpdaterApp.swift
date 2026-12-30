@@ -34,7 +34,13 @@ struct WegaMacUpdaterApp: App {
     /// The plugins of Claude Code, one store for every scene. It looks for Claude Code while it is
     /// created, so the first frame already knows whether „Narzędzia AI” is visible.
     @State private var aiTools = AIToolsStore.shared
-    private var plugins: AIToolsWindowFacts { AIToolsWindowFacts(aiTools) }
+    /// The other sources of „Narzędzia AI”, read only from their own pages.
+    @State private var aiToolsSources = LivePluginUpdates.sources
+    /// Updates of plugins. Nothing starts without a confirmed preview.
+    @State private var aiToolsUpdates = LivePluginUpdates.store
+    /// Updates of skills, uv tools and models, and their undo. Nothing starts without a confirmed preview.
+    @State private var aiToolsChanges = LivePluginUpdates.changes
+    private var plugins: AIToolsWindowFacts { AIToolsWindowFacts(aiTools, sources: aiToolsSources, rules: policies.entries) }
 
     // Deliberately no `init()`. The askpass helper and the sudo shim used to be written into
     // Application Support here, on every launch, before the user had authorised anything.
@@ -47,6 +53,9 @@ struct WegaMacUpdaterApp: App {
                 .environmentObject(model)
                 .environment(localization)
                 .environment(aiTools)
+                .environment(aiToolsSources)
+                .environment(aiToolsUpdates)
+                .environment(aiToolsChanges)
                 .environmentObject(policies)
                 .environmentObject(scan)
                 .environmentObject(inventory)
@@ -86,6 +95,7 @@ struct WegaMacUpdaterApp: App {
                 .environmentObject(model)
                 .environment(localization)
                 .environment(aiTools)
+                .environment(aiToolsSources)
                 .environmentObject(policies)
                 .id(localization.language)
                 .tint(Color.wegaHoney)
@@ -205,13 +215,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `UpgradeMutex` is owned by the upgrade paths (`ScanStore.runUpdate` and the
     /// background round) and only exposes a boolean, so it joins the guard as a probe.
     private func registerMutationSources() {
-        MutationGuard.shared.addProbe(tr("aktualizacja Homebrew")) { UpgradeMutex.shared.isBusy }
+        MutationGuard.shared.addProbe(tr("aktualizacja programów lub pluginów")) { UpgradeMutex.shared.isBusy }
     }
 
     /// One plugin check now, then one beside every app check, in the window or in the background. The
     /// connection is made here and not in `MenuBarAgent`, so an agent built by a test reads no profile.
     /// It waits for neither a window nor the first-run guide, because it only reads files.
     private func startPluginChecks() {
+        LivePluginUpdates.settleInterrupted()
         let agent = MenuBarAgent.shared
         AIToolsStore.shared.start(following: [
             agent.$isChecking.eraseToAnyPublisher(),
@@ -274,4 +285,31 @@ extension NotificationRouter {
     /// The plugins row of the menu bar panel: brings the window to „Narzędzia AI”.
     @MainActor
     func openAITools() { route(to: .aiTools) }
+}
+
+/// The stores of „Narzędzia AI” and one settling for the whole launch, however often SwiftUI makes the
+/// `App` value.
+@MainActor
+private enum LivePluginUpdates {
+    static let store = AIToolsUpdateStore.live(beside: AIToolsStore.shared, after: { await settling.wait() })
+    static let sources = AIToolsSourcesStore.live(beside: AIToolsStore.shared, undos: live.undos)
+    static let changes = live.store(after: { await settling.wait() }, readAgain: { sources.checkAgain($0) })
+    private static let live = AIToolsLiveChanges()
+    private static let settling = makeSettling()
+
+    private static func makeSettling() -> AIToolsSettling {
+        AIToolsSettling(
+            settle: {
+                await AIToolsUpdateStore.settleInterrupted()
+                await live.settleInterrupted()
+            },
+            removeOldCopies: { await live.removeOldCopies() }
+        )
+    }
+
+    /// Called after a second copy of Wega has quit, so an update of the running copy is left alone.
+    static func settleInterrupted() {
+        AIToolsStore.shared.whenSwitchedOn = { settling.switchedOn() }
+        settling.start(isSwitchedOff: AIToolsStore.shared.setting == false)
+    }
 }

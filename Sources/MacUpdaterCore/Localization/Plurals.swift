@@ -275,6 +275,46 @@ public enum Plurals {
             many: "%@ poleceń"
         ),
         // AI Tools — counts of Claude Code plugins, and the age of a catalog.
+        "%@ skilli": PluralForms(
+            one:  "%@ skill",
+            few:  "%@ skille",
+            many: "%@ skilli"
+        ),
+        "%@ programów": PluralForms(
+            one:  "%@ program",
+            few:  "%@ programy",
+            many: "%@ programów"
+        ),
+        "%@ rozszerzeń": PluralForms(
+            one:  "%@ rozszerzenie",
+            few:  "%@ rozszerzenia",
+            many: "%@ rozszerzeń"
+        ),
+        "%@ serwerów": PluralForms(
+            one:  "%@ serwer",
+            few:  "%@ serwery",
+            many: "%@ serwerów"
+        ),
+        "%@ modeli": PluralForms(
+            one:  "%@ model",
+            few:  "%@ modele",
+            many: "%@ modeli"
+        ),
+        "%@ kopii": PluralForms(
+            one:  "%@ kopia",
+            few:  "%@ kopie",
+            many: "%@ kopii"
+        ),
+        "%@ plików": PluralForms(
+            one:  "%@ plik",
+            few:  "%@ pliki",
+            many: "%@ plików"
+        ),
+        "%@ pozycji": PluralForms(
+            one:  "%@ pozycja",
+            few:  "%@ pozycje",
+            many: "%@ pozycji"
+        ),
         "%@ pluginów": PluralForms(
             one:  "%@ plugin",
             few:  "%@ pluginy",
@@ -528,6 +568,46 @@ public enum Plurals {
             many: "%@ commands"
         ),
         // AI Tools — counts of Claude Code plugins, and the age of a catalog.
+        "%@ skilli": PluralForms(
+            one:  "%@ skill",
+            few:  "%@ skills",
+            many: "%@ skills"
+        ),
+        "%@ programów": PluralForms(
+            one:  "%@ program",
+            few:  "%@ programs",
+            many: "%@ programs"
+        ),
+        "%@ rozszerzeń": PluralForms(
+            one:  "%@ extension",
+            few:  "%@ extensions",
+            many: "%@ extensions"
+        ),
+        "%@ serwerów": PluralForms(
+            one:  "%@ server",
+            few:  "%@ servers",
+            many: "%@ servers"
+        ),
+        "%@ modeli": PluralForms(
+            one:  "%@ model",
+            few:  "%@ models",
+            many: "%@ models"
+        ),
+        "%@ kopii": PluralForms(
+            one:  "%@ copy",
+            few:  "%@ copies",
+            many: "%@ copies"
+        ),
+        "%@ plików": PluralForms(
+            one:  "%@ file",
+            few:  "%@ files",
+            many: "%@ files"
+        ),
+        "%@ pozycji": PluralForms(
+            one:  "%@ item",
+            few:  "%@ items",
+            many: "%@ items"
+        ),
         "%@ pluginów": PluralForms(
             one:  "%@ plugin",
             few:  "%@ plugins",

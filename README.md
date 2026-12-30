@@ -52,7 +52,7 @@ flowchart LR
     updaters["Vendor updaters<br/>the app itself, Toolbox,<br/>Creative Cloud, MAU"]
     support[("Application Support<br/>last scan, operation journal,<br/>rollback clones")]
     claude[("Claude Code files<br/>~/.claude: plugins, catalogs, settings")]
-    claudeCLI["claude CLI<br/>plugin marketplace update"]
+    claudeCLI["claude CLI<br/>catalog refresh, plugin update"]
 
     user -->|"Scan, Update, Cleanup"| app
     app -->|"Swift calls"| core
@@ -74,7 +74,9 @@ Wega still scans and runs Homebrew; the helper adds a root fallback for restorin
 a headless install of Wega's own `.pkg`, moving a root-owned app to the Trash and the Touch ID
 setting for `sudo`. The shim and the password dialog are used only while Touch ID for `sudo`
 is off. Logs and the JSONL diagnostic traces live in `~/Library/Logs/WegaMacUpdater/`. The Claude Code
-plugin check only reads `~/.claude`; its one command is the catalog refresh that you confirm.
+plugin check only reads `~/.claude`. Two `claude` commands change anything there, a catalog refresh and
+a plugin update, and each runs only after you confirm it. The other AI Tools pages read local data until you
+confirm an update of one skill, one `uv` tool or one Ollama model.
 
 ## How a scan works
 
@@ -121,7 +123,8 @@ menu-bar check never runs it.
 | <img src="https://cdn.simpleicons.org/github/181717/ffffff" alt="GitHub" height="16"> GitHub | Releases and signed catalog | GitHub Releases API and raw catalog endpoint |
 | <img src="https://cdn.simpleicons.org/jetbrains/000000/ffffff" alt="JetBrains" height="16"> JetBrains | IDE updates | Release API and Toolbox handoff |
 | Sparkle and vendor feeds | Versions and vendor handoffs | HTTPS appcasts and [release API contracts](docs/architecture/release-api-contracts.md) |
-| Claude Code | Installed plugins and catalog versions | Local profile files and [confirmed catalog refresh](USER_GUIDE.md#claude-code-plugins) |
+| Claude Code | Installed plugins, catalog versions and plugin updates | Local profile files and [confirmed `claude` commands](USER_GUIDE.md#claude-code-plugins) |
+| Other AI tools | Skills, agent programs, Codex plugins, Gemini CLI extensions, editor extensions, MCP servers and Ollama models | [Local data and confirmed single updates](USER_GUIDE.md#other-ai-tools) |
 
 ## License
 

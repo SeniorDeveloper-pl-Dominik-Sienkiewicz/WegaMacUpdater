@@ -50,6 +50,29 @@ struct OllamaChangeProviderTests {
         return plan
     }
 
+    // MARK: - The address
+
+    @Test func theDownloadIsAskedOfTheServerThatOllamaIsSetTo() async {
+        let stream = StubOllamaStream([#"{"status":"success"}"#])
+        let pull = OllamaPull(transport: stream, address: { URL(string: "http://127.0.0.1:4567") })
+
+        let end = await pull.run(model: Self.name, expected: []) { _ in }
+
+        #expect(end == .done)
+        #expect(stream.requests.map(\.url?.absoluteString) == ["http://127.0.0.1:4567/api/pull"])
+    }
+
+    @Test(arguments: ["http://192.168.1.5:11434", nil])
+    func noDownloadIsAskedOfAnotherComputer(address: String?) async {
+        let stream = StubOllamaStream([#"{"status":"success"}"#])
+        let pull = OllamaPull(transport: stream, address: { address.flatMap(URL.init(string:)) })
+
+        let end = await pull.run(model: Self.name, expected: []) { _ in }
+
+        #expect(end == .couldNotStart)
+        #expect(stream.requests.isEmpty)
+    }
+
     // MARK: - The read before a change
 
     @Test func aDifferentDigestInTheRegistryIsTheCandidate() async throws {

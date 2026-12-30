@@ -29,7 +29,6 @@ public enum AIToolsChangeMethod: CaseIterable, Equatable, Sendable {
     case git
     case uv
     case ollama
-    case geminiCLI
     /// Puts back the private copy made before an earlier change.
     case restore
 }

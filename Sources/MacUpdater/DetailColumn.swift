@@ -60,6 +60,7 @@ struct DetailColumn: View {
     @State private var selectedAIToolsEntry: String?
     /// The key „Pokaż aktualizację” last asked for; the panel says why there was no row to show.
     @State private var askedUpdateKey: String?
+    @State private var refusedEditor: (action: AIToolsSourceAction, reason: String)?
     @State private var diagnostics: HistoryDiagnostics?
     @State private var inventorySearch: String?
     @State private var updatesSearch = ""
@@ -225,7 +226,10 @@ struct DetailColumn: View {
             WorkspaceURLOpener().open(url)
         case .openInEditor(let editor, let extensionID):
             if let reason = AIToolsEditorOpener().open(editor, extensionID: extensionID) {
+                refusedEditor = (action, reason)
                 LiveAccessibilityAnnouncer().announce(reason)
+            } else {
+                refusedEditor = nil
             }
         case .change(let target):
             guard case .source(let source) = sources.page else { return }
@@ -237,6 +241,7 @@ struct DetailColumn: View {
 
     /// Asked again on every draw, so the text leaves once „Aktualizacje” has the row.
     private func missingUpdateReason(for action: AIToolsSourceAction) -> String? {
+        if let refusedEditor, refusedEditor.action == action { return refusedEditor.reason }
         guard case .showUpdate(let key) = action, key == askedUpdateKey else { return nil }
         return AIToolsUpdateRow(key: key, in: scan).reason
     }

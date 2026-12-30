@@ -27,17 +27,22 @@ public struct OllamaPull: Sendable {
 
     private let transport: any OllamaPullTransport
     private let clock: OllamaPullClock
+    private let address: @Sendable () async -> URL?
 
-    public init(transport: any OllamaPullTransport = OllamaPullConnection(), clock: OllamaPullClock = .awake()) {
+    public init(
+        transport: any OllamaPullTransport = OllamaPullConnection(), clock: OllamaPullClock = .awake(),
+        address: @escaping @Sendable () async -> URL? = { OllamaModelLister.defaultAddress }
+    ) {
         self.transport = transport
         self.clock = clock
+        self.address = address
     }
 
     func run(
         model: String, expected: [OllamaTransferCost.Layer],
         progress: @escaping @Sendable (AIToolsTransferProgress) -> Void
     ) async -> AIToolsChangeCommandEnd {
-        guard let request = Self.request(model: model) else { return .couldNotStart }
+        guard let request = Self.request(model: model, at: await address()) else { return .couldNotStart }
         guard !Task.isCancelled else { return .stopped }
         let watch = SharedWatch(OllamaPullWatch(expected: expected, startedAt: clock.now()))
         return await withTaskGroup(of: AIToolsChangeCommandEnd?.self) { group in
@@ -49,9 +54,9 @@ public struct OllamaPull: Sendable {
         }
     }
 
-    /// The loopback address is fixed, so no setting can send the request to another computer.
-    private static func request(model: String) -> URLRequest? {
-        guard let url = OllamaModelLister.defaultAddress?.appending(path: "api/pull"),
+    /// Only a loopback address passes, so no setting can send the request to another computer.
+    private static func request(model: String, at address: URL?) -> URLRequest? {
+        guard let url = OllamaModelLister.url("/api/pull", at: address),
               let body = try? JSONEncoder().encode(Body(model: model, stream: true)) else { return nil }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"

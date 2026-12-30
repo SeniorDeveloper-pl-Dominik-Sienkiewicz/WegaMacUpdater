@@ -109,9 +109,15 @@ enum AIToolsChangeText {
         switch method {
         case .ollama:
             tr("Ollama pobierze ten model jeszcze raz pod tym samym tagiem. Nikt nie powie z góry, ile to danych. Ja nie ładuję modelu do pamięci i niczego nie usuwam.")
-        case .skillsCLI, .git, .uv, .geminiCLI, .restore:
+        case .skillsCLI, .git, .uv, .restore:
             nil
         }
+    }
+
+    /// A download of unknown size cannot be held against the free space.
+    static func unknownSpace(_ plan: AIToolsChangePlan) -> String? {
+        guard plan.consents.contains(.unknownTransferSize) else { return nil }
+        return tr("Nie sprawdzam też, czy starczy miejsca, bo nie wiem, ile będzie danych.")
     }
 
     /// Whether the change can be taken back. Only a plan that names what to copy may promise it.
@@ -148,6 +154,13 @@ enum AIToolsChangeText {
     }
 
     // MARK: - Why nothing changes
+
+    /// Only a model is postponed here, and its disk is unknown when its folder is.
+    private static func postponement(_ reason: PostponeReason) -> String {
+        reason == .diskSpaceUnknown
+            ? tr("Nie wiem, gdzie Ollama trzyma modele albo ile jest tam miejsca, więc nie zaczynam.")
+            : reason.localizedMessage
+    }
 
     /// Why there is nothing to confirm; `nil` for a plan.
     static func obstacle(_ preview: AIToolsChangePreview) -> String? {
@@ -203,7 +216,7 @@ enum AIToolsChangeText {
         case .ownVariant:
             tr("To Twój własny wariant modelu. Pod tą nazwą mógłby przyjść inny model i go zastąpić, więc go nie pobieram.")
         case .postponed(let reasons):
-            ([tr("Odkładam pobieranie.")] + reasons.map(\.localizedMessage)).joined(separator: " ")
+            ([tr("Odkładam pobieranie.")] + reasons.map(postponement)).joined(separator: " ")
         case .copyTooLarge, .noSpaceForCopy, .copyNotVerified:
             withoutCopy(block)
         case .copyGone, .copyDamaged, .resultUnknown, .editedLater, .newerOperation, .permissionsChanged:

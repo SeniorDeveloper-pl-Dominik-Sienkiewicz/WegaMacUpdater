@@ -62,7 +62,7 @@ struct AIToolsProjectFoldersCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     WegaCardHeader(
                         icon: "folder.badge.gearshape", title: tr("Skille z projektów"),
-                        caption: tr("Czytam tylko katalogi, które tu dodasz: skille w .agents/skills i .claude/skills oraz plik skills-lock.json. Projektów w podkatalogach nie szukam i niczego w projekcie nie zmieniam. Lokalizacje chronione (Dokumenty, Biurko, Pobrane, iCloud) odrzucam.")
+                        caption: tr("Czytam tylko katalogi, które tu dodasz: skille w .agents, .claude, .gemini i .cursor oraz plik skills-lock.json. Projektów w podkatalogach nie szukam i niczego w projekcie nie zmieniam. Lokalizacje chronione (Dokumenty, Biurko, Pobrane, iCloud) odrzucam.")
                     )
 
                     VStack(alignment: .leading, spacing: 12) {

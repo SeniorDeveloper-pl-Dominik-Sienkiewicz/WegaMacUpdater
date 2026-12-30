@@ -14,13 +14,16 @@ struct AIToolsLiveChanges {
         copies = AIToolsRecoveryCopies(history: AIToolsUpdateStore.journal)
         restore = AIToolsRestoreProvider(copies: copies, history: AIToolsUpdateStore.journal, home: home)
         uvTools = UVToolChangeProvider(.init(runner: ProcessRunner(), home: home, environment: environment))
+        let ollama: @Sendable () async -> URL? = { await OllamaSettings.live().address }
         providers = AIToolsChangeProviders(
             skillsCLI: SkillCLIChangeProvider(.init(
                 runner: ProcessRunner(), home: home, environment: environment,
                 searchPath: { await AIToolsAgentCLISource.loginShellSearchPath(home: home) }
             )),
             gitCopies: SkillGitChangeProvider(home: home, git: AIToolsSkillsSource.commandLineGit()),
-            uvTools: uvTools, models: OllamaChangeProvider(), restore: restore
+            uvTools: uvTools,
+            models: OllamaChangeProvider(lister: OllamaModelLister(address: ollama), pull: OllamaPull(address: ollama)),
+            restore: restore
         )
     }
 

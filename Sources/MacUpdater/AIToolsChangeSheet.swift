@@ -126,6 +126,7 @@ struct AIToolsChangePreviewView: View {
         .font(.wega(.callout))
         if let unknown = AIToolsChangeText.unknownNow(plan) { AIToolsUpdateSentence(unknown) }
         if let download = AIToolsChangeText.download(plan.method) { AIToolsUpdateSentence(download) }
+        if let unknown = AIToolsChangeText.unknownSpace(plan) { AIToolsUpdateSentence(unknown) }
         if let reach = AIToolsChangeText.reach(plan.item) { AIToolsUpdateSentence(reach) }
         if plan.recovery == nil {
             WegaCallout(.warning, title: tr("Bez drogi powrotnej"), detail: {

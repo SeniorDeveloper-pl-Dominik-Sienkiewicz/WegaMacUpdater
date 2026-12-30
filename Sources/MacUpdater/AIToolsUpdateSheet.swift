@@ -57,7 +57,6 @@ struct AIToolsUpdateSheet: View {
         } buttons: {
             Button(tr("Zatrzymaj")) { store.stop() }
                 .buttonStyle(WegaSecondaryButtonStyle())
-                .keyboardShortcut(.cancelAction)
                 .disabled(isStopping)
         }
     }

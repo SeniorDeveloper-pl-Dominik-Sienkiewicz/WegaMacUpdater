@@ -108,10 +108,12 @@ struct ToolMiniBand: View {
 
     private func summaryLine(prefix: String) -> some View {
         HStack(spacing: 8) {
-            Text(verbatim: prefix + summary)
-                .font(.wega(.callout))
-                .foregroundStyle(Color.wegaBandSecondaryText)
-                .lineLimit(1)
+            if !summary.isEmpty {
+                Text(verbatim: prefix + summary)
+                    .font(.wega(.callout))
+                    .foregroundStyle(Color.wegaBandSecondaryText)
+                    .lineLimit(1)
+            }
             if case .scanning(let progress) = state {
                 progressBar(progress)
             }

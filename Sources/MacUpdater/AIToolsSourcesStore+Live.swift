@@ -17,6 +17,7 @@ extension AIToolsSourcesStore {
             ),
             AIToolsAgentCLISource.live(),
             AIToolsCodexSource(home: home),
+            AIToolsGeminiSource(home: home),
             AIToolsEditorSource(home: home),
             AIToolsMCPSource.live(home: home),
             AIToolsModelsSource(),

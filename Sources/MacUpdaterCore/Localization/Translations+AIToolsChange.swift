@@ -178,5 +178,9 @@ extension Translations {
             "I don't know exactly what is here now. I will put back the version from before the update.",
         "Nie wiem, co zostawiła tamta aktualizacja, więc nie odróżnię od niej Twoich późniejszych zmian. Niczego nie ruszam.":
             "I don't know what that update left behind, so I can't tell your later edits from it. I leave everything alone.",
+        "Nie wiem, gdzie Ollama trzyma modele albo ile jest tam miejsca, więc nie zaczynam.":
+            "I don't know where Ollama keeps its models or how much space is there, so I won't start.",
+        "Nie sprawdzam też, czy starczy miejsca, bo nie wiem, ile będzie danych.":
+            "I also don't check whether there is enough space, because I don't know how much data there will be.",
     ]
 }

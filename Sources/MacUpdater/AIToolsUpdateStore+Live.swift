@@ -32,7 +32,8 @@ extension AIToolsUpdateStore {
                     await plugins.refreshTask?.value
                 }
             ),
-            readPluginsAgain: { plugins.checkAgain() }
+            readPluginsAgain: { plugins.checkAgain() },
+            readText: { [reader = ClaudePluginPreviewText(planning: planning)] in await reader.text(for: $0) }
         ))
     }
 

@@ -35,6 +35,19 @@ struct AIToolsChangeTextTests {
         }
     }
 
+    /// The usual words blame the disk, but here nobody knows which disk it is.
+    @Test func anUnknownPlaceOfTheModelsIsSaidAsSuch() {
+        withLanguage(.pl) {
+            let text = AIToolsChangeText.text(.postponed([.diskSpaceUnknown]))
+            #expect(!text.contains(PostponeReason.diskSpaceUnknown.localizedMessage))
+            #expect(text.contains("gdzie Ollama trzyma modele"))
+            let sized = Samples.plan(Samples.model, method: .ollama)
+            let unsized = Samples.plan(Samples.model, method: .ollama, consents: [.unknownTransferSize])
+            #expect(AIToolsChangeText.unknownSpace(sized) == nil)
+            #expect(AIToolsChangeText.unknownSpace(unsized) != nil)
+        }
+    }
+
     /// Git cannot tell a private source from a missing one, and a model may never have been in the registry.
     @Test func aSourceThatIsNotReachedIsNotCalledRemoved() {
         withLanguage(.pl) {

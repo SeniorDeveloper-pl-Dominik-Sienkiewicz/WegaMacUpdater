@@ -45,6 +45,7 @@ final class AIToolsChangeProvidersTests {
         #expect(providers.provider(for: .update(.model(name: "llama3.2:1b"))) is OllamaChangeProvider)
         #expect(providers.provider(for: .undo(UUID())) is AIToolsRestoreProvider)
         #expect(providers.provider(for: .update(.agentCLI(.codex))) == nil)
+        #expect(providers.provider(for: .update(.geminiExtension(name: "demo"))) == nil)
         #expect(providers.provider(reading: .uvTool(name: "ruff")) is UVToolChangeProvider)
     }
 

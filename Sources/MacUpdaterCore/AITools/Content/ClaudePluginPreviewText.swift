@@ -10,6 +10,10 @@ public struct ClaudePluginPreviewText: Sendable {
     private let planning: AIToolsClaudePlanning
     private let fileTexts: FileTexts
 
+    public init(planning: AIToolsClaudePlanning) {
+        self.init(planning: planning, fileTexts: { ContentTextDifference.files(from: $0, to: $1, files: $2) })
+    }
+
     init(planning: AIToolsClaudePlanning, fileTexts: @escaping FileTexts) {
         self.planning = planning
         self.fileTexts = fileTexts

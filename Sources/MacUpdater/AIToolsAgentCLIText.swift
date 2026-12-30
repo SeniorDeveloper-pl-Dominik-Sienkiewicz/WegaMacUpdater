@@ -84,7 +84,7 @@ enum AIToolsAgentCLIText {
             version: install.version,
             explanation: [
                 state,
-                reason(link),
+                reason(link, agent: install.agent),
                 install.version == nil ? tr("Nie udało mi się odczytać jej wersji.") : nil,
             ].compactMap { $0 }.joined(separator: " "),
             action: action
@@ -92,7 +92,7 @@ enum AIToolsAgentCLIText {
     }
 
     /// Who updates the copy, or why Wega cannot tell or act.
-    private static func reason(_ link: AgentCLIPackageLink) -> String {
+    private static func reason(_ link: AgentCLIPackageLink, agent: AIToolsAgent) -> String {
         switch link {
         case .linked:
             tr("Tę kopię aktualizuję w „Aktualizacjach” i tam obowiązują jej reguły.")
@@ -101,7 +101,7 @@ enum AIToolsAgentCLIText {
         case .notLinked(.npmPrefixUnknown):
             tr("Nie udało mi się ustalić, czy to mój npm ją zainstalował, więc jej nie zaktualizuję.")
         case .notLinked(.vendorInstaller):
-            tr("Aktualizuje ją instalator producenta, nie ja.")
+            vendorInstallerReason(agent)
         case let .notLinked(.application(app)):
             trf("Aktualizuje ją aplikacja %@, nie ja.", app)
         case .notLinked(.unknownOwner(.projectFolder)):
@@ -112,6 +112,18 @@ enum AIToolsAgentCLIText {
             tr("Nie potwierdziłam, z której paczki pochodzi, więc jej nie zaktualizuję.")
         case .notLinked(.unknownOwner(.unknownLocation)):
             tr("Nie wiem, kto ją zainstalował, więc jej nie zaktualizuję.")
+        }
+    }
+
+    /// Only as far as the vendor documents it; see the page the entry's button opens.
+    private static func vendorInstallerReason(_ agent: AIToolsAgent) -> String {
+        switch agent {
+        case .claudeCode:
+            tr("Według producenta taka instalacja domyślnie sama aktualizuje się w tle. Ja jej nie zmieniam.")
+        case .codex:
+            tr("Według producenta zaktualizuje ją ponowne uruchomienie jego instalatora. Ja go nie uruchamiam.")
+        case .claudeDesktop, .copilot, .cursor, .geminiCLI, .vsCode:
+            tr("Aktualizuje ją instalator producenta, nie ja.")
         }
     }
 

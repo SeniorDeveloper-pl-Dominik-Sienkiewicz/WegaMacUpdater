@@ -12,6 +12,7 @@ struct AIToolsView: View {
     let onOpenSettings: () -> Void
 
     @State private var isBandCollapsed = false
+    @State private var awaitedEnd: AIToolsAwaitedEnd
 
     private let announcer: any AccessibilityAnnouncing = LiveAccessibilityAnnouncer()
 
@@ -23,6 +24,7 @@ struct AIToolsView: View {
         self.onRefresh = onRefresh
         self.onStop = onStop
         self.onOpenSettings = onOpenSettings
+        _awaitedEnd = State(initialValue: AIToolsAwaitedEnd(opensEmpty: store.section == .firstRead))
     }
 
     var body: some View {
@@ -39,6 +41,9 @@ struct AIToolsView: View {
         .onChange(of: store.section) { dropGoneSelection() }
         .onChange(of: Progress(isChecking: store.isChecking, refreshes: store.refreshes)) { before, _ in
             announceEnd(after: before)
+        }
+        .onChange(of: store.setting) { _, setting in
+            if setting == false { updates?.store.sectionSwitchedOff() }
         }
         .modifier(UpdateSheet(store: updates?.store))
     }
@@ -84,7 +89,7 @@ struct AIToolsView: View {
         return AIToolsBandView(
             title: AIToolsSectionText.title, summary: band.summary,
             action: band.hasButton
-                ? ToolMiniBandAction(title: AIToolsSectionText.checkAgain) { store.checkAgain() }
+                ? ToolMiniBandAction(title: AIToolsSectionText.checkAgain) { checkAgain() }
                 : nil,
             state: state, isCollapsed: isBandCollapsed
         )
@@ -95,21 +100,24 @@ struct AIToolsView: View {
     /// The band stays; the warning, the list and the catalogs scroll under it.
     private func list(_ result: AIToolsCheckResult, now: Date) -> some View {
         let warning = AIToolsSectionText.warning(age: store.age, result: result, now: now)
-        return ScrollView {
-            VStack(spacing: 0) {
-                if let warning {
-                    WegaCallout(.warning, title: warning.title, message: warning.message)
+        return ScrollViewReader { rows in
+            ScrollView {
+                VStack(spacing: 0) {
+                    if let warning {
+                        WegaCallout(.warning, title: warning.title, message: warning.message)
+                            .padding(.horizontal, WegaLayout.listGutter)
+                            .padding(.bottom, 10)
+                    }
+                    AIToolsPluginListView(result: result, isCurrent: store.age == .current, isDimmed: warning != nil,
+                                          now: now, updates: updates, selection: $selection,
+                                          onFocus: { rows.scrollTo($0) })
+                    AIToolsCatalogCard(result: result, context: store.refreshContext, now: now,
+                                       onRefresh: onRefresh, onStop: onStop)
                         .padding(.horizontal, WegaLayout.listGutter)
-                        .padding(.bottom, 10)
+                        .padding(.top, 12)
                 }
-                AIToolsPluginListView(result: result, isCurrent: store.age == .current, isDimmed: warning != nil,
-                                      now: now, updates: updates, selection: $selection)
-                AIToolsCatalogCard(result: result, context: store.refreshContext, now: now,
-                                   onRefresh: onRefresh, onStop: onStop)
-                    .padding(.horizontal, WegaLayout.listGutter)
-                    .padding(.top, 12)
+                .padding(.bottom, WegaLayout.listGutter)
             }
-            .padding(.bottom, WegaLayout.listGutter)
         }
     }
 
@@ -120,7 +128,7 @@ struct AIToolsView: View {
     @ViewBuilder private func button(_ action: AIToolsEmptyState.Action) -> some View {
         switch action {
         case .checkAgain:
-            Button(AIToolsSectionText.checkAgain) { store.checkAgain() }
+            Button(AIToolsSectionText.checkAgain) { checkAgain() }
                 .buttonStyle(WegaPrimaryButtonStyle())
                 .disabled(store.isChecking)
         case .openSettings:
@@ -147,6 +155,11 @@ struct AIToolsView: View {
         return text.map { "\(AIToolsSectionText.title): \($0)" }
     }
 
+    private func checkAgain() {
+        store.checkAgain()
+        if store.isChecking { awaitedEnd.asked() }
+    }
+
     private func dropGoneSelection() {
         let kept = AIToolsSectionText.keptSelection(selection, section: store.section, result: store.result)
         if kept != selection { selection = kept }
@@ -155,10 +168,12 @@ struct AIToolsView: View {
     private func announceEnd(after before: Progress) {
         let refreshed = AIToolsSectionText.announcement(
             from: before.refreshes, in: store.refreshContext, catalogs: store.result?.catalogs ?? [], now: Date())
-        let checked = before.isChecking && !store.isChecking
+        let isSheetOpen = updates?.store.isOpen == true
+        let isAwaited = before.isChecking && !store.isChecking && awaitedEnd.isSpoken(underSheet: isSheetOpen)
+        let checked = isAwaited
             ? Self.announcement(store.section, result: store.result, age: store.age, now: Date(),
                                 rules: updates?.rules ?? [:])
             : nil
-        if let text = refreshed ?? checked { announcer.announce(text) }
+        if !isSheetOpen, let text = refreshed ?? checked { announcer.announce(text) }
     }
 }

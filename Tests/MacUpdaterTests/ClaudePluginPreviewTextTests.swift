@@ -62,6 +62,22 @@ struct ClaudePluginPreviewTextTests {
         }
     }
 
+    @Test func aClosedPreviewReadsNoFolder() async throws {
+        let profile = try Profile()
+        defer { profile.tearDown() }
+        let plan = try #require(try await profile.plan())
+        let asked = Asked()
+        let preview = profile.preview(asked: asked)
+
+        let text = await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await preview.text(for: plan)
+        }.value
+
+        #expect(text == nil)
+        #expect(asked.folders.isEmpty)
+    }
+
     private final class Asked: Sendable {
         static let file = AIToolsFileText(name: "skills/format/SKILL.md", kind: .changed, content: .notText)
 

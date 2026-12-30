@@ -20,6 +20,29 @@ struct AIToolsKeyboardTests {
         #expect(AIToolsRowKeys.neighbour(of: "c", in: ids, offset: 1) == nil)
     }
 
+    @Test func aRowThatIsNotDrawnLeavesTheTabStopToADrawnOne() {
+        let ids = ["a", "b", "c", "d"]
+        #expect(AIToolsRowKeys.stop(in: ids, last: "b", drawn: ["a", "b"]) == "b")
+        #expect(AIToolsRowKeys.stop(in: ids, last: "a", drawn: ["c", "d"]) == "c")
+        #expect(AIToolsRowKeys.stop(in: ids, last: nil, drawn: ["c", "d"]) == "c")
+        #expect(AIToolsRowKeys.stop(in: ids, last: "gone", drawn: ["a", "b"]) == "a")
+        #expect(AIToolsRowKeys.stop(in: ids, last: "b", drawn: ["another list"]) == "b", "nothing drawn yet")
+        #expect(AIToolsRowKeys.stop(in: [String](), last: "b", drawn: ["b"]) == nil)
+    }
+
+    @Test func onlyTheEndTheUserWaitsForIsSpokenAndNeverUnderASheet() {
+        /// Whether each of three checks in a row is spoken, the first of them `asked` for.
+        func spoken(opensEmpty: Bool = false, asked: Bool = false, underSheet: Bool = false) -> [Bool] {
+            var end = AIToolsAwaitedEnd(opensEmpty: opensEmpty)
+            if asked { end.asked() }
+            return [end.isSpoken(underSheet: underSheet), end.isSpoken(underSheet: false), end.isSpoken(underSheet: false)]
+        }
+        #expect(spoken() == [false, false, false], "checks that started by themselves")
+        #expect(spoken(asked: true) == [true, false, false])
+        #expect(spoken(asked: true, underSheet: true) == [false, false, false], "nor is it said later")
+        #expect(spoken(opensEmpty: true) == [true, false, false], "the first content of a page the user opened")
+    }
+
     @Test func spaceTicksARowThatCanBeTickedAndOtherwiseOpensIt() {
         #expect(AIToolsRowKeys.press(isSpace: true, canTick: true) == .tick)
         #expect(AIToolsRowKeys.press(isSpace: true, canTick: false) == .open)
@@ -73,6 +96,20 @@ struct AIToolsKeyboardTests {
         #expect(height(long, at: 900) == WegaLayout.miniBandHeight)
     }
 
+    @Test(arguments: [false, true])
+    func theBandKeepsItsLayoutWhenACheckStartsAndEnds(isCollapsed: Bool) {
+        func height(_ state: ToolMiniBandState, at width: CGFloat) -> CGFloat {
+            NSHostingView(rootView: AIToolsBandView(
+                title: "Narzędzia AI", summary: "12 pluginów · 3 z nowszą wersją",
+                action: ToolMiniBandAction(title: "Sprawdź ponownie", perform: {}), state: state, isCollapsed: isCollapsed
+            ).frame(width: width)).fittingSize.height
+        }
+        let widths = Array(stride(from: CGFloat(320), through: 900, by: 20))
+        let calm = widths.map { height(.calm, at: $0) }
+        #expect(Set(calm).count > 1, "the widths reach both layouts")
+        #expect(calm == widths.map { height(.scanning(progress: nil), at: $0) })
+    }
+
     @Test(.timeLimit(.minutes(1))) func aLookThatDoesNotAnswerKeepsTheLastAnswerAndReportsAChangeLater() async {
         let disk = SlowProber(.commandAndList)
         let (changes, change) = AsyncStream.makeStream(of: Void.self)
@@ -96,6 +133,14 @@ struct AIToolsKeyboardTests {
         let store = AIToolsSourcesStore(providers: [FakeSlowSource()], plugins: wega.store,
                                         findOtherTool: { found.withLock { $0 } })
         #expect(store.isSectionVisible)
+
+        let ranInATask = Mutex<Bool?>(nil)
+        let watched = AIToolsSourcesStore(providers: [FakeSlowSource()], plugins: wega.store) {
+            ranInATask.withLock { $0 = withUnsafeCurrentTask { $0 != nil } }
+            return true
+        }
+        await watched.probeAgain()?.value
+        #expect(ranInATask.withLock { $0 } == false, "a disk that never answers must not hold a thread of the pool")
 
         found.withLock { $0 = false }
         let look = store.probeAgain()

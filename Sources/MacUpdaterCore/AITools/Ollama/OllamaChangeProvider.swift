@@ -93,12 +93,9 @@ public struct OllamaChangeProvider: AIToolsChangeProviding {
         return models.first { $0.name == name }.flatMap(Self.state)
     }
 
-    /// Asks the server Ollama is set to now: without a plan, which one it was then is not known.
-    public func state(of item: AIToolsItem) async throws -> AIToolsChangeState? {
-        guard case .model(let name) = item,
-              case .listed(let models, _) = try await lister(at: await settings().address).list() else { return nil }
-        return models.first { $0.name == name }.flatMap(Self.state)
-    }
+    /// Always `nil`: which server an earlier launch asked is not saved, so no server of today can prove
+    /// how that change ended.
+    public func state(of item: AIToolsItem) async throws -> AIToolsChangeState? { nil }
 
     private func lister(at address: OllamaAddress) -> OllamaModelLister {
         OllamaModelLister(address: address, transport: transport)

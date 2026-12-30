@@ -135,7 +135,6 @@ struct OllamaChangeProviderTests {
         let provider = provider(tags: tags, settings: { OllamaSettings(address: address, modelsFolders: []) })
 
         #expect(try await finding(provider) == .blocked(.unreadable))
-        #expect(try await provider.state(of: .model(name: Self.name)) == nil)
         #expect(tags.requests.isEmpty)
     }
 
@@ -409,10 +408,12 @@ struct OllamaChangeProviderTests {
         #expect(try await provider(tags: tags).state(after: plan) == AIToolsChangeState(revision: Self.new))
     }
 
-    @Test func anInterruptedChangeIsReadByItsTagAlone() async throws {
-        #expect(try await provider().state(of: .model(name: Self.name)) == AIToolsChangeState(revision: Self.old))
-        #expect(try await provider().state(of: .model(name: "gone:1")) == nil)
-        #expect(try await provider().state(of: .uvTool(name: Self.name)) == nil)
+    /// Which server it was is not saved, so the one that answers now proves nothing.
+    @Test func anInterruptedChangeIsNotJudgedByTheServerOfToday() async throws {
+        let tags = Self.usualTags(Self.new)
+
+        #expect(try await provider(tags: tags).state(of: .model(name: Self.name)) == nil)
+        #expect(tags.requests.isEmpty)
     }
 }
 

@@ -40,7 +40,7 @@ struct OllamaSettingsTests {
     @Test func launchdIsAskedWithoutLeavingATrace() async {
         let runner = StubLaunchd(["OLLAMA_HOST": " \"127.0.0.1:11500\"\n", "OLLAMA_MODELS": "/Volumes/Big/models\n"])
 
-        let settings = await OllamaSettings.read(home: home, environment: [:], runner: runner)
+        let settings = await OllamaSettings.read(home: home, runner: runner)
 
         #expect(settings.address == server(11500))
         #expect(Set(settings.modelsFolders.map(\.path)) == ["/Volumes/Big/models", "/Users/sample/.ollama/models"])
@@ -53,24 +53,9 @@ struct OllamaSettingsTests {
         }
     }
 
-    @Test func whatLaunchdHasNowWinsOverWhatWegaInherited() async {
-        let inherited = ["OLLAMA_HOST": "127.0.0.1:2", "OLLAMA_MODELS": "/Volumes/A"]
-        let current = StubLaunchd(["OLLAMA_HOST": "127.0.0.1:1", "OLLAMA_MODELS": "/Volumes/B"])
-
-        let both = await OllamaSettings.read(home: home, environment: inherited, runner: current)
-        let inheritedOnly = await OllamaSettings.read(home: home, environment: inherited, runner: StubLaunchd([:]))
-
-        #expect(both.address == server(1))
-        #expect(Set(both.modelsFolders.map(\.path)) == ["/Volumes/B", "/Users/sample/.ollama/models"])
-        #expect(inheritedOnly.address == server(2))
-        #expect(Set(inheritedOnly.modelsFolders.map(\.path)) == ["/Volumes/A", "/Users/sample/.ollama/models"])
-    }
-
     @Test func aSettingThatCouldNotBeReadIsNotTakenForAMissingOne() async {
-        let inherited = ["OLLAMA_HOST": "127.0.0.1:2", "OLLAMA_MODELS": "/Volumes/A"]
-
         for runner in [StubLaunchd([:], exitCode: 1), StubLaunchd([:], error: CocoaError(.featureUnsupported))] {
-            let settings = await OllamaSettings.read(home: home, environment: inherited, runner: runner)
+            let settings = await OllamaSettings.read(home: home, runner: runner)
 
             #expect(settings == OllamaSettings(address: .unreadable, modelsFolders: []))
         }
@@ -78,14 +63,14 @@ struct OllamaSettingsTests {
 
     @Test func anAddressElsewhereInLaunchdIsNotReplacedByTheUsualOne() async {
         let settings = await OllamaSettings.read(
-            home: home, environment: [:], runner: StubLaunchd(["OLLAMA_HOST": "example.invalid:11434"]))
+            home: home, runner: StubLaunchd(["OLLAMA_HOST": "example.invalid:11434"]))
 
         #expect(settings.address == .elsewhere)
     }
 
     @Test func withoutSettingsTheDocumentedPlacesRemain() async {
         let settings = await OllamaSettings.read(
-            home: home, environment: ["OLLAMA_MODELS": "relative/models"], runner: StubLaunchd([:]))
+            home: home, runner: StubLaunchd(["OLLAMA_MODELS": "relative/models"]))
 
         #expect(settings.address == server(11434))
         #expect(settings.modelsFolders.map(\.path) == ["/Users/sample/.ollama/models"])

@@ -28,26 +28,19 @@ public struct OllamaSettings: Equatable, Sendable {
     }
 
     public static func live() async -> OllamaSettings {
-        await read(
-            home: FileManager.default.homeDirectoryForCurrentUser,
-            environment: ProcessInfo.processInfo.environment, runner: ProcessRunner()
-        )
+        await read(home: FileManager.default.homeDirectoryForCurrentUser, runner: ProcessRunner())
     }
 
     /// Ollama's documentation has the settings of its app put into launchd's environment of the user.
-    /// That comes first: Wega's own holds what launchd had when Wega started.
-    public static func read(
-        home: URL, environment: [String: String], runner: any ProcessRunning
-    ) async -> OllamaSettings {
-        func value(of name: String) async throws -> String? {
-            try await launchdValue(of: name, runner: runner) ?? plain(environment[name])
-        }
+    /// Its answer is final. Wega's own environment is not read: a value there may have been removed
+    /// from launchd since Wega started, and nothing tells it from one set in the shell that started Wega.
+    public static func read(home: URL, runner: any ProcessRunning) async -> OllamaSettings {
         var address = OllamaAddress.unreadable
-        if let host = try? await value(of: hostName) ?? "" {
+        if let host = try? await launchdValue(of: hostName, runner: runner) ?? "" {
             address = Self.address(host: host).map(OllamaAddress.thisMac) ?? .elsewhere
         }
         // Without this setting an old copy in the usual folder could not be told from the real one.
-        guard let models = try? await value(of: modelsName) ?? "" else {
+        guard let models = try? await launchdValue(of: modelsName, runner: runner) ?? "" else {
             return OllamaSettings(address: address, modelsFolders: [])
         }
         var folders: [URL] = []

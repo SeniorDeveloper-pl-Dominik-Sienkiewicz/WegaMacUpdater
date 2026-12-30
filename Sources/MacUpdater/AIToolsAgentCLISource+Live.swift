@@ -13,15 +13,20 @@ extension AIToolsAgentCLISource {
     @Sendable
     static func liveScan() async -> AgentCLIScan {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let shellPath = ProcessInfo.processInfo.environment["SHELL"] ?? SystemPaths.defaultLoginShell
-        let path = await CleanupPathReader(
-            runner: ProcessRunner(), shellPath: shellPath, home: home, user: NSUserName(), now: Date.init
-        ).read()
-        let searchPath: [String]? = if case let .captured(snapshot) = path { snapshot.entries } else { nil }
+        let searchPath = await loginShellSearchPath(home: home)
         return AgentCLIScanner(
             home: home,
             brewPrefix: BinaryLocator().locateBrewPrefix(),
             projectFolders: CleanupProjectRoots.roots(from: .standard, home: home)
         ).scan(searchPath: searchPath)
+    }
+
+    /// `nil` when the login shell did not answer.
+    static func loginShellSearchPath(home: URL) async -> [String]? {
+        let shellPath = ProcessInfo.processInfo.environment["SHELL"] ?? SystemPaths.defaultLoginShell
+        let path = await CleanupPathReader(
+            runner: ProcessRunner(), shellPath: shellPath, home: home, user: NSUserName(), now: Date.init
+        ).read()
+        return if case let .captured(snapshot) = path { snapshot.entries } else { nil }
     }
 }

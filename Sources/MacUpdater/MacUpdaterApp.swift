@@ -35,9 +35,11 @@ struct WegaMacUpdaterApp: App {
     /// created, so the first frame already knows whether „Narzędzia AI” is visible.
     @State private var aiTools = AIToolsStore.shared
     /// The other sources of „Narzędzia AI”, read only from their own pages.
-    @State private var aiToolsSources = AIToolsSourcesStore.live(beside: AIToolsStore.shared)
+    @State private var aiToolsSources = LivePluginUpdates.sources
     /// Updates of plugins. Nothing starts without a confirmed preview.
     @State private var aiToolsUpdates = LivePluginUpdates.store
+    /// Updates of skills, uv tools and models, and their undo. Nothing starts without a confirmed preview.
+    @State private var aiToolsChanges = LivePluginUpdates.changes
     private var plugins: AIToolsWindowFacts { AIToolsWindowFacts(aiTools, sources: aiToolsSources, rules: policies.entries) }
 
     // Deliberately no `init()`. The askpass helper and the sudo shim used to be written into
@@ -53,6 +55,7 @@ struct WegaMacUpdaterApp: App {
                 .environment(aiTools)
                 .environment(aiToolsSources)
                 .environment(aiToolsUpdates)
+                .environment(aiToolsChanges)
                 .environmentObject(policies)
                 .environmentObject(scan)
                 .environmentObject(inventory)
@@ -284,15 +287,25 @@ extension NotificationRouter {
     func openAITools() { route(to: .aiTools) }
 }
 
-/// One store and one settling for the whole launch, however often SwiftUI makes the `App` value.
+/// The stores of „Narzędzia AI” and one settling for the whole launch, however often SwiftUI makes the
+/// `App` value.
 @MainActor
 private enum LivePluginUpdates {
     static let store = AIToolsUpdateStore.live(beside: AIToolsStore.shared, after: { await settling?.value })
+    static let sources = AIToolsSourcesStore.live(beside: AIToolsStore.shared, undos: live.undos)
+    static let changes = live.store(after: { await settling?.value }, readAgain: { sources.checkAgain($0) })
+    private static let live = AIToolsLiveChanges()
     private static var settling: Task<Void, Never>?
 
     /// Called after a second copy of Wega has quit, so an update of the running copy is left alone.
+    /// Switched off, no tool is read, but Wega's own old copies still go.
     static func settleInterrupted() {
-        guard settling == nil, AIToolsStore.shared.setting != false else { return }
-        settling = Task { await AIToolsUpdateStore.settleInterrupted() }
+        guard settling == nil else { return }
+        let isSwitchedOff = AIToolsStore.shared.setting == false
+        settling = Task {
+            guard !isSwitchedOff else { return await live.removeOldCopies() }
+            await AIToolsUpdateStore.settleInterrupted()
+            await live.settleInterrupted()
+        }
     }
 }

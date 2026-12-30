@@ -1,4 +1,5 @@
 import Foundation
+import MacUpdaterCore
 
 extension AIToolsSourcesStore {
     /// The folders that Codex, Ollama, Cursor, Gemini CLI and the shared skills leave in the home
@@ -6,10 +7,12 @@ extension AIToolsSourcesStore {
     private nonisolated static let toolFolders = [".codex", ".ollama", ".cursor", ".gemini", ".agents/skills"]
 
     /// The store of the running app. Only `MacUpdaterApp.swift` makes it.
-    static func live(beside plugins: AIToolsStore) -> AIToolsSourcesStore {
+    static func live(
+        beside plugins: AIToolsStore, undos: @escaping @Sendable ([AIToolsItem]) async -> [AIToolsItem: AIToolsSkillUndo]
+    ) -> AIToolsSourcesStore {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let providers: [any AIToolsSourceProviding] = [
-            AIToolsSkillsSource(home: home),
+            AIToolsSkillsSource(home: home, undos: undos),
             AIToolsAgentCLISource.live(),
             AIToolsCodexSource(home: home),
             AIToolsEditorSource(home: home),

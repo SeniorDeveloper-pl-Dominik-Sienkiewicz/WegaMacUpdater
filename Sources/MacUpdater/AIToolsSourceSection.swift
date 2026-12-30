@@ -6,6 +6,7 @@ struct AIToolsSourceSection: View {
     let plugins: AIToolsStore
     let sources: AIToolsSourcesStore
     let updates: AIToolsUpdateAccess?
+    let changes: AIToolsChangeStore?
     @Binding var pluginSelection: AIToolsPluginID?
     @Binding var entrySelection: String?
     let onRefresh: (String) -> Void
@@ -13,6 +14,10 @@ struct AIToolsSourceSection: View {
     let onOpenSettings: () -> Void
 
     var body: some View {
+        if let changes { section.aiToolsChangeSheet(changes) } else { section }
+    }
+
+    private var section: some View {
         VStack(spacing: 0) {
             if !sources.isSwitchedOff, !sources.sources.isEmpty {
                 AIToolsSourcePicker(sources: sources.sources,

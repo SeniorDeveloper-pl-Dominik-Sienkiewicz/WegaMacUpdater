@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The side panel of a source's page: the chosen row, what its state means and the one thing that
-/// can be done about it.
+/// The side panel of a source's page: the chosen row, what its state means and what can be
+/// done about it.
 struct AIToolsSourceInspector: View {
     let source: AIToolsSource
     let page: AIToolsSourcePage?
@@ -36,11 +36,14 @@ struct AIToolsSourceInspector: View {
                     }
                 }
             }
-            if let action = entry.action, let title = AIToolsSourceText.buttonTitle(action) {
-                Divider()
-                Button(title) { onAction(action) }
+            let buttons = [entry.action, entry.secondAction].compactMap { action in
+                action.flatMap { action in AIToolsSourceText.buttonTitle(action).map { (action: action, title: $0) } }
+            }
+            if !buttons.isEmpty { Divider() }
+            ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
+                Button(button.title) { onAction(button.action) }
                     .buttonStyle(WegaSecondaryButtonStyle())
-                if let note = note(action) {
+                if let note = note(button.action) {
                     Text(note)
                         .font(.wega(.caption))
                         .foregroundStyle(.secondary)

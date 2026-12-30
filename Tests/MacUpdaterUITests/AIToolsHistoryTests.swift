@@ -83,6 +83,52 @@ struct AIToolsHistoryTests {
         #expect(!(text.name + text.detail).contains("marker"))
     }
 
+    // MARK: Skills, uv tools and models
+
+    private func change(_ key: String, _ fields: String) async throws -> AIToolsHistoryText {
+        let operation = #"{"id":"\#(UUID())","item":"\#(key)","startedAt":"\#(Self.noon.formatted(.iso8601))","#
+            + #""previousRevision":"\#(String(repeating: "a", count: 40))","candidateRevision":"\#(String(repeating: "b", count: 40))"\#(fields)}"#
+        let entry = try #require(try await entries(operation).first)
+        return withLanguage(.pl) { AIToolsHistoryText(entry) }
+    }
+
+    @Test(arguments: [
+        ("ai:skill:shared:reviewer", "Aktualizacja skilla", "Cofnięcie aktualizacji skilla", "reviewer", "Skill · wspólny folder"),
+        ("ai:uv:sample-server", "Aktualizacja narzędzia", "Cofnięcie aktualizacji narzędzia", "sample-server", "Program · uv"),
+        ("ai:model:sample%3A7b", "Ponowne pobranie modelu", "Cofnięcie pobrania modelu", "sample:7b", "Model · Ollama"),
+    ])
+    func eachKindHasItsOwnHeadingNameAndSource(key: String, update: String, undo: String, name: String, source: String) async throws {
+        let ended = try await change(key, #","outcome":"updated","phase":"verifying""#)
+        #expect(ended.heading == update)
+        #expect(ended.name == name)
+        #expect(ended.detail == "\(source) · aaaaaaaaaaaa → bbbbbbbbbbbb")
+        #expect(ended.outcome == .init("Zaktualizowano", .good))
+        let undone = try await change(key, #","outcome":"updated","phase":"verifying","undoes":"\#(UUID())""#)
+        #expect(undone.heading == undo)
+        #expect(undone.outcome == .init("Przywrócono", .good))
+    }
+
+    @Test func aChangeStoppedBeforeAnythingWasReplacedIsNotAFailedOrFinishedOne() async throws {
+        for phase in ["planned", "copyMade"] {
+            for outcome in ["", #","outcome":"unchanged""#] {
+                let text = try await change("ai:skill:shared:reviewer", #"\#(outcome),"phase":"\#(phase)""#)
+                #expect(text.outcome == .init("Przerwano przed zmianą", .uncertain, "Nic się nie zmieniło."), "\(phase) \(outcome)")
+            }
+        }
+        let finished = try await change("ai:skill:shared:reviewer", #","outcome":"unchanged","phase":"verifying""#)
+        #expect(finished.outcome.status == "Bez zmiany")
+    }
+
+    @Test func noEndOfASkillSpeaksOfPluginsOrClaudeCode() async throws {
+        let ends = AIToolsOperationOutcome.allCases.map { #","outcome":"\#($0.rawValue)","phase":"verifying""# }
+            + [#","phase":"planned""#, #","phase":"running""#, #","outcome":"updated","phase":"undone""#]
+        for end in ends {
+            let text = try await change("ai:skill:shared:reviewer", end)
+            let all = [text.heading, text.name, text.detail, text.outcome.status, text.outcome.note ?? ""].joined(separator: " ").lowercased()
+            #expect(!all.contains("plugin") && !all.contains("claude"), "\(end)")
+        }
+    }
+
     // MARK: Order and filter
 
     @Test func appUpdatesAndAIOperationsShareOneOrderAndTheFilterLeavesOnlyTheLatter() async throws {

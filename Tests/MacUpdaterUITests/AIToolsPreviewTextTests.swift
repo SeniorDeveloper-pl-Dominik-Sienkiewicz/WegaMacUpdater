@@ -96,6 +96,32 @@ struct AIToolsPreviewTextTests {
         #expect(screen.queue.calls.map(\.plans) == [[plan]])
     }
 
+    @Test func turningTheSectionOffClosesThePreviewSoNothingMoreIsRead() async {
+        let plan = Samples.plan()
+        let screen = Screen([plan])
+        await screen.preview([plan])
+
+        screen.store.sectionSwitchedOff()
+        screen.store.show(.author, of: plan, isOpen: true)
+
+        #expect(screen.store.phase == .idle)
+        #expect(screen.store.textReads.isEmpty)
+    }
+
+    @Test func turningTheSectionOffLeavesAResultOnScreen() async {
+        let plan = Samples.plan()
+        let screen = Screen([plan])
+        await screen.preview([plan])
+        screen.store.confirm()
+        await screen.store.work?.value
+        let ended = screen.store.phase
+
+        screen.store.sectionSwitchedOff()
+
+        #expect(ended != .idle)
+        #expect(screen.store.phase == ended)
+    }
+
     @Test(arguments: [AppLanguage.pl, .en])
     func everyGapHasItsOwnHonestSentence(_ language: AppLanguage) {
         withLanguage(language) {

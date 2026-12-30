@@ -60,7 +60,7 @@ struct DetailColumn: View {
     @State private var selectedAIToolsEntry: String?
     /// The key „Pokaż aktualizację” last asked for; the panel says why there was no row to show.
     @State private var askedUpdateKey: String?
-    @State private var refusedEditor: (action: AIToolsSourceAction, reason: String)?
+    @State private var editorRefusal = AIToolsEditorRefusal()
     @State private var diagnostics: HistoryDiagnostics?
     @State private var inventorySearch: String?
     @State private var updatesSearch = ""
@@ -224,13 +224,8 @@ struct DetailColumn: View {
             sources.open(.plugins)
         case .openPage(let url):
             WorkspaceURLOpener().open(url)
-        case .openInEditor(let editor, let extensionID):
-            if let reason = AIToolsEditorOpener().open(editor, extensionID: extensionID) {
-                refusedEditor = (action, reason)
-                LiveAccessibilityAnnouncer().announce(reason)
-            } else {
-                refusedEditor = nil
-            }
+        case .openInEditor:
+            if let reason = editorRefusal.press(action) { LiveAccessibilityAnnouncer().announce(reason) }
         case .change(let target):
             guard case .source(let source) = sources.page else { return }
             let entry = sources.readings[source]?.page().groups.lazy.flatMap(\.entries)
@@ -241,7 +236,7 @@ struct DetailColumn: View {
 
     /// Asked again on every draw, so the text leaves once „Aktualizacje” has the row.
     private func missingUpdateReason(for action: AIToolsSourceAction) -> String? {
-        if let refusedEditor, refusedEditor.action == action { return refusedEditor.reason }
+        if let reason = editorRefusal.reason(for: action) { return reason }
         guard case .showUpdate(let key) = action, key == askedUpdateKey else { return nil }
         return AIToolsUpdateRow(key: key, in: scan).reason
     }
@@ -355,6 +350,9 @@ struct DetailColumn: View {
                             onStop: { aiTools.stopRefresh() },
                             onOpenSettings: { SettingsRoute.shared.open(.aiTools, with: openSettings) }
                         )
+                        .onChange(of: selectedAIToolsEntry) { editorRefusal.clear() }
+                        .onChange(of: aiToolsSources.page) { editorRefusal.clear() }
+                        .onDisappear { editorRefusal.clear() }
                     }
                 case .rules:
                     RuleCenterView(context: $ruleContext)

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The tool band of „Narzędzia AI”. Where the column is too narrow for its one line, the summary and
-/// the button move under the band, so no text is cut.
+/// the button move under the band, so no text is cut. A check that starts or ends never changes which
+/// of the two it is, so the list below stays where it is.
 struct AIToolsBandView: View {
     let title: String
     let summary: String
@@ -11,7 +12,8 @@ struct AIToolsBandView: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            ToolMiniBand(title: title, summary: summary, action: action, state: state, isCollapsed: isCollapsed)
+            ToolMiniBand(title: title, summary: summary, action: action, state: state, isCollapsed: isCollapsed,
+                         reservesProgress: true)
             VStack(alignment: .leading, spacing: 8) {
                 ToolMiniBand(title: title, summary: "", action: nil, state: state, isCollapsed: isCollapsed)
                 HStack(spacing: 8) {

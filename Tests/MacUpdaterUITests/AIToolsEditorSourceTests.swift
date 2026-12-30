@@ -165,6 +165,25 @@ struct AIToolsEditorSourceTests {
         }
     }
 
+    @Test func onlyARefusalOfTheSystemStaysUnderTheButtonUntilTheChoiceChanges() {
+        let action = AIToolsSourceAction.openInEditor(.vsCode, extensionID: "acme.tool")
+        let other = AIToolsSourceAction.openInEditor(.vsCode, extensionID: "acme.other")
+        var refusal = AIToolsEditorRefusal()
+
+        withLanguage(.pl) {
+            let missing = refusal.press(action, with: AIToolsEditorOpener(opener: SpyOpener(handles: false)))
+            #expect(missing != nil)
+            #expect(refusal.reason(for: action) == nil, "VS Code may be installed by the next draw")
+
+            let refused = refusal.press(action, with: AIToolsEditorOpener(opener: SpyOpener(accepts: false)))
+            #expect(refused != nil)
+            #expect(refusal.reason(for: action) == "Nie udało mi się otworzyć VS Code.")
+            #expect(refusal.reason(for: other) == nil)
+        }
+        refusal.clear()
+        #expect(refusal.reason(for: action) == nil)
+    }
+
     private final class SpyOpener: URLOpening, @unchecked Sendable {
         private let handles: Bool
         private let accepts: Bool

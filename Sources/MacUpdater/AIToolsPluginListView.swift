@@ -13,6 +13,8 @@ struct AIToolsPluginListView: View {
     let now: Date
     let updates: AIToolsUpdateAccess?
     @Binding var selection: AIToolsPluginID?
+    /// The row that took focus, for the screen around the list to scroll to.
+    let onFocus: (AIToolsPluginID) -> Void
 
     /// The screen's own, so each opening of the section starts at „Wszystkie”.
     @State private var filter = AIToolsFilter.all
@@ -28,13 +30,15 @@ struct AIToolsPluginListView: View {
     private static let dimmedOpacity = 0.55
 
     init(result: AIToolsCheckResult, isCurrent: Bool, isDimmed: Bool, now: Date,
-         updates: AIToolsUpdateAccess? = nil, selection: Binding<AIToolsPluginID?>) {
+         updates: AIToolsUpdateAccess? = nil, selection: Binding<AIToolsPluginID?>,
+         onFocus: @escaping (AIToolsPluginID) -> Void = { _ in }) {
         self.result = result
         self.isCurrent = isCurrent
         self.isDimmed = isDimmed
         self.now = now
         self.updates = updates
         _selection = selection
+        self.onFocus = onFocus
     }
 
     var body: some View {
@@ -130,7 +134,11 @@ struct AIToolsPluginListView: View {
                 }
             }
             .focusSection()
-            .onChange(of: focusedPlugin) { _, id in if let id { tabStop = id } }
+            .onChange(of: focusedPlugin) { _, id in
+                guard let id else { return }
+                tabStop = id
+                onFocus(id)
+            }
         }
     }
 

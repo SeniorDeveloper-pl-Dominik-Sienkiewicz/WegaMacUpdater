@@ -94,6 +94,14 @@ final class AIToolsUpdateStore {
         phase = .idle
     }
 
+    /// The section was turned off: a preview would go on reading plugins. A run and its result stay.
+    func sectionSwitchedOff() {
+        switch phase {
+        case .preparing, .preview: close()
+        case .idle, .running, .ended: break
+        }
+    }
+
     private static func finding(
         for plugin: AIToolsPluginIdentity, isAlone: Bool, _ dependencies: Dependencies
     ) async -> AIToolsUpdatePreview.Finding {

@@ -49,9 +49,14 @@ struct ToolMiniBand: View {
     let action: ToolMiniBandAction?
     let state: ToolMiniBandState
     var isCollapsed = false
+    /// Keeps the place of the progress bar while nothing is scanned, so the band asks for the same
+    /// width in every state.
+    var reservesProgress = false
     @Environment(\.wegaUndoActive) private var undoActive
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let progressSize = CGSize(width: 90, height: 4)
 
     private var radius: CGFloat {
         isCollapsed ? WegaLayout.miniBandCollapsedRadius : WegaLayout.miniBandRadius
@@ -116,6 +121,8 @@ struct ToolMiniBand: View {
             }
             if case .scanning(let progress) = state {
                 progressBar(progress)
+            } else if reservesProgress {
+                Color.clear.frame(width: Self.progressSize.width, height: Self.progressSize.height)
             }
         }
     }
@@ -140,7 +147,7 @@ struct ToolMiniBand: View {
                     .tint(Color.wegaHoneyFill)
             }
         }
-        .frame(width: 90, height: 4)
+        .frame(width: Self.progressSize.width, height: Self.progressSize.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("Postęp skanowania"))
     }

@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import MacUpdaterCore
 import Observation
@@ -99,7 +100,10 @@ final class AIToolsSourcesStore {
     func probeAgain() -> Task<Void, Never>? {
         guard !providers.isEmpty, look == nil else { return look }
         look = Task { [weak self, findOtherTool] in
-            let found = await Task.detached { findOtherTool() }.value
+            // Not a task: a look that never returns must not hold a thread of the concurrency pool.
+            let found = await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: findOtherTool()) }
+            }
             self?.isOtherToolFound = found
             self?.look = nil
         }

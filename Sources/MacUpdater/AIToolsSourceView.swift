@@ -15,8 +15,14 @@ struct AIToolsSourceView: View {
     @State private var isNarrow = false
     /// The Tab stop of each group, by the group.
     @State private var tabStops: [String: String] = [:]
+    /// The rows the lazy lists hold now. Only these can take focus.
+    @State private var drawnEntries: Set<String> = []
+    /// The row an arrow asked for before it was drawn; it takes focus once scrolling has drawn it.
+    @State private var awaitedEntry: String?
     @FocusState private var focusedEntry: String?
     @State private var isBandCollapsed = false
+    @State private var awaitedEnd: AIToolsAwaitedEnd
+    @Environment(AIToolsChangeStore.self) private var changes: AIToolsChangeStore?
 
     /// The columns of the plugin list, so that the pages look alike.
     private nonisolated static let narrowWidth: CGFloat = 520
@@ -31,6 +37,7 @@ struct AIToolsSourceView: View {
         self.isReading = isReading
         _selection = selection
         self.onCheckAgain = onCheckAgain
+        _awaitedEnd = State(initialValue: AIToolsAwaitedEnd(opensEmpty: page == nil))
     }
 
     private var isScanning: Bool { isReading || page == nil }
@@ -46,13 +53,20 @@ struct AIToolsSourceView: View {
         VStack(spacing: 0) {
             AIToolsBandView(
                 title: AIToolsSourceText.title(source), summary: page?.summary ?? AIToolsSourceText.reading,
-                action: ToolMiniBandAction(title: AIToolsSectionText.checkAgain) { onCheckAgain() },
+                action: ToolMiniBandAction(title: AIToolsSectionText.checkAgain) {
+                    awaitedEnd.asked()
+                    onCheckAgain()
+                },
                 state: isScanning ? .scanning(progress: nil) : .calm, isCollapsed: isBandCollapsed
             )
             .padding([.top, .horizontal], WegaLayout.listGutter)
             .padding(.bottom, 12)
             if let page {
-                ScrollView { content(page) }
+                ScrollViewReader { rows in
+                    ScrollView { content(page) }
+                        .onChange(of: focusedEntry) { _, id in if let id { rows.scrollTo(id) } }
+                        .onChange(of: awaitedEntry) { _, id in if let id { rows.scrollTo(id) } }
+                }
             } else {
                 Spacer(minLength: 0)
             }
@@ -65,7 +79,9 @@ struct AIToolsSourceView: View {
         }
         .wegaCompanionHidden(isScanning)
         .onChange(of: isScanning) { _, scans in
-            if !scans, let page { announcer.announce(Self.announcement(source, page: page)) }
+            guard !scans else { return }
+            let isSpoken = awaitedEnd.isSpoken(underSheet: changes?.isOpen == true)
+            if isSpoken, let page { announcer.announce(Self.announcement(source, page: page)) }
         }
     }
 
@@ -165,12 +181,18 @@ struct AIToolsSourceView: View {
     private func card(_ group: AIToolsSourceGroup, columns: Columns) -> some View {
         WegaCard(padded: false) {
             let ids = group.entries.map(\.id)
+            let stop = AIToolsRowKeys.stop(in: ids, last: tabStops[group.id], drawn: drawnEntries)
             LazyVStack(spacing: 0) {
                 ForEach(group.entries) { entry in
                     VStack(spacing: 0) {
-                        row(entry, columns: columns, in: group.id, among: ids)
+                        row(entry, columns: columns, in: group.id, among: ids, isTabStop: entry.id == stop)
                         if entry.id != group.entries.last?.id { Divider().opacity(0.3).padding(.leading, 50) }
                     }
+                    .onAppear {
+                        drawnEntries.insert(entry.id)
+                        if awaitedEntry == entry.id { focus(entry.id, in: group.id) }
+                    }
+                    .onDisappear { drawnEntries.remove(entry.id) }
                 }
             }
         }
@@ -181,19 +203,21 @@ struct AIToolsSourceView: View {
     }
 
     private func focus(_ id: String, in group: String) {
+        awaitedEntry = nil
         tabStops[group] = id
         focusedEntry = id
     }
 
     private func move(from id: String, by offset: Int, in group: String, among ids: [String]) -> KeyPress.Result {
         guard let next = AIToolsRowKeys.neighbour(of: id, in: ids, offset: offset) else { return .ignored }
-        focus(next, in: group)
+        if drawnEntries.contains(next) { focus(next, in: group) } else { awaitedEntry = next }
         return .handled
     }
 
     /// One accessible element; a click, Space and Return all select it, also when it already is,
     /// so the binding's owner can open the details again.
-    private func row(_ entry: AIToolsSourceEntry, columns: Columns, in group: String, among ids: [String]) -> some View {
+    private func row(_ entry: AIToolsSourceEntry, columns: Columns, in group: String, among ids: [String],
+                     isTabStop: Bool) -> some View {
         let isSelected = selection == entry.id
         return HStack(spacing: 8) {
             identity(entry).frame(maxWidth: .infinity, alignment: .leading)
@@ -213,7 +237,7 @@ struct AIToolsSourceView: View {
             focus(entry.id, in: group)
             selection = entry.id
         }
-        .focusable(AIToolsRowKeys.isTabStop(entry.id, in: ids, stop: tabStops[group]))
+        .focusable(isTabStop)
         .focused($focusedEntry, equals: entry.id)
         .onKeyPress(keys: [.space, .return]) { _ in
             selection = entry.id

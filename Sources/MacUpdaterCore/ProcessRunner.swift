@@ -13,7 +13,7 @@ public enum ProcessStandardInput: Equatable, Sendable {
 /// How much of a child's output may reach `wega.log` and the diagnostics trace.
 public enum ProcessOutputLogging: Equatable, Sendable {
     case full
-    /// For commands whose output may carry secrets, such as the user's login shell.
+    /// For commands whose output or arguments may carry secrets or private names, such as the user's login shell.
     case suppressed
 }
 
@@ -423,7 +423,9 @@ public final class ProcessRunner: ProcessRunning, Sendable {
         stderr: String,
         logging: ProcessOutputLogging
     ) -> LogDetail {
-        LogDetail(command: command, exitCode: exitCode, stderr: logging == .full ? stderr : nil)
+        // The arguments of such a command can name a private folder or repository.
+        let shown = logging == .full ? command : command.split(separator: " ").first.map(String.init) ?? command
+        return LogDetail(command: shown, exitCode: exitCode, stderr: logging == .full ? stderr : nil)
             ?? LogDetail(fields: [], output: nil)
     }
 

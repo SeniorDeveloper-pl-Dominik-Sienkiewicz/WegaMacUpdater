@@ -1,0 +1,132 @@
+import Foundation
+import MacUpdaterCore
+
+/// The words of the models page. `nil` stands for a read that was stopped.
+enum AIToolsModelsText {
+    static func page(_ listing: OllamaModelListing?, freeBytes: Int64?) -> AIToolsSourcePage {
+        switch listing {
+        case .listed(let models, let unreadable):
+            return listed(models, unreadable: unreadable, freeBytes: freeBytes)
+        case .notRunning:
+            return AIToolsSourcePage(
+                summary: tr("Ollama nie działa, a ja jej nie uruchamiam"),
+                notes: [tr("Pytam tylko pod jednym adresem na tym Macu. Jeśli Ollama działa pod innym adresem, tutaj jej nie zobaczę.")],
+                groups: [])
+        case .failed(let failure):
+            return AIToolsSourcePage(
+                summary: tr("Nie mam listy modeli Ollamy"), notes: [sentence(failure)], groups: [])
+        case nil:
+            return AIToolsSourcePage(summary: tr("Przerwałam czytanie listy modeli"), groups: [])
+        }
+    }
+
+    private static func listed(_ models: [OllamaModel], unreadable: Int, freeBytes: Int64?) -> AIToolsSourcePage {
+        var notes: [String] = []
+        if models.isEmpty && unreadable == 0 {
+            notes.append(tr("Ollama działa, ale nie ma jeszcze żadnego modelu."))
+        }
+        if unreadable > 0 {
+            notes.append(trf("Pominęłam to, czego nie umiem odczytać na liście Ollamy: %@.", trp("%@ pozycji", unreadable)))
+        }
+        if models.contains(where: \.canBeDownloadedAgain) {
+            notes.append(tr("Nie wiem, czy dla któregoś modelu jest nowsza wersja: Ollama nie mówi tego bez pobierania."))
+            notes.append(tr("Ponowne pobieranie modeli dodam później."))
+        }
+        notes.append(space(freeBytes))
+
+        let entries = models
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            .map(entry)
+        return AIToolsSourcePage(
+            summary: models.isEmpty && unreadable > 0
+                ? tr("Nie mam pełnej listy modeli")
+                : trp("%@ modeli", models.count),
+            notes: notes,
+            groups: entries.isEmpty ? [] : [AIToolsSourceGroup(id: "models", entries: entries)])
+    }
+
+    private static func entry(_ model: OllamaModel) -> AIToolsSourceEntry {
+        let (fullName, tag) = split(model.name)
+        let badge = badge(model.kind)
+        let size = model.sizeInBytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
+            ?? tr("rozmiar nieznany")
+        let digest = model.digest.map { AIToolsDetailsText.short($0.replacingOccurrences(of: "sha256:", with: "")) }
+        // A cloud reference stores only a stub, so its size says nothing about the model.
+        let isCloud = model.kind == .cloudReference
+        return AIToolsSourceEntry(
+            id: model.name,
+            name: shownName(fullName) ?? tr("Model bez nazwy do pokazania"),
+            detail: [tag, isCloud ? nil : size].compactMap { $0 }.joined(separator: " · "),
+            badge: badge,
+            explanation: explanation(model.kind),
+            rows: [
+                AIToolsDetailsRow(label: tr("Rodzaj modelu"), value: badge.text),
+                AIToolsDetailsRow(label: tr("Tag modelu"), value: tag ?? tr("Nie ustalono")),
+                AIToolsDetailsRow(label: isCloud ? tr("Rozmiar na tym Macu") : tr("Rozmiar"), value: size),
+                AIToolsDetailsRow(label: tr("Skrót treści"), value: digest ?? tr("Nie ustalono")),
+            ])
+    }
+
+    private static func badge(_ kind: OllamaModel.Kind) -> AIToolsSourceBadge {
+        switch kind {
+        case .local: AIToolsSourceBadge(text: tr("Model na tym Macu"), variant: .neutral)
+        case .ownVariant: AIToolsSourceBadge(text: tr("Własny wariant"), variant: .neutral)
+        case .cloudReference: AIToolsSourceBadge(text: tr("Model w chmurze"), variant: .info)
+        }
+    }
+
+    private static func explanation(_ kind: OllamaModel.Kind) -> String {
+        switch kind {
+        case .local:
+            return tr("Ten model leży na tym Macu. Nie ustaliłam, czy pochodzi z biblioteki Ollamy, czy powstał tutaj.")
+        case .ownVariant(let base):
+            let (name, tag) = split(base)
+            let origin = shownName(name).map { shown in
+                trf("To Twój własny wariant modelu %@.", tag.map { "\(shown):\($0)" } ?? shown)
+            } ?? tr("To Twój własny wariant. Nazwy modelu, z którego powstał, nie pokazuję.")
+            return "\(origin) \(tr("Nie pobieram go, bo pod tą nazwą mógłby przyjść inny model i zastąpić Twój."))"
+        case .cloudReference:
+            return tr("Ten model działa w chmurze, a tutaj leży tylko odnośnik do niego, więc nie mam czego pobierać.")
+        }
+    }
+
+    /// The tag follows the last colon of the last component; an earlier colon is a registry port.
+    private static func split(_ name: String) -> (name: String, tag: String?) {
+        guard let colon = name.lastIndex(of: ":"), !name[colon...].contains("/") else { return (name, nil) }
+        return (String(name[..<colon]), String(name[name.index(after: colon)...]))
+    }
+
+    /// Without the registry address; `nil` for a file path, which Ollama may give as a base.
+    private static func shownName(_ name: String) -> String? {
+        guard let first = name.first, !"/~.".contains(first), !name.contains("\\"), !name.contains("sha256")
+        else { return nil }
+        var parts = name.split(separator: "/")
+        if parts.count > 1, parts[0].contains(".") || parts[0].contains(":") || parts[0] == "localhost" {
+            parts.removeFirst()
+        }
+        return parts.suffix(2).joined(separator: "/")
+    }
+
+    /// The server does not say where it keeps its models, so the folder is never presented as certain.
+    /// Zero is what some volumes report instead of an answer.
+    private static func space(_ freeBytes: Int64?) -> String {
+        guard let freeBytes, freeBytes > 0 else {
+            return tr("Nie umiem powiedzieć, ile jest wolnego miejsca na modele.")
+        }
+        return trf("Na dysku z folderem modeli, który widzę, jest %@ wolnego. Ollama może trzymać modele gdzie indziej.",
+                   ByteCountFormatter.string(fromByteCount: freeBytes, countStyle: .file))
+    }
+
+    private static func sentence(_ failure: OllamaModelListFailure) -> String {
+        switch failure {
+        case .addressNotLocal: tr("Adres Ollamy, który mam, nie wskazuje na ten Mac, więc o nic pod nim nie pytam.")
+        case .redirected: tr("To, co odpowiada w miejscu Ollamy, odsyła mnie gdzie indziej. Nie idę tam.")
+        case .timedOut: tr("Ollama nie odpowiedziała na czas.")
+        case .answerTooLarge: tr("Odpowiedź Ollamy jest za duża, więc przestałam ją czytać.")
+        case .unexpectedStatus(let code):
+            trf("Ollama odpowiedziała kodem %@, którego się nie spodziewałam.", "\(code)")
+        case .unreadableAnswer: tr("Nie umiem odczytać odpowiedzi Ollamy.")
+        case .connectionFailed: tr("Nie udało mi się połączyć z Ollamą.")
+        }
+    }
+}

@@ -13,12 +13,21 @@ struct MCPConfigEntry {
     private let command: String?
     private let arguments: [String]
     private let address: String?
+    /// Whether the entry sets a `PATH` for the server. The value is not read.
+    private let hasOwnSearchPath: Bool
 
-    init(type: String? = nil, command: String? = nil, arguments: [String] = [], address: String? = nil) {
+    init(
+        type: String? = nil,
+        command: String? = nil,
+        arguments: [String] = [],
+        address: String? = nil,
+        hasOwnSearchPath: Bool = false
+    ) {
         self.type = type
         self.command = command
         self.arguments = arguments
         self.address = address
+        self.hasOwnSearchPath = hasOwnSearchPath
     }
 
     /// `nil` when the entry is in no form `client` accepts.
@@ -40,6 +49,15 @@ struct MCPConfigEntry {
             }
         case .geminiCLI:
             address != nil ? remote : local
+        }
+    }
+
+    /// `nil` when the command is not plainly one path.
+    var programPlace: AIToolsMCPProgramPlace? {
+        command.flatMap { command in
+            Self.program(of: command).map { _ in
+                AIToolsMCPProgramPlace(command: command, hasOwnSearchPath: hasOwnSearchPath)
+            }
         }
     }
 
@@ -77,7 +95,11 @@ struct MCPConfigEntry {
 
 extension MCPConfigEntry: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case type, command, args, url, httpUrl
+        case type, command, args, url, httpUrl, env
+    }
+
+    private enum EnvironmentKeys: String, CodingKey {
+        case path = "PATH"
     }
 
     init(from decoder: any Decoder) throws {
@@ -90,7 +112,8 @@ extension MCPConfigEntry: Decodable {
             type: text(.type),
             command: text(.command),
             arguments: fields.decodeIfPresent(ClaudeTolerant<[String]>.self, forKey: .args)?.value ?? [],
-            address: text(.httpUrl) ?? text(.url)
+            address: text(.httpUrl) ?? text(.url),
+            hasOwnSearchPath: (try? fields.nestedContainer(keyedBy: EnvironmentKeys.self, forKey: .env))?.contains(.path) == true
         )
     }
 }
@@ -102,7 +125,8 @@ extension MCPConfigEntry {
         self.init(
             command: fields["command"].map { $0.text ?? "" },
             arguments: arguments.contains(nil) ? [] : arguments.compactMap(\.self),
-            address: fields["url"].map { $0.text ?? "" }
+            address: fields["url"].map { $0.text ?? "" },
+            hasOwnSearchPath: fields["env"]?.fields?["PATH"] != nil
         )
     }
 }

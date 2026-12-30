@@ -16,7 +16,10 @@ them verbatim under the new version heading, so that step is never done by hand 
 
 ### Added
 
-- **Claude Code plugins:** The new **AI Tools** section (⇧⌘9) lists the Claude Code plugins installed for you and shows which have a newer version in the catalog copy saved on this Mac. It reads Claude Code's files and installs, updates, enables, disables and removes nothing. Refreshing a catalog runs only after you click **Refresh catalog…** and confirm it, and quitting Wega does not stop a refresh that is already running. The Settings card **Check Claude Code plugins** turns the checks off; without Claude Code the section is not shown unless you have turned them on.
+- **AI Tools:** A new section (⇧⌘9) shows the AI tools on this Mac: Claude Code plugins, skills, agent programs such as Claude Code and Codex, Codex plugins, editor extensions, MCP servers and local Ollama models. Each page is read when you open it, and Wega changes nothing there. The Settings card **Check AI tools** turns the section off.
+- **Claude Code plugin updates:** Plugins with a newer version in the catalog copy saved on this Mac can be updated one at a time or in a batch. You first see what the update changes. New or changed hooks need your consent, and so does a plugin whose files Wega can't check for your edits; that one is never updated in a batch. Wega can't undo a plugin update. Refreshing a catalog also asks first.
+- **Rules and history for plugins:** Update rules can skip or hold a plugin's version, and **Undo updates** lists plugin updates, including ones whose result Wega could not confirm.
+- **Agent programs after an update:** When a Homebrew or npm update of an agent program finishes, the summary says so if an older or different copy still runs under its command.
 
 ### Fixed
 

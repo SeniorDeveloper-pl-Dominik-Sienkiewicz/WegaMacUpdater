@@ -2,7 +2,7 @@ import Foundation
 import MacUpdaterCore
 
 /// One labelled value of the details panel.
-struct AIToolsDetailsRow: Equatable {
+struct AIToolsDetailsRow: Equatable, Sendable {
     let label: String
     let value: String
 }

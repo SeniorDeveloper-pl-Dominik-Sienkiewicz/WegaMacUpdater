@@ -28,6 +28,8 @@ struct AIToolsItemTests {
             .plugin(AIToolsPlanSamples.identity("c@d", scope: .other("a:b")), of: .codex),
             .mcpServer(name: "docs", agent: .codex, scope: .user),
             .mcpServer(name: "docs", agent: .codex, scope: .project),
+            .mcpServer(name: "docs", agent: .codex, scope: .user, plugin: AIToolsPlanSamples.identity("one@tools")),
+            .mcpServer(name: "docs", agent: .codex, scope: .user, plugin: AIToolsPlanSamples.identity("two@tools")),
             .editorExtension(id: "vendor.tool", editor: .vsCode, profile: nil),
             .editorExtension(id: "vendor.tool", editor: .vsCode, profile: "work"),
             .editorExtension(id: "vendor.tool", editor: .cursor, profile: nil),

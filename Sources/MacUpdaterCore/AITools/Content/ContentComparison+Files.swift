@@ -76,6 +76,11 @@ extension ContentComparison {
                 + ContentComparison.differences(oldFrontmatter.hooks, newFrontmatter.hooks, part: .hook)
         }
 
+        /// The files whose header declares the same hooks on both sides.
+        var unchangedHooks: Set<String> {
+            Set(newFrontmatter.hooks.filter { oldFrontmatter.hooks[$0.key] == $0.value }.keys)
+        }
+
         mutating func compare(_ old: Tree, _ new: Tree, files: ClaudeProfileFiles, byteLimit: Int) {
             var oldBytes = 0
             var newBytes = 0

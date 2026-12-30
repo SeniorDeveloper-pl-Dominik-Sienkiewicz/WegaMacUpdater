@@ -172,7 +172,7 @@ WegaMacUpdater (SwiftUI app target)
 ├── InventoryStore / InventoryView — read-gated Homebrew/MAS/npm/filesystem inventory loader and on-demand size measurement. InventoryFootprintHistory keeps a local baseline by installation path and bundle identifier, and reuses the comparison across visits to the same inventory read.
 ├── SelfUpdateController / TouchIDSetupController — injectable state machines that own self-update network/filesystem work and bounded Touch ID helper/manual-Terminal setup outside `InfoView` (`TouchIDSetupController.recoveryOnlyReason` closes both Terminal commands and the helper buttons when the policy is unsafe, `/etc/pam.d/sudo` is unsafe, or safety cannot be proven); the self-update install/open phase shares the exclusive mutation gate and quit guard with Homebrew operations
 ├── InfoOperationsController / InfoView — Settings-side diagnostics, catalog, Keychain and helper I/O live in the controller; `InfoView` is the bindings-and-intents UI hosted in the Settings window, not a sidebar tab
-├── AIToolsStore / AIToolsView / AIToolsSettingsCard — the Claude Code plugin section (⇧⌘9) and its Settings card: `AIToolsStore` is a `@MainActor` observable store created at launch, which probes for Claude Code, owns the switch, the checks, the catalog refreshes and the saved result; the views draw what `AIToolsSectionText` decides. `MenuBarPanel` receives the number of newer plugins as a value
+├── AIToolsStore / AIToolsView / AIToolsSettingsCard — the Claude Code plugin section (⇧⌘9) and its Settings card: `AIToolsStore` is a `@MainActor` observable store created at launch, which probes for Claude Code, owns the switch, the checks, the catalog refreshes and the saved result; the views draw what `AIToolsSectionText` decides. `MenuBarPanel` receives the number of newer plugins as a value. `AIToolsSourcesStore` reads the page of each other source when it is opened; `AIToolsUpdateStore` prepares, confirms and runs plugin updates
 ├── SharedViews          — buildScanDirs(), WegaBadge, WegaCard, PackageRow, EmptyHero…
 ├── MenuBarAgent / MenuBarScene — menu-bar `MenuBarExtra` (badge + dropdown) driven by `MenuBarAgent` (timer loop, notifications, persisted interval); `AppDelegate` keeps the process alive after the window closes, and on launch enforces a **single running instance** (`SingleInstanceGuard` + `NSRunningApplication` by bundle id) so a second copy stands down instead of driving `brew` in parallel with the first and racing for its lock
 ├── LaunchAtLoginController / LaunchAtLoginSettingsCard — BG-02 „Uruchamiaj przy logowaniu" toggle: registers/unregisters the app itself as a login item through `LoginItemService` (a `LoginItemManaging` seam over `SMAppService.mainApp`, in Core) and always re-reads the **real** system status afterwards (`LoginItemState`, mapped like `HelperChipState`), so macOS relaunches Wega at login and the menu-bar agent's background mode survives a restart of the Mac
@@ -252,7 +252,7 @@ MacUpdaterCore (library target — no SwiftUI dependency)
 ├── BinaryLocator        — resolves brew + mas executable paths
 ├── RunningProcessService — terminate (`killall`) and relaunch (`open -a`) running apps for the restart-after-update and quit-before-migrate flows; routed through the `ProcessRunning` seam (one implementation shared by UpdateView + MigrationView, unit-tested with a fake instead of spawning real processes)
 ├── RunningCaskDetector   — REL-15: which upgraded casks own an app running right now, matched **generically by bundle URL** (`WorkspaceRunningApplicationInspector`) so it covers the whole catalog, not 16 hardcoded tokens; `restartMap` is consulted only as an override for atypically-named processes
-├── AITools*             — the Claude Code plugin check, all in `AITools/`: `ClaudeCodeProbe` finds Claude Code without running it, `ClaudePluginReader` reads one profile under `~/.claude` read-only, `AIToolsComparator` compares each install with its catalog copy, `ClaudeCatalogRefresh` builds the one confirmed command (run through `ProcessRunner`), `AIToolsSavedResult` keeps the last result in `ai-tools-last-check.json`, and `AIToolsCheckLog` writes one line per finished check
+├── AITools*             — the Claude Code plugin check, all in `AITools/`: `ClaudeCodeProbe` finds Claude Code without running it, `ClaudePluginReader` reads one profile under `~/.claude` read-only, `AIToolsComparator` compares each install with its catalog copy, `ClaudeCatalogRefresh` builds the one confirmed command (run through `ProcessRunner`), `AIToolsSavedResult` keeps the last result in `ai-tools-last-check.json`, and `AIToolsCheckLog` writes one line per finished check. `Plan/` holds the immutable update plan, its admission, the serial queue, the executor of one plugin update and its journal; `Content/` says what an update would change; `Rules/` applies the saved update rules; the read-only readers are in `Skills/`, `Codex/`, `AgentCLI/`, `Editor/`, `MCP/` and `Ollama/`
 └── Models               — ApplicationInfo, ManualOutdatedApp, UpdateSource…
 
 WegaSudoPolicy (minimal sudo-gate & authorization policy; WegaAskpass and WegaSudoShim link THIS instead of MacUpdaterCore)
@@ -302,6 +302,13 @@ for apps, so no count of checkers changes. See the [plugin reader](../Sources/Ma
 is first drawn. The reader works away from the main thread and checks for cancellation between catalogs
 and between plugins. A refresh is the only process it starts: one catalog, on a confirmed click, through
 `ProcessRunner`, with a time limit of 110 seconds. Its outcome is kept in memory and is not saved.
+
+A plugin update is a separate path. `AIToolsUpdateStore` builds an immutable plan, asks for the consents its
+admission demands, and hands it to `AIToolsUpdateQueue`, which runs one plan at a time. The executor reads the
+state again just before it starts `claude`, writes the operation to its journal first (no durable start means
+no command), and decides the outcome from a fresh read, not from the exit code. `AIToolsExclusiveQueue` holds
+`UpgradeMutex` for the whole run, so a plugin update never overlaps another update and quitting waits for it.
+At launch, unfinished journal entries are settled by reading alone, before a new update may start.
 
 ### Standalone release API contracts
 

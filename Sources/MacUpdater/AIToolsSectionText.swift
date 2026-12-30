@@ -24,8 +24,8 @@ enum AIToolsSectionText {
     static var openSettings: String { tr("Otwórz ustawienia") }
 
     /// What the band says about a list. A part with the count zero is left out.
-    static func summary(_ result: AIToolsCheckResult) -> String {
-        let newer = result.newerCount
+    static func summary(_ result: AIToolsCheckResult, rules: [String: UpdatePolicyEntry] = [:]) -> String {
+        let newer = result.plugins.count { $0.isNewer(after: rules) }
         let attention = result.attentionCount
         return [
             trp("%@ pluginów", result.plugins.count),
@@ -40,7 +40,7 @@ enum AIToolsSectionText {
     /// state that shows none of it.
     static func band(
         _ section: AIToolsStore.Section, result: AIToolsCheckResult?, age: AIToolsStore.Age, isChecking: Bool,
-        now: Date, calendar: Calendar = .current
+        now: Date, calendar: Calendar = .current, rules: [String: UpdatePolicyEntry] = [:]
     ) -> AIToolsBand? {
         switch section {
         case .firstRead:
@@ -52,7 +52,7 @@ enum AIToolsSectionText {
         case .list:
             guard let result else { return nil }
             let line = age == .current
-                ? summary(result)
+                ? summary(result, rules: rules)
                 : trf("Poprzedni wynik z %@ · %@",
                       AIToolsDates.moment(result.checkedAt, now: now, calendar: calendar),
                       trp("%@ pluginów Claude Code", result.plugins.count))
@@ -99,8 +99,8 @@ enum AIToolsSectionText {
                                      message: cause(.damagedData), action: .checkAgain)
         case .off:
             return AIToolsEmptyState(
-                title: tr("Nie sprawdzam pluginów"),
-                message: tr("Sprawdzanie pluginów Claude Code jest wyłączone w ustawieniach. Nic stąd nie wlicza się do liczników."),
+                title: tr("Nie sprawdzam narzędzi AI"),
+                message: tr("Sprawdzanie narzędzi AI jest wyłączone w ustawieniach. Niczego tu nie czytam i nic stąd nie wlicza się do liczników."),
                 action: .openSettings)
         }
     }

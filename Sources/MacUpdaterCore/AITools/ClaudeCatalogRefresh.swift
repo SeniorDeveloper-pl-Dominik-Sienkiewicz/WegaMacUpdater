@@ -98,7 +98,7 @@ public struct ClaudeCatalogRefresh: AIToolsRefreshing {
         var request = ProcessRequest(
             executableURL: command,
             arguments: ["plugin", "marketplace", "update", catalog, "--json"],
-            environment: commandEnvironment(command),
+            environment: ClaudeCommandEnvironment.variables(for: command, home: home, own: environment),
             inheritParentEnvironment: false,
             timeout: Self.timeLimit,
             idleTimeout: Self.timeLimit
@@ -108,19 +108,6 @@ public struct ClaudeCatalogRefresh: AIToolsRefreshing {
         // A helper the command leaves behind must not keep the refresh running.
         request.outputDrainLimit = 2
         return request
-    }
-
-    private func commandEnvironment(_ command: URL) -> [String: String] {
-        let passed = ["USER", "LOGNAME", "TMPDIR", "LANG", "SSH_AUTH_SOCK"]
-        var result = environment.filter { passed.contains($0.key) }
-        result["HOME"] = home.path
-        result["PATH"] = "\(command.deletingLastPathComponent().path):\(SystemPaths.homebrewProcessPath)"
-        result["GIT_TERMINAL_PROMPT"] = "0"
-        result["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
-        result["DISABLE_TELEMETRY"] = "1"
-        result["DISABLE_ERROR_REPORTING"] = "1"
-        result["DISABLE_AUTOUPDATER"] = "1"
-        return result
     }
 
     private static func outcome(of result: ProcessResult) -> AIToolsRefreshOutcome {

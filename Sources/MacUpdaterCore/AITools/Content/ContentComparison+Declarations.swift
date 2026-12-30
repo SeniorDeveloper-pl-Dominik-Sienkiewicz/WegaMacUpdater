@@ -129,7 +129,7 @@ extension ContentComparison {
         }
 
         /// Manifest keys that describe the plugin and let it do nothing.
-        private static let descriptive: Set<String> = [
+        static let descriptive: Set<String> = [
             "$schema", "author", "category", "description", "displayName", "homepage", "keywords", "license",
             "metadata", "name", "repository", "tags", "version",
         ]
@@ -143,6 +143,8 @@ extension ContentComparison {
         private(set) var isComplete = true
         private var found: [AIToolsContentChange] = []
         private var unchanged: [Unchanged] = []
+
+        var unchangedHooks: Set<String> { Set(unchanged.filter { $0.part == .hook }.map(\.name)) }
 
         static func compare(
             _ installed: ClaudeProfileFiles.Folder,

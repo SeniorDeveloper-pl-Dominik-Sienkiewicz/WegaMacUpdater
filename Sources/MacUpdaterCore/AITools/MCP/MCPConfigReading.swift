@@ -19,7 +19,11 @@ public struct MCPConfigReading: Equatable, Sendable {
     ) {
         files.append(MCPConfigFile(place: place, state: content.state))
         servers += content.servers.map {
-            AIToolsMCPServer(name: $0.name, client: client, scope: scope, plugin: plugin, launch: $0.launch)
+            let server = AIToolsMCPServer(name: $0.name, client: client, scope: scope, plugin: plugin, launch: $0.launch)
+            guard AIToolsMCPServerKind(server).install == .localProgram else { return server }
+            return AIToolsMCPServer(
+                name: $0.name, client: client, scope: scope, plugin: plugin, launch: $0.launch, programPlace: $0.programPlace
+            )
         }
     }
 }

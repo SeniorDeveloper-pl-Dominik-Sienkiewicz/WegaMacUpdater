@@ -8,19 +8,25 @@ public struct AIToolsMCPServer: Equatable, Sendable {
     public let plugin: AIToolsPluginIdentity?
     /// `nil` when the configuration does not say how the server starts.
     public let launch: AIToolsMCPLaunch?
+    /// Kept only for a permanently installed program, the one kind that can belong to a package.
+    public let programPlace: AIToolsMCPProgramPlace?
+
+    public var item: AIToolsItem { .mcpServer(name: name, agent: client, scope: scope, plugin: plugin) }
 
     public init(
         name: String,
         client: AIToolsAgent,
         scope: AIToolsScope,
         plugin: AIToolsPluginIdentity?,
-        launch: AIToolsMCPLaunch?
+        launch: AIToolsMCPLaunch?,
+        programPlace: AIToolsMCPProgramPlace? = nil
     ) {
         self.name = name
         self.client = client
         self.scope = scope
         self.plugin = plugin
         self.launch = launch
+        self.programPlace = programPlace
     }
 }
 

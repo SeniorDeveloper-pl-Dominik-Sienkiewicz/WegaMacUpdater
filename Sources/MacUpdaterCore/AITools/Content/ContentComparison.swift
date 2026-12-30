@@ -30,6 +30,13 @@ enum ContentComparison {
         var changes = comparison.changes
         changes.formUnion(declared.changes(naming: comparison.changedPaths))
         changes.formUnion(comparison.frontmatterChanges)
+        // A hook can reach code its declaration does not name, such as a file its script loads.
+        if changes.contains(where: { [.script, .tool].contains($0.part) && $0.kind != .removed }) {
+            let known = Set(changes.filter { $0.part == .hook }.map(\.name))
+            changes.formUnion(declared.unchangedHooks.union(comparison.unchangedHooks).subtracting(known).map {
+                AIToolsContentChange(part: .hook, kind: .changed, name: $0)
+            })
+        }
         return AIToolsContentChanges(
             changes: changes.sorted { $0.precedes($1) },
             isComplete: declared.isComplete && comparison.isComplete && old.isComplete && new.isComplete

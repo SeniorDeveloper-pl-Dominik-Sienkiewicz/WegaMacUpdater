@@ -22,14 +22,16 @@ enum AIToolsPluginListText {
 
     /// The plugins of a filter: newer first, then those needing attention, then the rest, each by
     /// name and then by catalog.
-    static func plugins(_ plugins: [AIToolsPlugin], in filter: AIToolsFilter) -> [AIToolsPlugin] {
+    static func plugins(
+        _ plugins: [AIToolsPlugin], in filter: AIToolsFilter, rules: [String: UpdatePolicyEntry] = [:]
+    ) -> [AIToolsPlugin] {
         func rank(_ plugin: AIToolsPlugin) -> Int {
-            plugin.isNewer ? 0 : plugin.needsAttention ? 1 : 2
+            plugin.isNewer(after: rules) ? 0 : plugin.needsAttention ? 1 : 2
         }
         return plugins
             .filter { plugin in
                 switch filter {
-                case .available: plugin.isNewer
+                case .available: plugin.isNewer(after: rules)
                 case .attention: plugin.needsAttention
                 case .all:       true
                 }
@@ -43,8 +45,8 @@ enum AIToolsPluginListText {
     }
 
     /// The line under a plugin's name: its catalog and, for one certainly turned off, „wyłączony”.
-    static func detail(of plugin: AIToolsPlugin) -> String {
-        detailParts(of: plugin).joined(separator: " · ")
+    static func detail(of plugin: AIToolsPlugin, rules: [String: UpdatePolicyEntry] = [:]) -> String {
+        detailParts(of: plugin, rules: rules).joined(separator: " · ")
     }
 
     /// `nil` when the entries differ in version: the chip already says it is not determined.
@@ -61,8 +63,8 @@ enum AIToolsPluginListText {
     }
 
     /// What VoiceOver reads for a row: a newer version in words, not as an arrow.
-    static func spoken(_ plugin: AIToolsPlugin) -> String {
-        var parts = [plugin.displayName] + detailParts(of: plugin) + [AIToolsChip(plugin.comparison).text]
+    static func spoken(_ plugin: AIToolsPlugin, rules: [String: UpdatePolicyEntry] = [:]) -> String {
+        var parts = [plugin.displayName] + detailParts(of: plugin, rules: rules) + [AIToolsChip(plugin.comparison).text]
         if let version = version(of: plugin) {
             parts.append(version.newer.map { trf("masz %@, w katalogu %@", version.installed, $0) } ?? version.installed)
         }
@@ -103,8 +105,12 @@ enum AIToolsPluginListText {
             AIToolsDates.moment(date, now: now, calendar: calendar))
     }
 
-    private static func detailParts(of plugin: AIToolsPlugin) -> [String] {
-        [plugin.catalogName, plugin.isEnabled == false ? tr("wyłączony") : nil].compactMap { $0 }
+    private static func detailParts(of plugin: AIToolsPlugin, rules: [String: UpdatePolicyEntry]) -> [String] {
+        [
+            plugin.catalogName,
+            plugin.isEnabled == false ? tr("wyłączony") : nil,
+            plugin.isUpdateHidden(by: rules) ? tr("reguła ukrywa aktualizację") : nil,
+        ].compactMap { $0 }
     }
 }
 

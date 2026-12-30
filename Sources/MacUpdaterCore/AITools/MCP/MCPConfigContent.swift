@@ -5,6 +5,7 @@ struct MCPConfigContent: Equatable {
     struct Server: Equatable {
         let name: String
         let launch: AIToolsMCPLaunch?
+        let programPlace: AIToolsMCPProgramPlace?
     }
 
     private(set) var servers: [Server] = []
@@ -14,10 +15,12 @@ struct MCPConfigContent: Equatable {
         self.state = state
     }
 
-    /// By name. One whose name is a path of this Mac is left out.
+    /// By name. One whose name is a path of this Mac or an address is left out.
     private init(_ entries: [String: MCPConfigEntry?], for client: MCPConfigEntry.Client) {
-        let named = entries.filter { !AIToolsPathText.isPath($0.key) }.sorted { $0.key < $1.key }
-        servers = named.map { Server(name: $0.key, launch: $0.value?.launch(for: client)) }
+        let named = entries.filter { !AIToolsPathText.isPath($0.key) && !$0.key.contains("://") }.sorted { $0.key < $1.key }
+        servers = named.map {
+            Server(name: $0.key, launch: $0.value?.launch(for: client), programPlace: $0.value?.programPlace)
+        }
         state = named.count == entries.count ? .read : .incomplete
     }
 

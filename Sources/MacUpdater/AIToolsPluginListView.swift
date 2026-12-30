@@ -11,6 +11,7 @@ struct AIToolsPluginListView: View {
     /// After a failed read the chips and versions dim; the rows stay readable and selectable.
     let isDimmed: Bool
     let now: Date
+    let updates: AIToolsUpdateAccess?
     @Binding var selection: AIToolsPluginID?
 
     /// The screen's own, so each opening of the section starts at „Wszystkie”.
@@ -25,16 +26,17 @@ struct AIToolsPluginListView: View {
     private static let dimmedOpacity = 0.55
 
     init(result: AIToolsCheckResult, isCurrent: Bool, isDimmed: Bool, now: Date,
-         selection: Binding<AIToolsPluginID?>) {
+         updates: AIToolsUpdateAccess? = nil, selection: Binding<AIToolsPluginID?>) {
         self.result = result
         self.isCurrent = isCurrent
         self.isDimmed = isDimmed
         self.now = now
+        self.updates = updates
         _selection = selection
     }
 
     var body: some View {
-        let rows = AIToolsPluginListText.plugins(result.plugins, in: filter)
+        let rows = AIToolsPluginListText.plugins(result.plugins, in: filter, rules: rules)
         VStack(alignment: .leading, spacing: 0) {
             pills
             if isCurrent {
@@ -43,6 +45,11 @@ struct AIToolsPluginListView: View {
             }
             if !isNarrow && !rows.isEmpty { headers }
             WegaCard(padded: false) { list(rows) }
+            if let updates {
+                AIToolsUpdateSelectionBar(plugins: result.plugins, updates: updates)
+                    .padding(.horizontal, 6)
+                    .padding(.top, 10)
+            }
             if isCurrent {
                 note(AIToolsPluginListText.scopeSentence(result))
                     .padding(.top, 10)
@@ -53,11 +60,18 @@ struct AIToolsPluginListView: View {
         .onGeometryChange(for: Bool.self) { $0.size.width < Self.narrowWidth } action: { isNarrow = $0 }
     }
 
+    private var rules: [String: UpdatePolicyEntry] { updates?.rules ?? [:] }
+
+    /// The checkboxes take a column only when some plugin can be ticked.
+    private var hasCheckboxes: Bool {
+        updates != nil && result.plugins.contains { $0.updateOffer(rules: rules) != nil }
+    }
+
     private var pills: some View {
         HStack(spacing: 6) {
             ForEach(AIToolsFilter.allCases, id: \.self) { option in
                 WegaPill(label: AIToolsPluginListText.label(option),
-                         count: AIToolsPluginListText.plugins(result.plugins, in: option).count,
+                         count: AIToolsPluginListText.plugins(result.plugins, in: option, rules: rules).count,
                          value: option, selection: $filter)
             }
         }
@@ -70,6 +84,7 @@ struct AIToolsPluginListView: View {
             header(tr("Stan")).frame(width: Self.chipWidth, alignment: .leading)
             header(tr("Wersja")).frame(width: Self.versionWidth, alignment: .leading)
         }
+        .padding(.leading, hasCheckboxes ? AIToolsUpdateCheckbox.width + Self.rowInset : 0)
         .padding(.horizontal, Self.rowInset)
         .padding(.bottom, 6)
     }
@@ -101,7 +116,13 @@ struct AIToolsPluginListView: View {
         } else {
             VStack(spacing: 0) {
                 ForEach(rows) { plugin in
-                    row(plugin)
+                    HStack(spacing: 0) {
+                        if hasCheckboxes, let updates {
+                            AIToolsUpdateCheckbox(plugin: plugin, updates: updates)
+                                .padding(.leading, Self.rowInset)
+                        }
+                        row(plugin)
+                    }
                     if plugin.id != rows.last?.id { Divider().opacity(0.3).padding(.leading, 50) }
                 }
             }
@@ -133,13 +154,13 @@ struct AIToolsPluginListView: View {
             return .handled
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(AIToolsPluginListText.spoken(plugin))
+        .accessibilityLabel(AIToolsPluginListText.spoken(plugin, rules: rules))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { selection = plugin.id }
     }
 
     private func identity(_ plugin: AIToolsPlugin) -> some View {
-        let detail = AIToolsPluginListText.detail(of: plugin)
+        let detail = AIToolsPluginListText.detail(of: plugin, rules: rules)
         return HStack(spacing: 10) {
             PackageLetterIcon(name: plugin.displayName)
             VStack(alignment: .leading, spacing: 1) {

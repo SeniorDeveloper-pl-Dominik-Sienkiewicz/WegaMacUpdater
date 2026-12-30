@@ -223,8 +223,10 @@ struct DetailColumn: View {
             sources.open(.plugins)
         case .openPage(let url):
             WorkspaceURLOpener().open(url)
-        case .openInEditor:
-            break
+        case .openInEditor(let editor, let extensionID):
+            if let reason = AIToolsEditorOpener().open(editor, extensionID: extensionID) {
+                LiveAccessibilityAnnouncer().announce(reason)
+            }
         case .change(let target):
             guard case .source(let source) = sources.page else { return }
             let entry = sources.readings[source]?.page().groups.lazy.flatMap(\.entries)

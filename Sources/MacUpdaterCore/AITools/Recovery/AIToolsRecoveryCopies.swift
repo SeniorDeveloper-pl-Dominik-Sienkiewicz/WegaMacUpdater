@@ -48,17 +48,17 @@ public actor AIToolsRecoveryCopies: AIToolsRecoveryCopying {
     // MARK: - Making
 
     public func makeCopy(
-        of material: AIToolsRecoveryMaterial, for operation: UUID
+        of scope: AIToolsRecoveryScope, for operation: UUID
     ) async throws(AIToolsChangeBlock) {
         guard let needed = await neededCopies() else { throw .copyNotVerified }
-        let original = try AIToolsRecoveryInstall(material, upTo: limits.totalBytes)
+        let original = try AIToolsRecoveryInstall(scope, upTo: limits.totalBytes)
         guard let tree = original.tree else { throw .itemMissing }
         guard let entry = original.lock.entry else { throw .noBasis(.noRecord) }
         let manifest = AIToolsRecoveryManifest(
             operation: operation, createdAt: now(),
-            folder: material.folder, lockFile: material.lockFile, lockKey: material.lockKey,
-            folderOwner: try AIToolsRecoveryTree.status(of: material.folder).st_uid,
-            lockOwner: try AIToolsRecoveryTree.status(of: material.lockFile).st_uid,
+            folder: scope.folder, lockFile: scope.lockFile, lockKey: scope.lockKey,
+            folderOwner: try AIToolsRecoveryTree.status(of: scope.folder).st_uid,
+            lockOwner: try AIToolsRecoveryTree.status(of: scope.lockFile).st_uid,
             tree: tree, entry: entry
         )
 
@@ -79,7 +79,7 @@ public actor AIToolsRecoveryCopies: AIToolsRecoveryCopying {
         do {
             try write(manifest, to: unfinished)
             // The original is read again, so a change made meanwhile leaves no mixed copy.
-            let after = try AIToolsRecoveryInstall(material, upTo: limits.totalBytes)
+            let after = try AIToolsRecoveryInstall(scope, upTo: limits.totalBytes)
             guard after.tree == tree, after.lock.entry == entry,
                   let copy = Self.manifest(in: unfinished), copy == manifest,
                   Self.isIntact(copy, in: unfinished) else { throw AIToolsChangeBlock.copyNotVerified }
@@ -94,9 +94,9 @@ public actor AIToolsRecoveryCopies: AIToolsRecoveryCopying {
     }
 
     public func rememberResult(
-        of material: AIToolsRecoveryMaterial, for operation: UUID, verified: AIToolsChangeState?
+        of scope: AIToolsRecoveryScope, for operation: UUID, verified: AIToolsChangeState?
     ) async {
-        guard let manifest = Self.manifest(in: path(of: operation)), manifest.material == material else { return }
+        guard let manifest = Self.manifest(in: path(of: operation)), manifest.scope == scope else { return }
         rememberResult(of: operation, verified: verified)
     }
 
@@ -118,7 +118,7 @@ public actor AIToolsRecoveryCopies: AIToolsRecoveryCopying {
     private static func result(
         of manifest: AIToolsRecoveryManifest, verified: AIToolsChangeState?
     ) throws -> AIToolsRecoveryResult {
-        let installed = try AIToolsRecoveryInstall(manifest.material, upTo: .max)
+        let installed = try AIToolsRecoveryInstall(manifest.scope, upTo: .max)
         var result = AIToolsRecoveryResult(fingerprint: installed.tree?.fingerprint, entry: installed.lock.entry)
         guard let verified else {
             result.isUnproven = true

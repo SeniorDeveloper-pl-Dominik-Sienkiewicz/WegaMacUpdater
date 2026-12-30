@@ -10,11 +10,11 @@ struct AIToolsChangeExecutorTests {
     private let new = AIToolsChangeState(revision: String(repeating: "b", count: 40))
     private let other = AIToolsChangeState(revision: String(repeating: "c", count: 40))
     private let item = AIToolsItem.skill(name: "notes", agent: nil)
-    private let material = AIToolsRecoveryMaterial(folder: "/tmp/notes", lockFile: "/tmp/lock", lockKey: "notes")
+    private let scope = AIToolsRecoveryScope(folder: "/tmp/notes", lockFile: "/tmp/lock", lockKey: "notes")
 
     private func plan(
         _ target: AIToolsChangeTarget? = nil, candidate: AIToolsChangeState?? = nil,
-        consents: Set<AIToolsChangeConsent> = [], recovery: AIToolsRecoveryMaterial? = nil, evidence: [String] = [],
+        consents: Set<AIToolsChangeConsent> = [], recovery: AIToolsRecoveryScope? = nil, evidence: [String] = [],
         method: AIToolsChangeMethod = .skillsCLI, installed: AIToolsChangeState? = nil
     ) -> AIToolsChangePlan {
         AIToolsChangePlan(
@@ -78,7 +78,7 @@ struct AIToolsChangeExecutorTests {
     }
 
     @Test func theCopyIsMadeBeforeTheChangeAndItsFailureStopsIt() async throws {
-        let shown = plan(recovery: material)
+        let shown = plan(recovery: scope)
         let journal = AIToolsOperationJournal(storage: MemoryStorage())
         let bench = Bench(.ready(shown), after: new)
         #expect(await run(shown, bench, journal: journal) == .ended(.updated, command: .done))
@@ -136,7 +136,7 @@ struct AIToolsChangeExecutorTests {
     }
 
     @Test func whatAStartedChangeLeftIsRememberedUnlessNothingChanged() async {
-        let shown = plan(recovery: material)
+        let shown = plan(recovery: scope)
         let changed: [(AIToolsChangeState?, AIToolsChangeCommandEnd)] = [(new, .done), (other, .done), (nil, .done), (nil, .tooLong)]
         let same: [(AIToolsChangeState?, AIToolsChangeCommandEnd)] = [(old, .done), (old, .failed), (nil, .couldNotStart)]
         for (state, command) in changed + same {
@@ -326,12 +326,12 @@ private final class Bench: AIToolsChangeProviding, AIToolsRecoveryCopying {
         return answer
     }
 
-    func makeCopy(of material: AIToolsRecoveryMaterial, for operation: UUID) async throws(AIToolsChangeBlock) {
+    func makeCopy(of scope: AIToolsRecoveryScope, for operation: UUID) async throws(AIToolsChangeBlock) {
         log.withLock { $0.append("copy") }
         if let copyFailure { throw copyFailure }
     }
 
-    func rememberResult(of material: AIToolsRecoveryMaterial, for operation: UUID, verified: AIToolsChangeState?) {
+    func rememberResult(of scope: AIToolsRecoveryScope, for operation: UUID, verified: AIToolsChangeState?) {
         log.withLock { $0.append("result") }
         results.withLock { $0.append(verified) }
     }

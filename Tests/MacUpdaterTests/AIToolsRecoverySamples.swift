@@ -33,8 +33,8 @@ final class AIToolsRecoveryBench: Sendable {
     var folder: URL { skills.appending(path: "notes") }
     var lock: URL { home.appending(path: ".agents/.skill-lock.json") }
     var root: URL { base.appending(path: "wega/copies") }
-    var material: AIToolsRecoveryMaterial {
-        AIToolsRecoveryMaterial(folder: folder.path, lockFile: lock.path, lockKey: "Notes")
+    var scope: AIToolsRecoveryScope {
+        AIToolsRecoveryScope(folder: folder.path, lockFile: lock.path, lockKey: "Notes")
     }
 
     var now: Date {
@@ -137,17 +137,17 @@ final class AIToolsRecoveryBench: Sendable {
         let (before, after) = undoing == nil ? (Self.first, Self.second) : (Self.second, Self.first)
         return try await journal.start(AIToolsChangePlan(
             target: undoing.map { .undo($0) } ?? .update(item), item: item, method: .skillsCLI,
-            installed: Self.state(before), candidate: Self.state(after), recovery: undoing == nil ? material : nil
+            installed: Self.state(before), candidate: Self.state(after), recovery: undoing == nil ? scope : nil
         ), at: now)
     }
 
     /// A whole update of the skill from the first content to the second.
     func update(_ copies: AIToolsRecoveryCopies) async throws -> UUID {
         let operation = try await start()
-        try await copies.makeCopy(of: material, for: operation)
+        try await copies.makeCopy(of: scope, for: operation)
         try await journal.advance(operation, to: .running)
         try install(Self.second)
-        await copies.rememberResult(of: material, for: operation, verified: Self.state(Self.second))
+        await copies.rememberResult(of: scope, for: operation, verified: Self.state(Self.second))
         try await journal.finish(operation, as: .updated, at: now)
         return operation
     }
@@ -155,7 +155,7 @@ final class AIToolsRecoveryBench: Sendable {
     /// An update that got as far as its command, which then left what `leave` puts there.
     func startedUpdate(_ copies: AIToolsRecoveryCopies, leave: () throws -> Void) async throws -> UUID {
         let operation = try await start()
-        try await copies.makeCopy(of: material, for: operation)
+        try await copies.makeCopy(of: scope, for: operation)
         try await journal.advance(operation, to: .running)
         try leave()
         return operation
@@ -166,7 +166,7 @@ final class AIToolsRecoveryBench: Sendable {
         _ copies: AIToolsRecoveryCopies, as outcome: AIToolsOperationOutcome = .unconfirmed, leave: () throws -> Void
     ) async throws -> UUID {
         let operation = try await startedUpdate(copies, leave: leave)
-        await copies.rememberResult(of: material, for: operation, verified: nil)
+        await copies.rememberResult(of: scope, for: operation, verified: nil)
         try await journal.finish(operation, as: outcome, at: now)
         return operation
     }
@@ -193,7 +193,7 @@ final class AIToolsRecoveryBench: Sendable {
     /// A copy whose operation has ended.
     func finishedCopy(_ copies: AIToolsRecoveryCopies) async throws -> UUID {
         let operation = try await start()
-        try await copies.makeCopy(of: material, for: operation)
+        try await copies.makeCopy(of: scope, for: operation)
         try await journal.finish(operation, as: .updated, at: now)
         return operation
     }

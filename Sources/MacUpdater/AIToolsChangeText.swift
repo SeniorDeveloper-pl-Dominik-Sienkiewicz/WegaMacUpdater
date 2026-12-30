@@ -114,7 +114,7 @@ enum AIToolsChangeText {
         }
     }
 
-    /// Whether the change can be taken back. Only a plan with material for a copy may promise it.
+    /// Whether the change can be taken back. Only a plan that names what to copy may promise it.
     static func wayBack(_ plan: AIToolsChangePlan) -> String {
         if plan.recovery != nil {
             return tr("Najpierw odłożę kopię tego, co masz teraz. Przez 7 dni będzie można do niej wrócić, o ile nic innego tego nie zmieni. Potem już nie.")

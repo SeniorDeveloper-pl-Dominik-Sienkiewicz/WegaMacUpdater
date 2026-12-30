@@ -70,7 +70,7 @@ public struct SkillCLIChangeProvider: AIToolsChangeProviding {
                 target: target, item: item, method: .skillsCLI,
                 installed: AIToolsChangeState(revision: install.revision),
                 candidate: AIToolsChangeState(revision: latest), consents: [.uncheckedContent],
-                recovery: AIToolsRecoveryMaterial(folder: install.folder, lockFile: install.lockFile, lockKey: name),
+                recovery: AIToolsRecoveryScope(folder: install.folder, lockFile: install.lockFile, lockKey: name),
                 evidence: evidence
             ))
         } catch let block as AIToolsChangeBlock {

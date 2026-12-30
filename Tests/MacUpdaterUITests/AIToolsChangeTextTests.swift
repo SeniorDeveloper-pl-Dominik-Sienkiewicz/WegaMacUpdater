@@ -91,7 +91,7 @@ struct AIToolsChangeTextTests {
 
     @Test func onlyAPlanWithACopyPromisesAWayBackAndOnlyForSevenDays() {
         withLanguage(.pl) {
-            #expect(AIToolsChangeText.wayBack(Samples.plan(recovery: Samples.material)).contains("Przez 7 dni"))
+            #expect(AIToolsChangeText.wayBack(Samples.plan(recovery: Samples.scope)).contains("Przez 7 dni"))
             for plan in [Samples.plan(), Samples.plan(Samples.tool, method: .uv), Samples.download()] {
                 #expect(AIToolsChangeText.wayBack(plan).hasPrefix("Nie umiem tego cofnąć."))
                 #expect(AIToolsChangeRunText.wayBack(.init(plan: plan, end: .ended(.updated, command: .done))) == nil)
@@ -100,7 +100,7 @@ struct AIToolsChangeTextTests {
     }
 
     @Test func theEndMentionsTheCopyUnlessNothingChanged() {
-        let plan = Samples.plan(recovery: Samples.material)
+        let plan = Samples.plan(recovery: Samples.scope)
         for outcome in AIToolsOperationOutcome.allCases {
             let text = AIToolsChangeRunText.wayBack(.init(plan: plan, end: .ended(outcome, command: .done)))
             #expect((text != nil) == [.updated, .otherTarget, .unconfirmed].contains(outcome), "\(outcome)")
@@ -249,7 +249,7 @@ struct AIToolsChangeTextTests {
     }
 
     @Test func noPathOfThePlanReachesTheScreen() {
-        let plan = Samples.plan(consents: Set(AIToolsChangeConsent.allCases), recovery: Samples.material)
+        let plan = Samples.plan(consents: Set(AIToolsChangeConsent.allCases), recovery: Samples.scope)
         let result = AIToolsChangeResult(plan: plan, end: .ended(.updated, command: .done))
         let texts = AIToolsChangeText.rows(for: plan).map(\.value) + [AIToolsChangeText.wayBack(plan), AIToolsChangeRunText.announcement(result)]
         #expect(!texts.joined().contains("marker"))

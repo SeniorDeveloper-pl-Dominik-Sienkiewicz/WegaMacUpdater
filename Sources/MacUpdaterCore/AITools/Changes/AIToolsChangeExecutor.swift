@@ -99,9 +99,9 @@ public final class AIToolsChangeExecutor: Sendable {
         _ plan: AIToolsChangePlan, operation: UUID, progress: @Sendable (AIToolsChangeStep) -> Void
     ) async -> AIToolsChangeHalt? {
         do {
-            if let material = plan.recovery {
+            if let scope = plan.recovery {
                 progress(.copying)
-                try await copies.makeCopy(of: material, for: operation)
+                try await copies.makeCopy(of: scope, for: operation)
                 try await journal.advance(operation, to: .copyMade)
             }
             guard !Task.isCancelled else { return .stopped }
@@ -128,8 +128,8 @@ public final class AIToolsChangeExecutor: Sendable {
             .info, .process, "AI tools change by \(plan.method): \(outcome.rawValue), command \(command)",
             operationID: operation
         )
-        if outcome.mayHaveChanged, let material = plan.recovery {
-            await copies.rememberResult(of: material, for: operation, verified: state)
+        if outcome.mayHaveChanged, let scope = plan.recovery {
+            await copies.rememberResult(of: scope, for: operation, verified: state)
         }
         await finish(operation, as: outcome)
         if outcome == .updated, case .undo(let earlier) = plan.target {

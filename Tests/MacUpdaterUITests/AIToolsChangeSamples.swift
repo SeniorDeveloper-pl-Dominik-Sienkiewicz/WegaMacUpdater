@@ -8,13 +8,13 @@ enum AIToolsChangeSamples {
     static let skill = AIToolsItem.skill(name: "reviewer", agent: nil)
     static let tool = AIToolsItem.uvTool(name: "sample-server")
     static let model = AIToolsItem.model(name: "sample:7b")
-    static let material = AIToolsRecoveryMaterial(folder: "/marker/reviewer", lockFile: "/marker/lock", lockKey: "reviewer")
+    static let scope = AIToolsRecoveryScope(folder: "/marker/reviewer", lockFile: "/marker/lock", lockKey: "reviewer")
     static let old = String(repeating: "a", count: 40), new = String(repeating: "b", count: 40)
 
     static func plan(
         _ item: AIToolsItem = skill, undoes: UUID? = nil, method: AIToolsChangeMethod = .skillsCLI,
         installed: AIToolsChangeState = .init(revision: old), candidate: AIToolsChangeState? = .init(revision: new),
-        consents: Set<AIToolsChangeConsent> = [], recovery: AIToolsRecoveryMaterial? = nil
+        consents: Set<AIToolsChangeConsent> = [], recovery: AIToolsRecoveryScope? = nil
     ) -> AIToolsChangePlan {
         AIToolsChangePlan(target: undoes.map(AIToolsChangeTarget.undo) ?? .update(item), item: item, method: method,
                           installed: installed, candidate: candidate, consents: consents, recovery: recovery)
@@ -56,8 +56,8 @@ final class FakeAIToolsChangeProvider: AIToolsChangeProviding {
 }
 
 struct FakeAIToolsRecoveryCopies: AIToolsRecoveryCopying {
-    func makeCopy(of material: AIToolsRecoveryMaterial, for operation: UUID) async throws(AIToolsChangeBlock) {}
-    func rememberResult(of material: AIToolsRecoveryMaterial, for operation: UUID, verified: AIToolsChangeState?) async {}
+    func makeCopy(of scope: AIToolsRecoveryScope, for operation: UUID) async throws(AIToolsChangeBlock) {}
+    func rememberResult(of scope: AIToolsRecoveryScope, for operation: UUID, verified: AIToolsChangeState?) async {}
 }
 
 final class MemoryUpdateJournalStorage: UpdateJournalStorage {

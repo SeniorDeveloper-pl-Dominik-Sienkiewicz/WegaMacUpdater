@@ -16,7 +16,7 @@ struct AIToolsRecoveryCopiesTests {
     ) async throws {
         let operation = try await bench.start()
         await #expect(throws: block, sourceLocation: sourceLocation) {
-            try await (copies ?? bench.copies()).makeCopy(of: bench.material, for: operation)
+            try await (copies ?? bench.copies()).makeCopy(of: bench.scope, for: operation)
         }
         #expect(!bench.names(in: bench.root).contains { $0.hasPrefix(operation.uuidString) }, sourceLocation: sourceLocation)
         try await bench.journal.finish(operation, as: .unchanged, at: bench.now)
@@ -43,7 +43,7 @@ struct AIToolsRecoveryCopiesTests {
 
         let copies = bench.copies()
         let operation = try await bench.start()
-        try await copies.makeCopy(of: bench.material, for: operation)
+        try await copies.makeCopy(of: bench.scope, for: operation)
 
         #expect(try bench.installed() == before)
         let copy = bench.root.appending(path: operation.uuidString)
@@ -109,7 +109,7 @@ struct AIToolsRecoveryCopiesTests {
         let bench = try Bench()
         let copies = bench.copies(limits(39))
         let open = try await bench.start(.skill(name: "other", agent: nil))
-        try await copies.makeCopy(of: bench.material, for: open)
+        try await copies.makeCopy(of: bench.scope, for: open)
         var finished: [UUID] = []
         for _ in 0 ..< 2 {
             bench.now += 1
@@ -133,7 +133,7 @@ struct AIToolsRecoveryCopiesTests {
         let made = bench.now
         let finished = try await bench.finishedCopy(copies)
         let open = try await bench.start()
-        try await copies.makeCopy(of: bench.material, for: open)
+        try await copies.makeCopy(of: bench.scope, for: open)
 
         bench.now = made + 7 * Bench.day
         await copies.cleanUp(keeping: [])

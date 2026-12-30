@@ -121,7 +121,7 @@ struct AIToolsRestoreAfterTroubleTests {
             let copies = bench.copies()
             let operation = try await bench.startedUpdate(copies) { try bench.install(Bench.second) }
             try bench.write("mine", to: "SKILL.md")
-            await copies.rememberResult(of: bench.material, for: operation, verified: Bench.state(Bench.second))
+            await copies.rememberResult(of: bench.scope, for: operation, verified: Bench.state(Bench.second))
             try await bench.journal.finish(operation, as: outcome, at: bench.now)
             #expect(try await provider(bench, copies).finding(for: .undo(operation)) == .blocked(.editedLater))
         }
@@ -153,7 +153,7 @@ struct AIToolsRestoreAfterTroubleTests {
         let bench = try Bench()
         let copies = bench.copies()
         let operation = try await bench.startedUpdate(copies) { try bench.install(Bench.second) }
-        await copies.rememberResult(of: bench.material, for: operation, verified: Bench.state(Bench.second))
+        await copies.rememberResult(of: bench.scope, for: operation, verified: Bench.state(Bench.second))
         try bench.write("mine", to: "SKILL.md")
         #expect(try await bench.settleAfterRestart(copies).map(\.outcome) == [.unconfirmed])
         #expect(try await provider(bench, copies).finding(for: .undo(operation)) == .blocked(.editedLater))

@@ -21,7 +21,7 @@ struct SkillCLIChangeProviderTests {
         #expect(plan.installed == AIToolsChangeState(revision: source.old))
         #expect(plan.candidate == AIToolsChangeState(revision: source.new))
         #expect(plan.consents == [.uncheckedContent])
-        #expect(plan.recovery == AIToolsRecoveryMaterial(
+        #expect(plan.recovery == AIToolsRecoveryScope(
             folder: sandbox.url(".agents/skills/demo").path, lockFile: sandbox.url(".agents/.skill-lock.json").path, lockKey: "demo"
         ))
         #expect(try await sandbox.plan() == plan)

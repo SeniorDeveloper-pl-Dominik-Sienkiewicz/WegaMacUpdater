@@ -18,8 +18,8 @@ struct AIToolsRecoveryManifest: Codable, Equatable, Sendable {
 
     var folderName: String { URL(filePath: folder, directoryHint: .notDirectory).lastPathComponent }
 
-    var material: AIToolsRecoveryMaterial {
-        AIToolsRecoveryMaterial(folder: folder, lockFile: lockFile, lockKey: lockKey)
+    var scope: AIToolsRecoveryScope {
+        AIToolsRecoveryScope(folder: folder, lockFile: lockFile, lockKey: lockKey)
     }
 }
 
@@ -67,9 +67,9 @@ struct AIToolsRecoveryInstall {
     let tree: AIToolsRecoveryTree?
     let lock: AIToolsRecoveryLock
 
-    init(_ material: AIToolsRecoveryMaterial, upTo limit: Int64) throws(AIToolsChangeBlock) {
-        tree = try AIToolsRecoveryTree.readIfPresent(material.folder, upTo: limit)
-        lock = try AIToolsRecoveryLock.read(material.lockFile, key: material.lockKey)
+    init(_ scope: AIToolsRecoveryScope, upTo limit: Int64) throws(AIToolsChangeBlock) {
+        tree = try AIToolsRecoveryTree.readIfPresent(scope.folder, upTo: limit)
+        lock = try AIToolsRecoveryLock.read(scope.lockFile, key: scope.lockKey)
     }
 
     /// Whether the content and the entry are the given ones; `nil` stands for a missing one. Spacing in

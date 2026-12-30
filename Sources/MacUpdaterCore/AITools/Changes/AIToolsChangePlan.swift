@@ -41,7 +41,7 @@ public enum AIToolsChangeConsent: CaseIterable, Hashable, Sendable {
 }
 
 /// What has to be copied aside so that the change can be taken back. It holds paths, so it is kept in memory only.
-public struct AIToolsRecoveryMaterial: Equatable, Sendable {
+public struct AIToolsRecoveryScope: Equatable, Sendable {
     /// The canonical folder of the item.
     public let folder: String
     /// The file that records the item, and the item's key in it.
@@ -66,7 +66,7 @@ public struct AIToolsChangePlan: Equatable, Sendable {
     public let candidate: AIToolsChangeState?
     public let consents: Set<AIToolsChangeConsent>
     /// `nil` when the change cannot be taken back, so nothing may promise that it can.
-    public let recovery: AIToolsRecoveryMaterial?
+    public let recovery: AIToolsRecoveryScope?
     /// What else the read found and must still hold, such as fingerprints of the neighbouring items.
     /// It is never shown, logged or saved.
     public let evidence: [String]
@@ -74,7 +74,7 @@ public struct AIToolsChangePlan: Equatable, Sendable {
     public init(
         target: AIToolsChangeTarget, item: AIToolsItem, method: AIToolsChangeMethod, installed: AIToolsChangeState,
         candidate: AIToolsChangeState?, consents: Set<AIToolsChangeConsent> = [],
-        recovery: AIToolsRecoveryMaterial? = nil, evidence: [String] = []
+        recovery: AIToolsRecoveryScope? = nil, evidence: [String] = []
     ) {
         self.target = target
         self.item = item

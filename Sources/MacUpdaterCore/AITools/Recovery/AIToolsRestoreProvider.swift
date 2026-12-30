@@ -86,7 +86,7 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
     public func state(after plan: AIToolsChangePlan) async throws -> AIToolsChangeState? {
         guard case .undo(let earlier) = plan.target else { return nil }
         let copy = try await copies.record(of: earlier)
-        let installed = try AIToolsRecoveryInstall(copy.manifest.material, upTo: .max)
+        let installed = try AIToolsRecoveryInstall(copy.manifest.scope, upTo: .max)
         guard installed.lock.restFingerprint == plan.evidence.last else { return nil }
         if installed.holds(copy.manifest) { return plan.candidate }
         return installed.holds(copy.result.fingerprint, copy.result.entry) ? plan.installed : nil
@@ -113,7 +113,7 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
     func settledState(ofUndoing operation: UUID) async throws -> AIToolsChangeState? {
         let copy = try await copies.record(of: operation)
         let manifest = copy.manifest
-        var installed = try AIToolsRecoveryInstall(manifest.material, upTo: .max)
+        var installed = try AIToolsRecoveryInstall(manifest.scope, upTo: .max)
         if isHalfDone(copy, installed) {
             do {
                 try Self.checkPlace(of: manifest, isThere: true)
@@ -121,7 +121,7 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
             } catch {
                 AIToolsRecoveryCopies.logFailure("cut undo could not be finished", error, operation: operation)
             }
-            installed = try AIToolsRecoveryInstall(manifest.material, upTo: .max)
+            installed = try AIToolsRecoveryInstall(manifest.scope, upTo: .max)
         }
         let isDone = installed.holds(manifest)
         guard isDone || installed.holds(copy.result.fingerprint, copy.result.entry) else { return nil }
@@ -191,7 +191,7 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
         try Self.checkPlace(of: manifest, isThere: copy.result.fingerprint != nil)
         let installed: AIToolsRecoveryInstall
         do throws(AIToolsChangeBlock) {
-            installed = try AIToolsRecoveryInstall(manifest.material, upTo: .max)
+            installed = try AIToolsRecoveryInstall(manifest.scope, upTo: .max)
         } catch {
             // Git's data, a special file or too many files were put there after the change.
             switch error {

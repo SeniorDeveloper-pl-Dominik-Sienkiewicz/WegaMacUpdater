@@ -170,6 +170,41 @@ struct AIToolsRestoreProviderTests {
         }
     }
 
+    @Test(arguments: [AIToolsOperationOutcome.failed, .unchanged, .unconfirmed, .otherTarget, nil])
+    func anUndoThatChangedNothingCanBeTriedAgain(_ outcome: AIToolsOperationOutcome?) async throws {
+        let bench = try Bench()
+        let copies = bench.copies()
+        let operation = try await bench.update(copies)
+        let attempt = try await bench.start(undoing: operation)
+        try await bench.journal.advance(attempt, to: .verifying)
+        if let outcome { try await bench.journal.finish(attempt, as: outcome, at: bench.now) }
+
+        let isOffered = outcome == .failed || outcome == .unchanged
+        let provider = provider(bench, copies)
+        let block: AIToolsChangeBlock? = isOffered ? nil : .newerOperation
+        #expect(await provider.undoOffers(for: bench.item) == [.init(operation: operation, block: block)])
+        guard isOffered else {
+            #expect(try await provider.finding(for: .undo(operation)) == .blocked(.newerOperation))
+            return
+        }
+        #expect(try await undo(operation, bench, copies, provider) == .ended(.updated, command: .done))
+        #expect(try bench.installed()["SKILL.md"] == "644 # First")
+    }
+
+    @Test func aFailedUndoOfAnotherOperationOrALaterEditStillBlocks() async throws {
+        try await expectBlock(.newerOperation) { bench, _ in
+            let other = try await bench.start(undoing: UUID())
+            try await bench.journal.advance(other, to: .verifying)
+            try await bench.journal.finish(other, as: .failed, at: bench.now)
+        }
+        try await expectBlock(.editedLater) { bench, operation in
+            let attempt = try await bench.start(undoing: operation)
+            try await bench.journal.advance(attempt, to: .verifying)
+            try await bench.journal.finish(attempt, as: .failed, at: bench.now)
+            try bench.write("edited", to: "SKILL.md")
+        }
+    }
+
     @Test func onlyAConfirmedUpdateOfASkillCanBeTakenBack() async throws {
         let bench = try Bench()
         let provider = provider(bench, bench.copies())

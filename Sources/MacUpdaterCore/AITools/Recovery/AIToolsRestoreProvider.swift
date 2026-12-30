@@ -114,7 +114,7 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
         let record = records[index]
         guard record.phase != .undone else { return .nothingToUpdate }
         guard Self.isUndoable(record), let item = record.changedItem else { return .blocked(.notSupported) }
-        guard !records[(index + 1)...].contains(where: { $0.item == record.item && !$0.endedBeforeChange }) else {
+        guard !records[(index + 1)...].contains(where: { $0.item == record.item && !$0.leavesUndo(of: operation) }) else {
             return .blocked(.newerOperation)
         }
         do throws(AIToolsChangeBlock) {
@@ -177,8 +177,13 @@ public struct AIToolsRestoreProvider: AIToolsChangeProviding {
 }
 
 private extension AIToolsOperationRecord {
-    /// Halted while nothing was replaced yet.
-    var endedBeforeChange: Bool {
-        outcome == .unchanged && (phase == .planned || phase == .copyMade)
+    /// Whether this later operation is known to have changed nothing: it was halted before the change,
+    /// or it is an earlier try to take back the same `operation`, whose copy is kept for another one.
+    func leavesUndo(of operation: UUID) -> Bool {
+        switch outcome {
+        case .unchanged: phase == .planned || phase == .copyMade || undoes == operation
+        case .failed: undoes == operation
+        case .updated, .otherTarget, .unconfirmed, nil: false
+        }
     }
 }

@@ -15,6 +15,8 @@ final class AIToolsUpdateStore {
         let queue: any AIToolsUpdateQueueing
         /// Called after every run, whatever its end: the list then shows what is installed.
         let readPluginsAgain: @MainActor () -> Void
+        /// The words behind an update, `nil` when they cannot be had.
+        var readText: @Sendable (AIToolsOperationPlan) async -> AIToolsPreviewText? = { _ in nil }
     }
 
     enum Phase: Equatable {
@@ -25,7 +27,16 @@ final class AIToolsUpdateStore {
         case ended([AIToolsQueueItem], wasStopped: Bool)
     }
 
-    private(set) var phase = Phase.idle
+    private(set) var phase = Phase.idle {
+        didSet {
+            if case .preview = phase { return }
+            dropTexts()
+        }
+    }
+    /// The words behind the updates of the open preview, by plugin, once a part was opened.
+    private(set) var texts: [AIToolsPluginIdentity: AIToolsPreviewTextState] = [:]
+    @ObservationIgnored private(set) var textReads: [AIToolsPluginIdentity: Task<Void, Never>] = [:]
+    private var openParts: [AIToolsPluginIdentity: Set<AIToolsPreviewPart>] = [:]
     /// Ticked in the list for „Aktualizuj wybrane”.
     private(set) var selection: Set<AIToolsPluginIdentity> = []
     /// The preparation or the run in progress.
@@ -96,6 +107,39 @@ final class AIToolsUpdateStore {
             WegaLog.warning(.app, "Claude Code plugin update could not be planned: \(nsError.domain), code \(nsError.code)")
             return .unreadable
         }
+    }
+
+    // MARK: - Texts
+
+    func isOpen(_ part: AIToolsPreviewPart, of plugin: AIToolsPluginIdentity) -> Bool {
+        openParts[plugin]?.contains(part) == true
+    }
+
+    /// Opening a part of a plan the preview shows reads its text, once. Neither the preview nor the
+    /// consents depend on the answer.
+    func show(_ part: AIToolsPreviewPart, of plan: AIToolsOperationPlan, isOpen: Bool) {
+        guard case .preview(let preview) = phase, preview.plans.contains(plan) else { return }
+        let plugin = plan.identity
+        guard isOpen else {
+            openParts[plugin]?.remove(part)
+            return
+        }
+        openParts[plugin, default: []].insert(part)
+        guard texts[plugin] == nil else { return }
+        texts[plugin] = .reading
+        textReads[plugin] = Task { [weak self, dependencies] in
+            let text = await dependencies.readText(plan)
+            // Cancelled when the preview closed; the answer belongs to nothing shown now.
+            guard !Task.isCancelled else { return }
+            self?.texts[plugin] = text.map(AIToolsPreviewTextState.read) ?? .unavailable
+        }
+    }
+
+    private func dropTexts() {
+        textReads.values.forEach { $0.cancel() }
+        textReads = [:]
+        texts = [:]
+        openParts = [:]
     }
 
     // MARK: - Run

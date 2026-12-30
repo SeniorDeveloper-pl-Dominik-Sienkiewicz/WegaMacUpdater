@@ -122,11 +122,10 @@ extension AIToolsUpdatePanel where Note == EmptyView {
 
 /// As high as its content, and scrolling once that would not fit a small screen.
 struct AIToolsUpdateScroll<Content: View>: View {
+    var maxHeight: CGFloat = 440
     @ViewBuilder let content: () -> Content
 
     @State private var contentHeight: CGFloat = 0
-
-    private static var maxHeight: CGFloat { 440 }
 
     var body: some View {
         ScrollView {
@@ -135,7 +134,7 @@ struct AIToolsUpdateScroll<Content: View>: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(contentHeight, Self.maxHeight))
+        .frame(height: min(contentHeight, maxHeight))
     }
 }
 

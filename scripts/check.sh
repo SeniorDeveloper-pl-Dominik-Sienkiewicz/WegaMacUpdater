@@ -122,7 +122,7 @@ echo "→ swift test (wall-clock suites, serially)"
 swift test --no-parallel --filter "$(./scripts/timing-sensitive-suites.sh)"
 
 echo "→ swift test (the rest)"
-swift test --skip "$(./scripts/timing-sensitive-suites.sh)"
+swift test --experimental-maximum-parallelization-width 16 --skip "$(./scripts/timing-sensitive-suites.sh)"
 
 echo "→ swiftlint lint --strict"
 if ! command -v swiftlint >/dev/null 2>&1; then

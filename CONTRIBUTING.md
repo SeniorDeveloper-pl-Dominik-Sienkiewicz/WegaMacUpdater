@@ -73,11 +73,13 @@ not leftovers, so do not "finish the migration" by rewriting them.
 ### Tests with a wall-clock limit
 
 A suite that holds a real process or the async runtime to a wall-clock limit
-(`#expect(elapsed < …)`) must be listed in `scripts/timing-sensitive-suites.sh`. Run in
+(`#expect(elapsed < …)`) must be listed in `scripts/timing-sensitive-suites.sh`. So must a
+suite that runs `OllamaModelTransport` or `UVToolRegistryTransport`, whose sessions time out
+after a few seconds even when the answer only waits for a free thread. Run in
 parallel with the rest of the suite, those limits failed on a loaded runner — a different
 test each time, on unchanged code. CI and `scripts/check.sh` therefore run the listed suites
 first, alone and with `--no-parallel`, and skip them in the main run;
-`scripts/test-timing-suites-guard.sh` fails when such an assertion sits outside the list.
+`scripts/test-timing-suites-guard.sh` fails when such a suite is missing from the list.
 Do not raise a limit to make a test pass on a busy machine.
 
 ### Isolated `UserDefaults`

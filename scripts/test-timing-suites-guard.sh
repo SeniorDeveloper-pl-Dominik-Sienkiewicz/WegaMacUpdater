@@ -8,7 +8,7 @@ set -euo pipefail
 # uruchomionymi równolegle — za każdym razem inny test, na tym samym kodzie i obrazie runnera
 # (29.09, 05.10 i 14.10.2026). Dlatego build.yml i check.sh uruchamiają je w osobnym kroku
 # z `--no-parallel`, a główny krok je pomija. Ten strażnik pilnuje trzech rzeczy:
-#   1. każdy plik testów z taką asercją deklaruje zestaw z listy timing-sensitive-suites.sh,
+#   1. każdy plik testów z taką asercją albo z transportem o własnym limicie deklaruje zestaw z listy timing-sensitive-suites.sh,
 #   2. build.yml i check.sh uruchamiają listę szeregowo i pomijają ją w głównym kroku,
 #   3. pokrycie z kroku szeregowego trafia do default.profdata (inaczej znika z SonarCloud).
 
@@ -21,6 +21,10 @@ CHECK="$SCRIPT_DIR/check.sh"
 # `#expect(elapsed < …)`, `#expect(after < …)`, `#expect(clock.now - start < …)` — także gdy
 # warunek stoi w osobnej linii pod `#expect(`.
 WALL_CLOCK='(#expect\([[:space:]]*|^[[:space:]]*)(elapsed|after|clock\.now - start)[[:space:]]*<'
+
+# Te transporty same narzucają sesji limity 5–90 s, więc ich testy mają limit bez asercji.
+# 30.12.2026 test przekierowania dostał `timedOut`, bo czekał na wolny wątek dłużej niż 5 s.
+TIMED_TRANSPORT='(^|[^A-Za-z0-9_])(OllamaModelTransport|UVToolRegistryTransport)\('
 
 echo "→ testy z limitem czasu rzeczywistego biegną osobno i szeregowo"
 
@@ -58,6 +62,11 @@ if ! grep -Eq "$WALL_CLOCK" "$WORK/UnlistedTimingTests.swift"; then
     echo "❌ wzorzec nie wykrywa asercji z limitem czasu — strażnik niczego by nie pilnował" >&2
     exit 1
 fi
+if ! grep -Eq "$TIMED_TRANSPORT" <<< 'return OllamaModelTransport(configuration: configuration)' \
+    || grep -Eq "$TIMED_TRANSPORT" <<< 'let transport = StubOllamaModelTransport(body: body)'; then
+    echo "❌ wzorzec transportu z limitem czasu nie odróżnia prawdziwego transportu od atrapy" >&2
+    exit 1
+fi
 if has_listed_suite "$WORK/UnlistedTimingTests.swift"; then
     echo "❌ zestaw spoza listy został uznany za wymieniony — lista dopasowuje za szeroko" >&2
     exit 1
@@ -66,10 +75,10 @@ fi
 status=0
 while IFS= read -r file; do
     if ! has_listed_suite "$REPO_ROOT/$file"; then
-        echo "❌ $file ma asercję z limitem czasu, ale jego zestawu nie ma w scripts/timing-sensitive-suites.sh" >&2
+        echo "❌ $file ma limit czasu rzeczywistego, ale jego zestawu nie ma w scripts/timing-sensitive-suites.sh" >&2
         status=1
     fi
-done < <(cd "$REPO_ROOT" && grep -rlE "$WALL_CLOCK" Tests | sort)
+done < <(cd "$REPO_ROOT" && grep -rlE -e "$WALL_CLOCK" -e "$TIMED_TRANSPORT" Tests | sort)
 
 SERIAL='--no-parallel --filter "$(./scripts/timing-sensitive-suites.sh)"'
 SKIP='--skip "$(./scripts/timing-sensitive-suites.sh)"'

@@ -82,6 +82,10 @@ first, alone and with `--no-parallel`, and skip them in the main run;
 `scripts/test-timing-suites-guard.sh` fails when such a suite is missing from the list.
 Do not raise a limit to make a test pass on a busy machine.
 
+The main run starts at most 16 tests at a time
+(`--experimental-maximum-parallelization-width`). Without that limit Swift Testing starts
+every test at once, and each wait inside a test queues behind all the others.
+
 ### Isolated `UserDefaults`
 
 A test that needs its own defaults domain takes it from `TestDefaults.isolated(_:)`

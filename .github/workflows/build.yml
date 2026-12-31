@@ -56,8 +56,10 @@ jobs:
           LLVM_PROFILE_FILE="$RUNNER_TEMP/serial-coverage/%m_%p.profraw" \
             swift test --skip-build --no-parallel --filter "$(./scripts/timing-sensitive-suites.sh)"
 
+      # Without a limit Swift Testing starts all ~2,500 tests at once, and on 30.12.2026 every wait
+      # inside a test took 13-15 s, longer than the limits hidden in some of them.
       - name: Test
-        run: swift test --skip-build --enable-code-coverage --skip "$(./scripts/timing-sensitive-suites.sh)"
+        run: swift test --skip-build --enable-code-coverage --experimental-maximum-parallelization-width 16 --skip "$(./scripts/timing-sensitive-suites.sh)"
 
       - name: Merge the serial suites' coverage
         run: |

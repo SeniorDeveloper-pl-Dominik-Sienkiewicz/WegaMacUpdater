@@ -25,7 +25,7 @@ local gate with its shell guard tests, and the package build. The debug build an
 ```bash
 swift build
 swift test --no-parallel --filter "$(./scripts/timing-sensitive-suites.sh)"
-swift test --skip "$(./scripts/timing-sensitive-suites.sh)"
+swift test --experimental-maximum-parallelization-width 16 --skip "$(./scripts/timing-sensitive-suites.sh)"
 ./scripts/check.sh
 ./scripts/build-pkg.sh
 ```
